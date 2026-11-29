@@ -591,7 +591,12 @@
     .xrtools { flex:none; flex-direction:column; flex-wrap:nowrap; align-items:stretch; width:58px; overflow-y:auto; padding:4px; gap:4px; }
     .xrtools button { padding:8px 2px; font-size:12px; line-height:1.15; min-height:38px; }
     .xrtools > span#xrZoom, .xrtools > span#xrWL { display:none; }
-    .xrstrip { flex-direction:column; margin:4px 0 0; padding-top:4px; border-top:1px solid #334155; } .xrstrip button { min-width:0; }
+    .xrimg { position:relative; }
+    /* image chooser: top-right corner of the image, left of the tool column */
+    .xrstrip { position:absolute; top:8px; right:66px; z-index:4; flex-direction:row; flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 140px); margin:0; padding:4px; gap:4px; background:rgba(15,23,42,.72); border-radius:10px; }
+    .xrstrip:empty { display:none; }
+    .xrstrip button { min-width:38px; min-height:36px; padding:6px 8px; font-size:14px; font-weight:700; }
+    .xrstrip button.on { background:#0f766e; border-color:#0f766e; }
     .phonly { display:block; }
     .xrcmprow { flex:1; min-width:0; flex-direction:column; } .xrprior { border-left:0; border-top:3px solid #e9c46a; }
     #xrv.cmp { --imgf:.78; }
@@ -1357,7 +1362,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 55;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 56;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
