@@ -323,7 +323,19 @@
   .xrsibs { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; padding:6px 8px; border-radius:8px; background:color-mix(in srgb,#7c3aed 8%,transparent); font-size:13px; }
   .xrsibs button { width:auto; margin:0; }
   .pill.xrTo { } .pill.xrToread { background:#dc2626; color:#fff; } .pill.xrReading, .pill.xrAmending { background:color-mix(in srgb,#2563eb 18%,transparent); color:#2563eb; }
-  .pill.xrFinal { background:color-mix(in srgb,#16a34a 18%,transparent); color:#16a34a; } .pill.xrUploading { background:color-mix(in srgb,#d97706 18%,transparent); color:#b45309; }
+  .pill.xrFinal { background:color-mix(in srgb,#16a34a 18%,transparent); color:#16a34a; }
+  /* 📝 report editors (v58) */
+  .pill.edTo { background:color-mix(in srgb,#64748b 18%,transparent); color:#475569; } .pill.edEditing { background:color-mix(in srgb,#d97706 20%,transparent); color:#b45309; }
+  .pill.edFor { background:color-mix(in srgb,#7c3aed 18%,transparent); color:#6d28d9; } .pill.edRet { background:#dc2626; color:#fff; }
+  .edbox { border:1px solid var(--line); border-left:4px solid #7c3aed; border-radius:10px; padding:8px 10px; margin:8px 0; background:color-mix(in srgb,#7c3aed 5%,var(--card)); font-size:13.5px; }
+  .edbox.ret { border-left-color:#dc2626; background:color-mix(in srgb,#dc2626 7%,var(--card)); }
+  .edbox .btn { width:auto; margin:6px 6px 0 0; padding:7px 12px; }
+  .edbox select { width:auto; max-width:100%; margin:4px 0 0; }
+  .edbox details { margin-top:6px; } .edbox details summary { cursor:pointer; color:var(--muted); font-size:12.5px; } .edbox ol { margin:4px 0 0 18px; padding:0; font-size:12.5px; color:var(--muted); }
+  .edhint { font-size:12.5px; color:#b45309; margin:4px 0 6px; }
+  .edsec { margin:12px 0 4px; font-weight:700; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; }
+  .edrow .busy { color:var(--muted); font-size:12px; }
+  #edModBar button { white-space:nowrap; } .pill.xrUploading { background:color-mix(in srgb,#d97706 18%,transparent); color:#b45309; }
   .pill.xrCancelled { background:color-mix(in srgb,#64748b 18%,transparent); color:#64748b; }
   .pill.xrRepeatrequested { background:#7c3aed; color:#fff; }
   .inibox { border:1px solid #d97706; background:color-mix(in srgb,#d97706 9%,transparent); border-radius:10px; padding:8px 10px; margin:8px 0; font-size:13px; }
@@ -682,6 +694,7 @@
   <div class="ptabs">
     <button id="tabUp" class="hidden" onclick="schedView('xrup')">📤 Upload</button>
     <button id="tabRead" class="hidden" onclick="schedView('xrread')">🗂 Worklist <span id="xrBadge" class="badge hidden"></span></button>
+    <button id="tabEd" class="hidden" onclick="schedView('ed')">📝 Edit reports <span id="edBadge" class="badge hidden"></span></button>
     <button id="tabTat" class="hidden" onclick="schedView('tat')">📊 TAT</button>
     <button id="tabRep" class="hidden" onclick="schedView('rep')">🔁 Repeats</button>
     <button id="tabAr" class="hidden" onclick="schedView('ar')">📄 Accomplishment</button>
@@ -858,12 +871,19 @@
         </div>
         <div id="xrWork"></div>
       </div>
+      <div id="vEd" class="hidden pcard">
+        <h2 style="margin:0 0 6px;font-size:18px">📝 Edit reports</h2>
+        <p class="sub" style="margin:0 0 8px">Type the report, then tap <b>📨 Send for finalization</b> – the radiologist checks and finalizes it. Tap a study in the shared queue to claim it.</p>
+        <div class="dctl"><div class="seg" id="edModBar" style="margin:0"></div><button class="link" onclick="edLoad()">↻ Refresh</button></div>
+        <div id="edList"><p class="sub">Loading…</p></div>
+      </div>
       <div id="vTat" class="hidden pcard">
         <h2 style="margin:0 0 6px;font-size:18px">📊 Turnaround time (TAT)</h2>
         <div class="dctl"><select id="dRange" onchange="dashOpen()" style="width:auto;margin:0"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom…</option></select>
           <span id="dCustom" class="hidden"><input type="date" id="dFrom" style="width:auto;margin:0"> to <input type="date" id="dTo" style="width:auto;margin:0"> <button class="link" onclick="dashOpen(true)">Show</button></span>
           <button class="link" onclick="dashOpen(true)">↻ Refresh</button><button class="link" id="dCsv" onclick="dashCsv()">⬇ Download log (CSV)</button></div>
         <div id="dBody"></div>
+        <div id="edStatsBox"></div>
       </div>
       <div id="vRep" class="hidden pcard">
         <h2 style="margin:0 0 6px;font-size:18px">🔁 Repeats (reject / repeat analysis)</h2>
@@ -1362,7 +1382,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 57;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 58;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2508,7 +2528,7 @@
         if (!xr.ok) errs.push('X-ray: ' + xr.msg);
         else {
           xrSetBadge(xr.counts.toRead);
-          $('xrAllCount').textContent = (xr.counts.toReadAll > xr.counts.toRead ? 'X-ray: ' + (xr.counts.toReadAll - xr.counts.toRead) + ' assigned to others ' : '') + (xr.counts.queued && sc !== 'queue' ? '· ' + xr.counts.queued + ' OPD queued for later days' : '');
+          $('xrAllCount').textContent = (xr.counts.forFinal ? '📨 ' + xr.counts.forFinal + ' X-ray for finalization · ' : '') + (xr.counts.toReadAll > xr.counts.toRead ? 'X-ray: ' + (xr.counts.toReadAll - xr.counts.toRead) + ' assigned to others ' : '') + (xr.counts.queued && sc !== 'queue' ? '· ' + xr.counts.queued + ' OPD queued for later days' : '');
           xr.items.forEach(function (o) { rows.push({ kind: 'xr', t: o.finalAt || o.created, pri: o.priority, o: o }); });
         }
       } else $('xrAllCount').textContent = '';
@@ -2545,7 +2565,7 @@
     el.innerHTML = '<div class="xrl"><b>' + esc(o.name) + '</b> · ' + esc(o.age) + ' ' + esc(o.sex) + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + o.images + ' img · ' + esc(o.location || '—') +
       ' · ' + esc(xrTime(o.created)) + (o.finalAt ? ' · final ' + esc(xrTime(o.finalAt)) + ' by ' + esc(o.finalName) + (o.version > 1 ? ' (amended)' : '') : '') + (o.critical ? ' · <span class="err">critical</span>' : '') +
       (o.status !== 'Cancelled' ? tatOf(o, 'XR') : '') + (o.readDate ? ' <span class="chipk">OPD · ' + esc(dayLabel(o.readDate)) + '</span>' : '') + xrSibChip(o) + '</div></div>' +
-      '<span class="pill wkXR">X-ray</span>' + xrPill(o.status) + '<span class="sub" style="margin:0">' + who + '</span>' + (o.images ? '<span class="xrdl" role="button" tabindex="0" title="Download the images">⬇ Download</span>' : '');
+      '<span class="pill wkXR">X-ray</span>' + xrPill(o.status) + edPill(o.ed) + '<span class="sub" style="margin:0">' + who + '</span>' + (o.images ? '<span class="xrdl" role="button" tabindex="0" title="Download the images">⬇ Download</span>' : '');
     el.onclick = function () { xrOpenStudy(o.acc); };
     if (el.querySelector('.xrdl')) el.querySelector('.xrdl').onclick = function (e) { dlStudy('xr', o.acc, e); };
     return el;
@@ -2553,7 +2573,7 @@
   function rptRowEl(x, scope) {
     var el = document.createElement('button'); el.type = 'button'; el.className = 'xrrow xrclick';
     el.innerHTML = '<div class="xrl"><b>' + esc(x.name) + '</b><div class="d">' + esc(xrTime(x.created || x.modified)) + (x.modified && x.created && x.modified - x.created > 60000 ? ' · edited ' + esc(xrTime(x.modified)) : '') + (x.doc ? '' : ' · not a Google Doc') + (x.repeatWait ? ' · <span class="pill xrRepeatrequested">🔁 waiting for repeat</span>' : '') + (scope === 'pending' && x.created ? tatOf({ created: x.created }, x.modality === 'CT' ? 'CT' : 'US') : '') + '</div></div>' +
-      '<span class="pill ' + (x.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(x.modality) + '</span>' + (scope === 'final' ? '<span class="pill xrFinal">Final</span>' : '') +
+      '<span class="pill ' + (x.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(x.modality) + '</span>' + (scope === 'final' ? '<span class="pill xrFinal">Final</span>' : edPill(x.ed)) +
       (x.upload ? '<span class="xrdl" role="button" tabindex="0" title="Download the CT images (DICOM)">⬇ Download</span>' : '');
     el.onclick = function () { rptOpenDoc(x.id); };
     if (el.querySelector('.xrdl')) el.querySelector('.xrdl').onclick = function (e) { dlStudy('ct', x.upload, e); };
@@ -2562,13 +2582,13 @@
 
   /* ---------- radiologist: reading screen ---------- */
   var XS = null, XV = null, XIMG = {}, XTPL = null;
-  function xrOpenStudy(acc, takeOver) {
+  function xrOpenStudy(acc, takeOver, edMode) {
     var ov = $('xrv'); ov.classList.remove('hidden'); document.body.classList.add('xrlock', 'rdlock');
     $('xrHead').innerHTML = '<b>Opening ' + esc(acc) + '…</b>'; $('xrSide').innerHTML = ''; $('xrStrip').innerHTML = '';
     xvInit(); xvClear('Loading…');
-    run('xrOpen', token, acc, takeOver === true).then(function (r) {
+    (edMode ? run('edOpen', token, 'XR', acc) : run('xrOpen', token, acc, takeOver === true)).then(function (r) {
       if (r.expired) return expired();
-      if (!r.ok) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">' + esc(r.msg) + '</span>'; return; }
+      if (!r.ok) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">' + (edMode ? '← Edit reports' : '← Worklist') + '</button><span class="err">' + esc(r.msg) + '</span>'; return; }
       XS = r.study; XS.dirty = false; XS.savedAt = 0; if (typeof r.left === 'number') XS.left = r.left;
       xrDrawStudy();
       xrShowImage(0);
@@ -2577,12 +2597,12 @@
     }).catch(function (e) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">Could not open: ' + esc((e && e.message) || e) + '</span>'; });
   }
   function xrDrawStudy() {
-    var o = XS, p = o.patient || {}, ed = o.canEdit;
-    $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button>' +
+    var o = XS, p = o.patient || {}, ed = o.canEdit, em = !!o.edMode;
+    $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">' + (em ? '← Edit reports' : '← Worklist') + '</button>' +
       '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age) + ' ' + esc(o.sex) + ' · ' + esc(o.exam) + ' · ' + esc(o.acc) + '</span></div>' + xrPri(o.priority) + xrPill(o.status) +
       (typeof o.left === 'number' ? '<span class="xrleft">' + (o.left ? o.left + ' more to read' : 'last one') + '</span>' : '') +
       (o.imageIds && o.imageIds.length ? '<button class="xrskip" onclick="dlStudy(\'xr\', XS.acc)" title="Download the images">⬇ Download</button>' : '') +
-      (ed && o.status === 'Reading' ? '<button class="xrskip" onclick="xrSkip()" title="Leave this one for later and open the next">Skip ▶</button>' : '');
+      (ed && !em && o.status === 'Reading' ? '<button class="xrskip" onclick="xrSkip()" title="Leave this one for later and open the next">Skip ▶</button>' : '');
     var rf = xrRepeatFrom(o);
     $('xrStrip').innerHTML = o.imageIds.length > 1 ? o.imageIds.map(function (id, i) { return '<button type="button" data-i="' + i + '" onclick="xrShowImage(' + i + ')"' + (rf > -1 && i >= rf ? ' title="Repeat image"' : '') + '>' + (i + 1) + (rf > -1 && i >= rf ? ' 🔁' : '') + '</button>'; }).join('') : '';
     var kv = function (k, v) { return v ? '<div><span>' + esc(k) + '</span>' + esc(v) + '</div>' : ''; };
@@ -2592,6 +2612,7 @@
       (p.address ? '<div class="wide"><span>Address</span>' + esc(p.address) + '</div>' : '') +
       (p.clinical ? '<div class="wide"><span>Chief complaint</span>' + esc(p.clinical) + '</div>' : '') + '</div>';
     if (o.note && o.status !== 'Repeat requested') h += '<div class="ctwarn">' + esc(o.note) + '</div>';
+    h += edBanner(o, 'XR');
     h += xrRepeatHtml(o);
     h += xrInitHtml(o);
     if (o.sibs && o.sibs.length) h += '<div class="xrsibs" id="xrSibs"><span>👥 Same patient, same visit – <b>separate report</b> for each:</span>' + o.sibs.map(function (x) {
@@ -2602,11 +2623,13 @@
       h += '<div class="xrasgrow"><span>Assigned to</span><select id="xrReasg"></select></div>';
     if (o.status === 'Amending' && o.amendReason) h += '<div class="ctwarn">Amending: ' + esc(o.amendReason) + '</div>';
     h += '</div><div class="xrrep">';
-    if (ed) h += '<div class="xrtpl"><select id="xrTpl" onchange="xrUseTpl()"><option value="">📋 Insert template…</option></select><button class="link" onclick="xrSaveTpl()">Save as my template</button><button class="link" onclick="tplOpen(\'X-ray\')">📝 Edit templates</button></div>';
-    if (ed && XR_SIG && !XR_SIG.name) h += '<div class="ctwarn">Set up your report signature before finalizing. <button class="link" onclick="xrClose(); setTimeout(function(){ xrSigToggle(true); }, 300)">✍ Set up now</button></div>';
+    if (ed) h += (em ? '<div class="edhint">✏️ You are editing this report. Only you can type in it until you send it for finalization.</div>' : '') + '<div class="xrtpl"><select id="xrTpl" onchange="xrUseTpl()"><option value="">📋 Insert template…</option></select><button class="link" onclick="xrSaveTpl()">Save as my template</button><button class="link" onclick="tplOpen(\'X-ray\')">📝 Edit templates</button></div>';
+    if (ed && !em && XR_SIG && !XR_SIG.name) h += '<div class="ctwarn">Set up your report signature before finalizing. <button class="link" onclick="xrClose(); setTimeout(function(){ xrSigToggle(true); }, 300)">✍ Set up now</button></div>';
     h += '<label>X-ray report</label>' + rteHtml('xrF', 14, 'e.g. Both lung fields are clear.\nHeart is not enlarged. …', ed) +
-      critHtml('xr', ed);
-    if (ed) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button><button class="btn alt" onclick="xrPreview()">👁 Preview</button>' + (o.canRepeat && XR_META.repeat ? '<button class="btn alt" onclick="xrRepeatAsk()" title="The study can’t answer the clinical question – ask the technologist to repeat it (ALARA checklist)">🔁 Request repeat</button>' : '') + '</div>' +
+      (em ? '<input type="checkbox" id="xrCrit" class="hidden">' : critHtml('xr', ed));
+    if (ed && em) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button></div>' +
+      '<button class="btn" id="xrFin" onclick="edSendXr()">📨 Send for finalization</button><div class="sub" id="xrSaved" style="margin:4px 0 0"></div><div class="msg" id="xrMsg2"></div></div>';
+    else if (ed) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button><button class="btn alt" onclick="xrPreview()">👁 Preview</button>' + (o.canRepeat && XR_META.repeat ? '<button class="btn alt" onclick="xrRepeatAsk()" title="The study can’t answer the clinical question – ask the technologist to repeat it (ALARA checklist)">🔁 Request repeat</button>' : '') + '</div>' +
       '<button class="btn" id="xrFin" onclick="xrFinal()">Finalize &amp; sign report</button><div class="sub" id="xrSaved" style="margin:4px 0 0"></div><div class="msg" id="xrMsg2"></div></div>';
     else if (o.canTakeOver) h += '<button class="btn alt" onclick="xrOpenStudy(\'' + esc(o.acc) + '\', true)">Take over this study</button>';
     else if (o.canAmend) h += '<div class="sub" style="margin-top:8px">Finalized by ' + esc(o.finalName) + ' · ' + esc(when(o.finalAt)) + (o.reportName ? ' · ' + esc(o.reportName) : '') + '</div>' +
@@ -2628,7 +2651,8 @@
       };
     }
     rteInit('xrF', { plain: !(XR_META && XR_META.rich) });
-    var rp = o.report || {}; $('xrF').value = rtJoin(rp.findings, rp.impression); $('xrCrit').checked = !!o.critical; critToggle('xr');
+    var rp = o.report || {}; $('xrF').value = rtJoin(rp.findings, rp.impression); $('xrCrit').checked = !!o.critical; if (!em) critToggle('xr');
+    edWire(o, 'XR');
     xpClose(true); xrPriorsLoad(o);
     if (ed) {
       var mark = function () { XS.dirty = true; $('xrSaved').textContent = 'Unsaved changes'; clearTimeout(XS.t); XS.t = setTimeout(function () { if (XS && XS.dirty) xrDraft(true); }, 15000); };
@@ -2780,7 +2804,7 @@
     if (!XS || !XS.canEdit) return Promise.resolve();
     var acc = XS.acc; XS.dirty = false; clearTimeout(XS.t);
     if ($('xrSaved')) $('xrSaved').textContent = 'Saving…';
-    return run('xrSaveDraft', token, acc, xrRep()).then(function (r) {
+    return (XS.edMode ? run('edSave', token, 'XR', acc, xrRep()) : run('xrSaveDraft', token, acc, xrRep())).then(function (r) {
       if (!XS || XS.acc !== acc) return;
       if (r.expired) return expired();
       if (!r.ok) { XS.dirty = true; setMsg('xrMsg2', r.msg); $('xrSaved').textContent = ''; return; }
@@ -2842,9 +2866,10 @@
   function xrClose(skipSave) {
     var s = XS;
     var finish = function () {
-      if (s && s.canEdit) run('xrRelease', token, s.acc).catch(function () {});
+      if (s && s.canEdit && !s.edMode) run('xrRelease', token, s.acc).catch(function () {});
       XS = null; $('xrv').classList.add('hidden'); document.body.classList.remove('xrlock', 'rdlock'); phLeave();
       if (curView === 'xrread') xrLoadWork(true);
+      if (curView === 'ed') edLoad();
     };
     if (!skipSave && s && s.canEdit && s.dirty) xrDraft(true).then(finish, finish); else finish();
   }
@@ -4318,13 +4343,13 @@
   /* ================= ULTRASOUND / CT REPORTS (generated Doc → edit → finalize) ================= */
   var RPT = { meta: null, list: [], cur: null, sure: 0, t: null };
   function rptAutoOn() { return xrAutoOn(); }
-  function rptOpenDoc(id) {
+  function rptOpenDoc(id, edMod) {
     var ov = $('rptv'); ov.classList.remove('hidden'); document.body.classList.add('xrlock', 'rdlock');
     $('rptHead').innerHTML = '<b>Opening…</b>'; $('rptBody').innerHTML = '<p class="sub">Reading the report…</p>';
     RPT.cur = null; RPT.sure = 0;
-    run('rptOpen', token, id).then(function (r) {
+    (edMod ? run('edOpen', token, edMod, id).then(function (x) { return x.ok ? x.report : x; }) : run('rptOpen', token, id)).then(function (r) {
       if (r.expired) return expired();
-      if (!r.ok) { $('rptHead').innerHTML = '<button class="xrback" onclick="rptClose()">← Worklist</button><span class="err">' + esc(r.msg) + '</span>' + (r.url ? ' <a class="link" target="_blank" rel="noopener" href="' + esc(r.url) + '">Open in Drive</a>' : ''); $('rptBody').innerHTML = ''; return; }
+      if (!r.ok) { $('rptHead').innerHTML = '<button class="xrback" onclick="rptClose()">' + (edMod ? '← Edit reports' : '← Worklist') + '</button><span class="err">' + esc(r.msg) + '</span>' + (r.url ? ' <a class="link" target="_blank" rel="noopener" href="' + esc(r.url) + '">Open in Drive</a>' : ''); $('rptBody').innerHTML = ''; return; }
       RPT.cur = r; r.dirty = false; rptDraw();
     }).catch(function (e) { $('rptHead').innerHTML = '<button class="xrback" onclick="rptClose()">← Worklist</button><span class="err">Could not open: ' + esc((e && e.message) || e) + '</span>'; });
   }
@@ -4338,22 +4363,25 @@
     }).catch(function (e) { b.disabled = false; b.textContent = '🔧 Add the headings for me'; xrToast('Could not change the report: ' + ((e && e.message) || e)); });
   }
   function rptDraw() {
-    var r = RPT.cur, ed = r.canEdit, m = RPT.meta || {};
-    var idx = RPT.list.map(function (x) { return x.id; }).indexOf(r.id), left = idx === -1 ? null : RPT.list.length - idx - 1;
-    $('rptHead').innerHTML = '<button class="xrback" onclick="rptClose()">← Worklist</button>' +
+    var r = RPT.cur, ed = r.canEdit, m = RPT.meta || {}, em = !!r.edMode;
+    var idx = em ? -1 : RPT.list.map(function (x) { return x.id; }).indexOf(r.id), left = idx === -1 ? null : RPT.list.length - idx - 1;
+    $('rptHead').innerHTML = '<button class="xrback" onclick="rptClose()">' + (em ? '← Edit reports' : '← Worklist') + '</button>' +
       '<div class="xrpt"><b>' + esc(r.name) + '</b>' + (left !== null && !r.final ? ' <span>' + (left ? left + ' more after this' : 'last one') + '</span>' : '') + '</div>' +
-      (r.final ? '<span class="pill xrFinal">Finalized · ' + esc(r.modality) + '</span>' : '<select id="rptDest" title="Finalized folder"><option value="Ultrasound">Ultrasound</option><option value="CT">CT scan</option></select>') +
+      (r.final ? '<span class="pill xrFinal">Finalized · ' + esc(r.modality) + '</span>' : em ? '<span class="pill ' + (r.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(r.modality) + '</span>' : '<select id="rptDest" title="Finalized folder"><option value="Ultrasound">Ultrasound</option><option value="CT">CT scan</option></select>') +
       (r.uploadId ? '<button class="xrskip" onclick="dlStudy(\'ct\', RPT.cur.uploadId)" title="Download the CT images (DICOM) as one .zip">⬇ Download CT</button>' : '') +
       (r.imagesUrl ? '<a class="xrskip" target="_blank" rel="noopener" href="' + esc(r.imagesUrl) + '">📂 CT images</a>' : '') +
-      '<button class="xrskip" onclick="rptEditDoc()">✏️ Open in Google Docs</button>';
+      (em ? '' : '<button class="xrskip" onclick="rptEditDoc()">✏️ Open in Google Docs</button>');
     if ($('rptDest')) $('rptDest').value = r.modality;
     var h = '<div class="rptmeta" id="rptMeta">' + rptSumHtml(r);
     if (r.header && r.header.length) h += '<table class="rpthdr">' + r.header.map(function (row) { return '<tr>' + row.map(function (c, i) { return '<td' + (/:\s*$|^(id no|name|age|sex|address|exam|requesting|indication|date|patient location|civil)/i.test(c) ? ' class="k"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     var usm = usmOn() && (r.modality === 'Ultrasound' || /ultrasound|sonograph/i.test(r.name || ''));
-    if (usm) h += '<div class="usmpanel"><div class="usmh">🎞 Images &amp; clips' + (r.final ? '' : ' <button class="link" type="button" onclick="usmAddOpen(RPT.cur.id, RPT.cur.name, true)">＋ Add</button>') + '</div><div id="rptMedia"></div></div>';
-    if (XR_META.repeat) h += ctRepeatHtml(r);
-    h += rptInitHtml(r);
+    if (usm) h += '<div class="usmpanel"><div class="usmh">🎞 Images &amp; clips' + (r.final || (em && !XR_ROLE.tech) ? '' : ' <button class="link" type="button" onclick="usmAddOpen(RPT.cur.id, RPT.cur.name, true)">＋ Add</button>') + '</div><div id="rptMedia"></div></div>';
+    if (r.edNote || r.note) h += '<div class="ctwarn">' + esc(r.edNote || r.note) + '</div>';
+    h += edBanner(r, r.edMode ? r.modality : r.edMod);
+    if (XR_META.repeat && !em) h += ctRepeatHtml(r);
+    if (!em) h += rptInitHtml(r);
     h += '</div><div class="rptrep">';
+    if (ed && em) h += '<div class="edhint">✏️ You are editing this report. Only you can type in it until you send it for finalization.</div>';
     if (!r.parsed) {
       h += '<div class="ctwarn">This report has no "FINDINGS" and "IMPRESSION" headings, so it can’t be edited here.' + (r.canFix ? ' <button class="btn alt" type="button" id="rptFixBtn" onclick="rptFix()" style="width:auto;margin:6px 0 0">🔧 Add the headings for me</button><div class="sub" style="margin:4px 0 0">Findings = the text after “IMAGING REPORT”; Impression = the numbered lines at the end. Or edit it in Google Docs' + (ed ? ', then press Finalize.' : '.') + '</div>' : ' Edit it in Google Docs' + (ed ? ', then press Finalize.' : '.')) + '</div>' +
         '<pre class="rpttext">' + esc(r.text || '') + '</pre>';
@@ -4363,13 +4391,16 @@
       h += '<label>Findings</label>' + rteHtml('rptF', 10, 'One finding per line', ed, !!r.tables) +
         '<label>Impression</label>' + rteHtml('rptI', 4, 'One impression per line', ed, !!r.tables);
     }
-    if (ed) {
+    if (ed && em) {
+      h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="rptSaveDraft(false)">Save draft</button></div>' +
+        '<button class="btn" id="rptFin" onclick="edSendRpt()">📨 Send for finalization</button><div class="sub" id="rptSaved" style="margin:4px 0 0"></div><div class="msg" id="rptMsg"></div></div>';
+    } else if (ed) {
       var others = (m.rads || []).filter(function (x) { return x.email !== m.me; });
       if (others.length) h += '<div class="xrasgrow"><span>Send to another radiologist</span><select id="rptSend"><option value="">—</option>' + others.map(function (x) { return '<option value="' + esc(x.email) + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>';
       h += critHtml('rpt', true) + '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns">' + (r.parsed ? '<button class="btn alt" onclick="rptSaveDraft(false)">Save draft</button>' : '') + '<button class="btn alt" onclick="rptPreview()">👁 Preview</button>' +
         (r.ctRepeat && r.ctRepeat.canRequest && XR_META.repeat ? '<button class="btn alt" onclick="ctRepeatAsk()" title="The CT can’t answer the clinical question – ask for a repeat (ALARA checklist)">🔁 Request repeat</button>' : '') + '</div>' +
         '<button class="btn" id="rptFin" onclick="rptFinal()">Finalize &amp; move to the ' + esc(r.modality) + ' folder</button><div class="sub" id="rptSaved" style="margin:4px 0 0"></div><div class="msg" id="rptMsg"></div></div>';
-    } else h += '<div class="xrbtns"><button class="btn alt" onclick="rptPreview()">📄 View report</button></div>' + (r.final ? '' : '<p class="sub">Only the assigned radiologist can edit and finalize this report.</p>');
+    } else h += (em ? '' : '<div class="xrbtns"><button class="btn alt" onclick="rptPreview()">📄 View report</button></div>') + (r.final || em || r.edNote ? '' : '<p class="sub">Only the assigned radiologist can edit and finalize this report.</p>');
     if (!ed) h += '<div class="msg" id="rptMsg"></div>';
     h += '</div>';
     $('rptBody').innerHTML = h;
@@ -4385,6 +4416,7 @@
       $('rptF').addEventListener('input', mark); $('rptI').addEventListener('input', mark); if ($('rptP')) $('rptP').addEventListener('input', mark);
       rptFillTpl();
     }
+    edWire(r, r.edMode ? r.modality : r.edMod);
     if ($('rptDest')) $('rptDest').onchange = function () { r.modality = this.value; if ($('rptFin')) $('rptFin').textContent = 'Finalize & move to the ' + r.modality + ' folder'; rptFillTpl(); };
     if ($('rptSend')) $('rptSend').onchange = function () {
       var to = this.value; if (!to) return; this.disabled = true;
@@ -4499,7 +4531,7 @@
     var r = RPT.cur; if (!r || !r.canEdit || !r.parsed) return Promise.resolve();
     r.dirty = false; clearTimeout(RPT.t); if ($('rptSaved')) $('rptSaved').textContent = 'Saving to the Doc…';
     var e = rptEdits();
-    return run('rptSave', token, r.id, e).then(function (x) {
+    return (r.edMode ? run('edSave', token, r.modality, r.id, e) : run('rptSave', token, r.id, e)).then(function (x) {
       if (RPT.cur !== r) return;
       if (x.expired) return expired();
       if (!x.ok) { r.dirty = true; setMsg('rptMsg', x.msg); $('rptSaved').textContent = ''; return; }
@@ -4545,7 +4577,7 @@
   }
   function rptClose(skipSave) {
     var r = RPT.cur;
-    var finish = function () { RPT.cur = null; rptMediaOff(); $('rptv').classList.add('hidden'); document.body.classList.remove('xrlock', 'rdlock'); phLeave(); if (curView === 'xrread') wkLoad(true); };
+    var finish = function () { RPT.cur = null; rptMediaOff(); $('rptv').classList.add('hidden'); document.body.classList.remove('xrlock', 'rdlock'); phLeave(); if (curView === 'xrread') wkLoad(true); if (curView === 'ed') edLoad(); };
     if (!skipSave && r && r.canEdit && r.dirty) rptSaveDraft(true).then(finish, finish); else finish();
   }
   document.addEventListener('keydown', function (e) {
@@ -4553,6 +4585,134 @@
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); rptSaveDraft(false); }
     else if (e.key === 'Escape' && !isTyping(e.target)) rptClose();
   });
+
+  /* ================= 📝 REPORT EDITORS (v58): editors type, the radiologist finalizes ================= */
+  var ED = { mod: '', items: [] };
+  var ED_NAME = { XR: 'X-ray', Ultrasound: 'Ultrasound', CT: 'CT' };
+  function edPill(t) {
+    if (!t || !t.s) return '';
+    if (t.s === 'For finalization') return '<span class="pill edFor">📨 For finalization' + (t.n ? ' · ' + esc(t.n) : '') + '</span>';
+    if (t.s === 'Editing') return t.ret ? '<span class="pill edRet">↩ Returned · ' + esc(t.n || '') + '</span>' : '<span class="pill edEditing">✏️ Editing · ' + esc(t.n || '') + '</span>';
+    if (t.s === 'To edit') return '<span class="pill edTo">📝 ' + (t.n ? 'To edit · ' + esc(t.n) : 'Editor queue') + '</span>';
+    return '';
+  }
+  function edLoad(quiet) {
+    if (!XR_ROLE || !XR_ROLE.ed || !XR_ROLE.ed.length) return;
+    var bar = $('edModBar'), mods = XR_ROLE.ed;
+    if (!bar.childNodes.length) bar.innerHTML = (mods.length > 1 ? '<button type="button" data-v="" class="on" onclick="edMod(\'\')">All</button>' : '') + mods.map(function (m) { return '<button type="button" data-v="' + m + '"' + (mods.length === 1 ? ' class="on"' : '') + ' onclick="edMod(\'' + m + '\')">' + ED_NAME[m] + '</button>'; }).join('');
+    if (quiet !== true) $('edList').innerHTML = '<p class="sub">Loading…</p>';
+    return run('edList', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('edList').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      ED.items = r.items; var b = $('edBadge'); b.textContent = r.todo; b.classList.toggle('hidden', !r.todo);
+      if (curView === 'ed') edDraw();
+    }).catch(function (e) { if (quiet !== true) $('edList').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function edMod(m) { ED.mod = m; Array.prototype.forEach.call($('edModBar').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === m); }); edDraw(); }
+  function edDraw() {
+    var all = ED.items.filter(function (x) { return !ED.mod || x.mod === ED.mod; }), L = $('edList');
+    var mineNow = all.filter(function (x) { return x.mine && x.s !== 'For finalization'; }), sent = all.filter(function (x) { return x.mine && x.s === 'For finalization'; }), q = all.filter(function (x) { return !x.mine; });
+    L.innerHTML = '';
+    var sec = function (t, arr, empty) { var d = document.createElement('div'); d.className = 'edsec'; d.textContent = t + ' (' + arr.length + ')'; L.appendChild(d); if (!arr.length) { var p = document.createElement('p'); p.className = 'sub'; p.textContent = empty; L.appendChild(p); } arr.forEach(function (x) { L.appendChild(edRowEl(x)); }); };
+    sec('My reports', mineNow, 'Nothing assigned to you right now.');
+    sec('Shared queue – tap to claim', q, 'The queue is empty. 🎉');
+    if (sent.length) sec('Sent – waiting for the radiologist', sent, '');
+  }
+  function edRowEl(x) {
+    var el = document.createElement('button'); el.type = 'button'; el.className = 'xrrow xrclick edrow';
+    var st = x.s === 'For finalization' ? '<span class="pill edFor">📨 Sent</span>' : x.s === 'Editing' ? (x.note ? '<span class="pill edRet">↩ Returned</span>' : '<span class="pill edEditing">✏️ Editing</span>') : x.mine ? '<span class="pill edTo">📝 To edit</span>' : '<span class="pill edTo">Claim</span>';
+    el.innerHTML = '<div class="xrl"><b>' + esc(x.name) + '</b><div class="d">' + (x.priority && x.priority !== 'Routine' ? xrPri(x.priority) : '') + esc(x.exam || '') + (x.location ? ' · ' + esc(x.location) : '') + ' · ' + esc(xrTime(x.created)) +
+      (x.rad ? ' · for ' + esc(x.rad) : '') + (x.note ? '<div class="err">↩ ' + esc(x.note) + '</div>' : '') + (x.busy ? '<div class="busy">' + esc(x.busy) + '</div>' : '') + '</div></div>' +
+      '<span class="pill ' + (x.mod === 'XR' ? 'wkXR' : x.mod === 'CT' ? 'rptCT' : 'rptUS') + '">' + ED_NAME[x.mod] + '</span>' + st;
+    el.onclick = function () { edOpenItem(x.mod, x.key); };
+    return el;
+  }
+  function edOpenItem(mod, key) { if (mod === 'XR') xrOpenStudy(key, false, true); else rptOpenDoc(key, mod); }
+  /** Banner on the report: state, history, and the radiologist's controls (editor, return, take over). */
+  function edBanner(o, mod) {
+    var e = o.ed, rad = XR_META && (XR_META.role.rad || XR_META.role.admin), list = (XR_META && XR_META.editors && mod && XR_META.editors[mod]) || [];
+    if (o.final || o.status === 'Final') return '';
+    if (o.edMode) {
+      if (e && e.note && e.s === 'Editing') return '<div class="edbox ret"><b>↩ Returned by the radiologist:</b> ' + esc(e.note) + edLog(e) + '</div>';
+      return e && e.log && e.log.length ? '<div class="edbox">' + edLog(e).replace('<details>', '<details open>') + '</div>' : '';
+    }
+    if (!rad || (!e && !list.length)) return '';
+    var h = '<div class="edbox' + (e && e.note && e.s === 'Editing' ? ' ret' : '') + '">';
+    if (!e || !e.s) h += '📝 No report editor – read and finalize it yourself, or choose an editor:';
+    else if (e.s === 'To edit') h += e.editor ? '📝 Report editor: <b>' + esc(e.editorName) + '</b>' + (e.def ? ' (uploader)' : '') + ' – not started yet. You can still read it yourself.' : '📝 In the shared queue – any ' + esc(ED_NAME[mod] || '') + ' editor can claim it.';
+    else if (e.s === 'Editing') h += (e.note ? '↩ Returned to <b>' + esc(e.editorName) + '</b>: ' + esc(e.note) : '✏️ <b>' + esc(e.editorName) + '</b> is editing this report – locked for you until it is sent for finalization.');
+    else if (e.s === 'For finalization') h += '📨 Edited by <b>' + esc(e.editorName) + '</b> – ready for you to check and finalize.';
+    if (o.canTakeEdit) h += '<div><button type="button" class="btn alt" onclick="edTakeIt()">Take over editing</button></div>';
+    if (o.canReturn) h += '<div><button type="button" class="btn alt" onclick="edReturnIt()">↩ Return to editing</button></div>';
+    if (o.canAssignEd && list.length && (!e || !e.s || e.s === 'To edit' || (e.s === 'Editing' && o.canTakeEdit))) h += '<div><select id="edAsg" aria-label="Report editor"><option value="">Shared queue (any editor)</option>' + list.map(function (p) { return '<option value="' + esc(p.email) + '">' + esc(p.name) + '</option>'; }).join('') + '</select></div>';
+    return h + edLog(e) + '</div>';
+  }
+  function edLog(e) {
+    if (!e || !e.log || !e.log.length) return '';
+    return '<details><summary>History</summary><ol>' + e.log.map(function (l) { return '<li>' + esc(new Date(l.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' – ' + esc(l.t || l.s) + ' (' + esc(l.by) + ')</li>'; }).join('') + '</ol></details>';
+  }
+  function edCur() { return XS && !$('xrv').classList.contains('hidden') ? { mod: 'XR', key: XS.acc, o: XS } : RPT.cur ? { mod: RPT.cur.edMode ? RPT.cur.modality : RPT.cur.edMod, key: RPT.cur.id, o: RPT.cur } : null; }
+  function edReopen(c) { if (c.mod === 'XR') xrOpenStudy(c.key); else rptOpenDoc(c.key); }
+  function edWire(o, mod) {
+    var s = $('edAsg'); if (!s) return;
+    s.value = o.ed && o.ed.s === 'To edit' && !o.ed.def ? (o.ed.editor || '') : o.ed && o.ed.def ? o.ed.editor : '';
+    if (!o.ed || !o.ed.s) { s.insertAdjacentHTML('afterbegin', '<option value="-" selected>— choose an editor —</option>'); }
+    s.onchange = function () {
+      var v = this.value; if (v === '-') return; var c = edCur(); if (!c) return; this.disabled = true;
+      run('edAssign', token, mod, c.key, v).then(function (x) { xrToast(x.msg); if (!x.ok) { s.disabled = false; return; } if (c.mod === 'XR') xrClose(true); else rptClose(true); });
+    };
+  }
+  function edTakeIt() {
+    var c = edCur(); if (!c || !confirm('Take this report out of editing and finish it yourself? The editor can no longer type in it.')) return;
+    run('edTake', token, c.mod, c.key).then(function (x) { if (!x.ok) return xrToast(x.msg); xrToast('You have the report now.'); edReopen(c); });
+  }
+  function edReturnIt() {
+    var c = edCur(); if (!c) return;
+    var n = prompt('Return to the editor – what should be changed?'); if (n === null) return;
+    if (n.trim().length < 3) return xrToast('Write a note for the editor.');
+    var go = function () { run('edReturn', token, c.mod, c.key, n.trim()).then(function (x) { xrToast(x.msg); if (x.ok) { if (c.mod === 'XR') xrClose(true); else rptClose(true); } }); };
+    if (c.mod === 'XR' && XS && XS.dirty) xrDraft(true).then(go, go); else if (c.mod !== 'XR' && RPT.cur && RPT.cur.dirty) rptSaveDraft(true).then(go, go); else go();
+  }
+  var ED_SURE = 0;
+  function edSure(b, label) {
+    if (ED_SURE) { ED_SURE = 0; return true; }
+    ED_SURE = 1; b.textContent = 'Tap again to send'; setTimeout(function () { ED_SURE = 0; if (b) b.textContent = label; }, 5000); return false;
+  }
+  function edSendXr() {
+    var b = $('xrFin'), rep = xrRep();
+    if (!(rep.findings || '').replace(/<[^>]*>/g, '').trim()) return setMsg('xrMsg2', 'Write the report first.');
+    if (!edSure(b, '📨 Send for finalization')) return;
+    b.disabled = true; b.textContent = 'Sending…'; clearTimeout(XS.t);
+    run('edSend', token, 'XR', XS.acc, rep).then(function (x) {
+      if (x.expired) return expired();
+      b.disabled = false; b.textContent = '📨 Send for finalization';
+      if (!x.ok) return setMsg('xrMsg2', x.msg);
+      XS.dirty = false; xrToast(x.msg); xrClose(true);
+    }).catch(function (e) { b.disabled = false; b.textContent = '📨 Send for finalization'; setMsg('xrMsg2', 'Not sent – ' + ((e && e.message) || e)); });
+  }
+  function edSendRpt() {
+    var r = RPT.cur, b = $('rptFin'), e = rptEdits();
+    if (r.parsed && !rtPlainLines(Array.isArray(e.impression) ? e.impression.join('\n') : e.impression).join('').trim()) return setMsg('rptMsg', 'Write the impression first.');
+    if (!edSure(b, '📨 Send for finalization')) return;
+    b.disabled = true; b.textContent = 'Sending…'; clearTimeout(RPT.t);
+    run('edSend', token, r.modality, r.id, e).then(function (x) {
+      if (x.expired) return expired();
+      b.disabled = false; b.textContent = '📨 Send for finalization';
+      if (!x.ok) return setMsg('rptMsg', x.msg);
+      r.dirty = false; xrToast(x.msg); rptClose(true);
+    }).catch(function (er) { b.disabled = false; b.textContent = '📨 Send for finalization'; setMsg('rptMsg', 'Not sent – ' + ((er && er.message) || er)); });
+  }
+  /** 📊 TAT tab: reports that went through an editor (only when editors are set up) */
+  function edStatsLoad(r) {
+    var box = $('edStatsBox'), ed = XR_META && XR_META.editors; box.innerHTML = '';
+    if (!ed || !(ed.XR.length || ed.Ultrasound.length || ed.CT.length)) return;
+    run('edStats', token, r.from, r.to).then(function (d) {
+      if (!d.ok || !d.total.n) { box.innerHTML = d.ok ? '<h3 class="dh">📝 Report editors</h3><p class="sub">No reports finalized through an editor in this period.</p>' : ''; return; }
+      box.innerHTML = '<h3 class="dh">📝 Report editors</h3><p class="sub" style="margin:0 0 6px">' + d.total.n + ' report' + (d.total.n === 1 ? '' : 's') + ' finalized through an editor · median editing time ' + dashDur(d.total.edit) + ' · median wait for the radiologist ' + dashDur(d.total.wait) + ' · returned ' + d.total.ret + '×</p>' +
+        '<div class="dtw"><table class="dtab"><tr><th>Editor</th><th>Reports</th><th>X-ray</th><th>US</th><th>CT</th><th>Editing (median)</th><th>Wait for radiologist (median)</th><th>Returned</th></tr>' +
+        d.rows.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + x.n + '</td><td>' + x.xr + '</td><td>' + x.us + '</td><td>' + x.ct + '</td><td>' + dashDur(x.edit) + '</td><td>' + dashDur(x.wait) + '</td><td>' + x.ret + '</td></tr>'; }).join('') + '</table></div>';
+    }).catch(function () {});
+  }
   /* ================= /ULTRASOUND / CT REPORTS ================= */
 
 
@@ -4897,7 +5057,7 @@
     run('tatStats', token, r.from, r.to).then(function (d) {
       if (d.expired) return expired();
       if (!d.ok) { $('dBody').innerHTML = '<p class="sub err">' + esc(d.msg) + '</p>'; return; }
-      DASH = { data: d, at: Date.now(), key: key }; DFAIL = null; dashDraw(d);
+      DASH = { data: d, at: Date.now(), key: key }; DFAIL = null; dashDraw(d); edStatsLoad(r);
     }).catch(function (e) { $('dBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
   function dashDur(m) { if (m === null || m === undefined) return '—'; return m < 60 ? Math.round(m) + ' min' : m < 2880 ? (m / 60).toFixed(m < 600 ? 1 : 0) + ' h' : (m / 1440).toFixed(1) + ' d'; }
@@ -5018,14 +5178,15 @@
   /* ---------- page start: same login as the portal ---------- */
   function gate(text, showBtn) {
     $('gate').classList.remove('hidden'); $('gateMsg').textContent = text; $('gateBtn').style.display = showBtn ? '' : 'none';
-    ['vXrUp', 'vXrRead', 'vTat', 'vRep', 'vAr'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['vXrUp', 'vXrRead', 'vTat', 'vRep', 'vAr', 'vEd'].forEach(function (id) { $(id).classList.add('hidden'); });
   }
   function expired() { gate('Your session has ended. Log in again in the portal, then open the PACS.', true); }
   function schedView(v) {
-    var rd = XR_ROLE.rad || XR_ROLE.admin;
-    if (v === 'xrup' && !XR_ROLE.tech) v = 'xrread'; if (v === 'rpt') v = 'xrread'; if ((v === 'xrread' || v === 'tat' || v === 'rep' || v === 'ar') && !rd) v = 'xrup'; if (v === 'print') v = XR_ROLE.tech ? 'xrup' : 'xrread';
+    var rd = XR_ROLE.rad || XR_ROLE.admin, edr = !!(XR_ROLE.ed && XR_ROLE.ed.length), first = rd ? 'xrread' : XR_ROLE.tech ? 'xrup' : 'ed';
+    if (v === 'xrup' && !XR_ROLE.tech) v = first; if (v === 'rpt') v = 'xrread'; if ((v === 'xrread' || v === 'tat' || v === 'rep' || v === 'ar') && !rd) v = XR_ROLE.tech ? 'xrup' : 'ed'; if (v === 'print') v = XR_ROLE.tech ? 'xrup' : 'xrread';
+    if (v === 'ed' && !edr) v = first; if (v === 'xrup' && !XR_ROLE.tech) v = edr ? 'ed' : 'xrread';
     curView = v;
-    $('vXrUp').classList.toggle('hidden', v !== 'xrup'); $('vXrRead').classList.toggle('hidden', v !== 'xrread'); $('vTat').classList.toggle('hidden', v !== 'tat'); $('vRep').classList.toggle('hidden', v !== 'rep'); $('vAr').classList.toggle('hidden', v !== 'ar');
+    $('vXrUp').classList.toggle('hidden', v !== 'xrup'); $('vXrRead').classList.toggle('hidden', v !== 'xrread'); $('vTat').classList.toggle('hidden', v !== 'tat'); $('vRep').classList.toggle('hidden', v !== 'rep'); $('vAr').classList.toggle('hidden', v !== 'ar'); $('vEd').classList.toggle('hidden', v !== 'ed'); $('tabEd').classList.toggle('on', v === 'ed');
     $('tabTat').classList.toggle('on', v === 'tat'); $('tabRep').classList.toggle('on', v === 'rep'); $('tabAr').classList.toggle('on', v === 'ar');
     $('tabUp').classList.toggle('on', v === 'xrup'); $('tabRead').classList.toggle('on', v === 'xrread');
     try { sessionStorage.setItem('pacs_tab', v); } catch (e) {}
@@ -5038,6 +5199,7 @@
     if (v === 'tat') dashOpen();
     if (v === 'rep') rrsOpen();
     if (v === 'ar') arOpen();
+    if (v === 'ed') edLoad();
   }
   (function start() {
     token = getTok();
@@ -5049,16 +5211,18 @@
       if (!m.ok) return gate(m.msg, true);
       XR_META = m; XR_ROLE = m.role;
       $('gate').classList.add('hidden');
-      $('pWho').textContent = m.me.name + (m.role.rad ? ' · Radiologist' : m.role.tech ? ' · X-ray technologist' : '') + (m.site ? ' · ' + m.site.name : '') + (m.onDuty ? ' · On duty for X-ray: ' + m.onDuty.name : '') + ' · v' + PACS_VER + (m.me.demo ? ' · DEMO account (not in TAT)' : '');
+      $('pWho').textContent = m.me.name + (m.role.rad ? ' · Radiologist' : m.role.tech ? ' · X-ray technologist' : m.role.ed && m.role.ed.length ? ' · Report editor' : '') + (m.site ? ' · ' + m.site.name : '') + (m.onDuty ? ' · On duty for X-ray: ' + m.onDuty.name : '') + ' · v' + PACS_VER + (m.me.demo ? ' · DEMO account (not in TAT)' : '');
       document.body.classList.toggle('siteuser', !!m.site);
       $('tabUp').classList.toggle('hidden', !m.role.tech); $('tabRead').classList.toggle('hidden', !(m.role.rad || m.role.admin));
       $('tabTat').classList.toggle('hidden', !(m.role.rad || m.role.admin));
       $('tabRep').classList.toggle('hidden', !((m.role.rad || m.role.admin) && m.repeat));
       $('tabAr').classList.toggle('hidden', !!m.site || !(m.role.rad || m.role.admin));
+      $('tabEd').classList.toggle('hidden', !(m.role.ed && m.role.ed.length));
+      if (m.role.ed && m.role.ed.length) edLoad(true);   // the badge
       var want = ''; try { want = sessionStorage.getItem('pacs_tab') || ''; } catch (e) {}
       var hx = /^#xr=([A-Z0-9-]+)$/i.exec(location.hash || '');
       if (hx && (m.role.rad || m.role.admin)) { schedView('xrread'); xrOpenStudy(decodeURIComponent(hx[1])); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
-      else schedView(m.site ? 'xrup' : want || (m.role.rad ? 'xrread' : 'xrup'));
+      else schedView(m.site ? 'xrup' : want || (m.role.rad ? 'xrread' : m.role.tech ? 'xrup' : 'ed'));
       if (m.site) upMode('xr');
     }).catch(function (e) { gate('Could not reach the server: ' + ((e && e.message) || e) + '. Check the connection and reload.', false); });
   })();

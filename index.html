@@ -1223,7 +1223,7 @@
     var sOn = CONF.schedulerEnabled === true, pOn = CONF.peerReviewEnabled === true, rOn = !!(CONF.reprint && CONF.reprint.enabled), cOn = !!(CONF.capa && CONF.capa.enabled), dOn = !!(CONF.docs && CONF.docs.enabled), yOn = !!(CONF.duty && CONF.duty.enabled), xOn = !!(CONF.expedite && CONF.expedite.enabled), tOn = !!CONF.downtimeEnabled, ctOn = !!(CONF.ctReferral && CONF.ctReferral.enabled), xrOn = !!(CONF.pacs && CONF.pacs.enabled);
     $('schedCard').classList.toggle('hidden', !(sOn || pOn || rOn || cOn || dOn || yOn || xOn || ctOn || xrOn));
     // PACS button straight away (the login check says who gets it); its badge count comes with startupInfo
-    $('stPacs').classList.toggle('hidden', !(CONF.pacs && CONF.pacs.enabled && PACS_ACC && (PACS_ACC.tech || PACS_ACC.rad))); $('xrBadge').classList.add('hidden');
+    $('stPacs').classList.toggle('hidden', !(CONF.pacs && CONF.pacs.enabled && PACS_ACC && (PACS_ACC.tech || PACS_ACC.rad || PACS_ACC.ed))); $('xrBadge').classList.add('hidden');
     $('stImg').classList.toggle('hidden', !(CONF.pacs && CONF.pacs.enabled));   // X-ray images: every staff member
     $('stCtNew').classList.toggle('hidden', !ctOn); $('stCtPed').classList.toggle('hidden', !(ctOn && CONF.ctReferral.pediatric !== false));
     $('stCtMine').classList.toggle('hidden', !ctOn); $('stCtQ').classList.add('hidden'); $('ctBadge').classList.add('hidden');
@@ -1284,7 +1284,7 @@
       if (xOn && IS_ADMIN) setExBadge({ fresh: bd.ex || 0 });
       if (tOn && IS_ADMIN) setDtBadge(bd.dt || 0);
       if (r.ctQueue) { $('stCtQ').classList.remove('hidden'); setCtBadge(bd.ctr || 0); }
-      if (CONF.pacs && CONF.pacs.enabled && r.xr) { $('stPacs').classList.toggle('hidden', !(r.xr.tech || r.xr.rad)); if (r.xr.rad) xrSetBadge(bd.xr || 0); }
+      if (CONF.pacs && CONF.pacs.enabled && r.xr) { $('stPacs').classList.toggle('hidden', !(r.xr.tech || r.xr.rad || r.xr.ed)); if (r.xr.rad) xrSetBadge(bd.xr || 0); }
       SITE = r.site || null; document.body.classList.toggle('siteuser', !!SITE);
       critDraw(r.crit || []);
       if (r.demo && !$('demoChip')) $('who').insertAdjacentHTML('afterend', '<span id="demoChip" class="demochip" title="Demo / training account: its cases are not counted in the TAT">DEMO account</span>');
