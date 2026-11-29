@@ -4,6 +4,7 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>try { document.documentElement.setAttribute('data-fs', localStorage.getItem('ui_fs') || 'm'); } catch (e) {}</script>
 <title>SIMC Radiology Portal</title>
 <meta name="theme-color" content="#10344e">
 <link rel="manifest" href="manifest.webmanifest">
@@ -334,6 +335,12 @@
     #printArea .pp img { display:block; max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; }
   }
   @page { margin:6mm; }
+  /* text size: Small / Medium / Large (v55) – same setting as the PACS, kept on this device */
+  .fsz { display:inline-flex; vertical-align:middle; border:1px solid var(--line); border-radius:9px; overflow:hidden; margin-right:6px; }
+  .fsz button { width:auto; min-height:0; margin:0; padding:4px 8px; border:0; background:transparent; color:inherit; font:inherit; font-weight:700; line-height:1; cursor:pointer; }
+  .fsz button[data-fs="s"] { font-size:11px; } .fsz button[data-fs="m"] { font-size:14px; } .fsz button[data-fs="l"] { font-size:17px; }
+  .fsz button.on { background:var(--brand); color:#fff; }
+  html[data-fs="s"] .wrap { zoom:.88; } html[data-fs="l"] .wrap { zoom:1.18; }
 
   /* ⛔ preliminary reports: watermark + no printing, downloading or saving (v54) */
   #vPrelim { display:none; background:#b91c1c; color:#fff; font-weight:800; text-align:center; padding:7px 10px; font-size:14px; letter-spacing:.3px; }
@@ -424,7 +431,7 @@
   <div id="app" class="hidden">
     <div class="top">
       <div><h1 id="resTitle">Patient Results</h1><div class="sub" id="who" style="margin:0"></div></div>
-      <div><a class="link manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" style="text-decoration:none" title="How to use the portal – opens the user manual">📖 Manual</a><button class="link" onclick="layoutReset()" title="Put the panels back in their original order and size">↺ Reset layout</button><button class="link" onclick="togglePw()">Change password</button><button class="link" onclick="doLogout()">Log out</button></div>
+      <div><span class="fsz" role="group" aria-label="Text size"><button type="button" data-fs="s" onclick="fsSet('s')" title="Small text">A</button><button type="button" data-fs="m" onclick="fsSet('m')" title="Medium text">A</button><button type="button" data-fs="l" onclick="fsSet('l')" title="Large text">A</button></span><a class="link manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" style="text-decoration:none" title="How to use the portal – opens the user manual">📖 Manual</a><button class="link" onclick="layoutReset()" title="Put the panels back in their original order and size">↺ Reset layout</button><button class="link" onclick="togglePw()">Change password</button><button class="link" onclick="doLogout()">Log out</button></div>
     </div>
     <div id="pwPanel" class="card panel hidden">
       <b>Change password</b>
@@ -4535,6 +4542,14 @@
   }, true);
   (function () { var p = window.print; window.print = function () { if (prelimBlocked()) return prelimToast(); return p.apply(window, arguments); }; })();
   window.prelimToast = prelimToast; window.prelimBlocked = prelimBlocked;
+  /* text size: Small / Medium / Large – one setting for the portal and the PACS, kept on this device (v55) */
+  function fsSet(v) {
+    v = v === 's' || v === 'l' ? v : 'm';
+    try { localStorage.setItem('ui_fs', v); } catch (e) {}
+    document.documentElement.setAttribute('data-fs', v);
+    Array.prototype.forEach.call(document.querySelectorAll('.fsz button'), function (b) { b.classList.toggle('on', b.getAttribute('data-fs') === v); });
+  }
+  fsSet(document.documentElement.getAttribute('data-fs') || 'm');
 </script>
 <!-- ================= INSTALLABLE APP (only when opened from GitHub Pages; does nothing inside Apps Script) ================= -->
 <script>
