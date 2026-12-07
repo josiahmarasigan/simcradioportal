@@ -335,6 +335,31 @@
     #printArea .pp img { display:block; max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; }
   }
   @page { margin:6mm; }
+
+  /* 🗓 leaves (v60) */
+  .lvnav { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
+  .lvnav button { width:auto; margin:0; padding:7px 14px; border-radius:99px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  .lvnav button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .lvwin { border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:0 0 10px; font-size:14px; background:var(--bg); }
+  .lvwin.open { border-color:var(--brand); background:color-mix(in srgb,var(--brand) 8%,var(--card)); }
+  .lvbal { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; } .lvbal span { border:1px solid var(--line); border-radius:10px; padding:6px 10px; font-size:13px; } .lvbal b { font-size:16px; }
+  .lvitem { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:0 0 10px; background:var(--card); }
+  .lvitem .top { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; } .lvitem .top b { font-size:15px; } .lvitem .meta { color:var(--muted); font-size:13px; margin-top:2px; }
+  .lvitem .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .lvitem .acts .btn { width:auto; margin:0; padding:7px 12px; font-size:14px; }
+  .lvitem textarea, .lvitem input[type=date], .lvitem select { margin:6px 0 0; }
+  .lvconf { margin:6px 0 0; padding:0; list-style:none; font-size:13px; } .lvconf li { padding:3px 8px; border-radius:7px; margin-top:3px; background:color-mix(in srgb,#dc2626 10%,transparent); color:var(--err); }
+  .lvconf li.k-late, .lvconf li.k-reliever { background:color-mix(in srgb,#d97706 14%,transparent); color:#b45309; }
+  .lvnote { margin-top:6px; padding:6px 9px; border-radius:8px; font-size:13.5px; background:color-mix(in srgb,#dc2626 9%,var(--card)); border-left:3px solid #dc2626; }
+  .lvnote.info { background:color-mix(in srgb,#7c3aed 8%,var(--card)); border-left-color:#7c3aed; }
+  .pill.lvP { background:color-mix(in srgb,#d97706 20%,transparent); color:#b45309; } .pill.lvH { background:color-mix(in srgb,#7c3aed 18%,transparent); color:#6d28d9; }
+  .pill.lvA { background:color-mix(in srgb,#16a34a 18%,transparent); color:#15803d; } .pill.lvD { background:color-mix(in srgb,#dc2626 16%,transparent); color:var(--err); }
+  .pill.lvX { background:color-mix(in srgb,#64748b 18%,transparent); color:var(--muted); } .pill.lvR { background:#dc2626; color:#fff; } .pill.lvL { background:color-mix(in srgb,#d97706 14%,transparent); color:#b45309; }
+  .lvcal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; } .lvcal .wd { text-align:center; font-size:12px; color:var(--muted); font-weight:600; }
+  .lvday { min-height:58px; border:1px solid var(--line); border-radius:8px; padding:3px 4px; font-size:11.5px; background:var(--card); color:var(--ink); text-align:left; cursor:pointer; width:auto; margin:0; font:inherit; }
+  .lvday .n { font-weight:700; font-size:12px; } .lvday.off { background:var(--bg); color:var(--muted); } .lvday.l1 { background:color-mix(in srgb,#d97706 16%,var(--card)); } .lvday.l2 { background:color-mix(in srgb,#dc2626 18%,var(--card)); }
+  .lvday.sel { outline:2px solid var(--brand); } .lvday .who { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lvgrid { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; } @media (max-width:600px) { .lvgrid { grid-template-columns:1fr; } .lvday { min-height:44px; } .lvday .who { display:none; } }
+  .lvtab input { margin:0; padding:5px 6px; width:100%; min-width:60px; } .lvtab td, .lvtab th { padding:4px 5px; }
   /* text size: Small / Medium / Large (v55) – same setting as the PACS, kept on this device */
   .fsz { display:inline-flex; vertical-align:middle; border:1px solid var(--line); border-radius:9px; overflow:hidden; margin-right:6px; }
   .fsz button { width:auto; min-height:0; margin:0; padding:4px 8px; border:0; background:transparent; color:inherit; font:inherit; font-weight:700; line-height:1; cursor:pointer; }
@@ -447,6 +472,7 @@
       <button type="button" role="tab" data-tab="requests" onclick="tabGo('requests')">📋 Requests</button>
       <button type="button" role="tab" data-tab="pacs" class="hidden" onclick="tabGo('pacs')">🩻 PACS</button>
       <button type="button" role="tab" data-tab="dash" class="hidden" onclick="tabGo('dash')">📊 TAT</button>
+      <button type="button" role="tab" data-tab="leave" class="hidden" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="admin" class="hidden" onclick="tabGo('admin')">⚙ Admin</button>
     </nav>
     <div id="tabPolicy" class="policy hidden"></div>
@@ -930,6 +956,10 @@
         <button class="link" onclick="dashOpen(true)">↻ Refresh</button><button class="link" id="dCsv" onclick="dashCsv()">⬇ Download log (CSV)</button></div>
       <div id="dBody"></div>
     </div>
+    <div id="lvCard" class="card panel pnl toff" data-panel="leave" data-tabs="leave" data-title="🗓 Leaves">
+      <div class="lvnav" id="lvNav" role="tablist" aria-label="Leave sections"></div>
+      <div id="lvBody"><p class="sub">Loading…</p></div>
+    </div>
     <div id="cfgCard" class="card panel pnl hidden toff" data-panel="config" data-tabs="admin" data-title="⚙ Settings (CONFIG)">
       <p class="sub" style="margin:0">Change portal settings here instead of in the spreadsheet. A change applies at once and is recorded in AUDIT.</p>
       <button class="btn alt" id="cfgOpenBtn" onclick="cfgOpen()" style="width:auto">Open settings</button>
@@ -1287,6 +1317,7 @@
       if (CONF.pacs && CONF.pacs.enabled && r.xr) { $('stPacs').classList.toggle('hidden', !(r.xr.tech || r.xr.rad || r.xr.ed)); if (r.xr.rad) xrSetBadge(bd.xr || 0); }
       SITE = r.site || null; document.body.classList.toggle('siteuser', !!SITE);
       critDraw(r.crit || []);
+      LVB = r.lv || null; lvBadge(LVB ? LVB.n : 0);
       if (r.demo && !$('demoChip')) $('who').insertAdjacentHTML('afterend', '<span id="demoChip" class="demochip" title="Demo / training account: its cases are not counted in the TAT">DEMO account</span>');
       try { tabsRefresh(); } catch (e) { console.error(e); }
     }).catch(function () {});
@@ -3210,6 +3241,7 @@
     $('ptabs').classList.remove('hidden');
     tabVis('pacs', !$('stPacs').classList.contains('hidden'));
     tabVis('dash', !SITE && (IS_ADMIN || rad));
+    tabVis('leave', !SITE && !!(LVB && LVB.on));
     tabVis('admin', !SITE && (IS_ADMIN || tabHasChips('adm')));
     var ab = document.querySelector('#ptabs [data-tab="admin"]'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
@@ -3243,9 +3275,285 @@
       if (g && groups.indexOf(g.getAttribute('data-g')) === -1) schedView(curView);
     }
     if (t === 'dash') dashOpen();
+    if (t === 'leave') lvOpen();
     if (t === 'admin' && IS_ADMIN) $('cfgCard').classList.remove('hidden');
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
+  }
+
+
+  /* ================= 🗓 LEAVES (v60): staff file · scheduler reviews · Head of Radiology approves ================= */
+  var LVB = null, LVM = null, LVV = '', LVC = { month: '', sel: '' };
+  function lvBadge(n) { var b = $('lvBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+  function lvOpen(force) {
+    if (LVM && !force) return lvShow(LVV || lvFirst());
+    $('lvBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('lvMeta', token).then(function (m) {
+      if (m.expired) return expired();
+      if (!m.ok) { $('lvBody').innerHTML = '<p class="sub err">' + esc(m.msg) + '</p>'; $('lvNav').innerHTML = ''; return; }
+      LVM = m; var r = m.role, nav = [];
+      if (r.staff) nav.push(['mine', 'My leaves']);
+      if (r.sched || r.admin) nav.push(['review', 'Review']);
+      if (r.head) nav.push(['approve', 'Approve']);
+      nav.push(['cal', 'Calendar']);
+      if (r.sched || r.head || r.admin) nav.push(['credits', 'Credits']);
+      if (r.sched || r.admin) nav.push(['set', 'Settings']);
+      $('lvNav').innerHTML = nav.map(function (x) { return '<button type="button" data-v="' + x[0] + '" onclick="lvShow(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
+      lvShow(LVV || lvFirst());
+    }).catch(function (e) { $('lvBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function lvFirst() { var r = LVM.role; return r.staff ? 'mine' : r.sched ? 'review' : r.head ? 'approve' : 'cal'; }
+  function lvShow(v) {
+    LVV = v; Array.prototype.forEach.call($('lvNav').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+    ({ mine: lvMineView, review: function () { lvQueueView('sched'); }, approve: function () { lvQueueView('head'); }, cal: lvCalView, credits: lvCredView, set: lvSetView }[v] || lvMineView)();
+  }
+  function lvType(c) { return (LVM.types.filter(function (t) { return t.code === c; })[0] || { name: c }).name; }
+  function lvD(ymd) { if (!ymd) return ''; var d = new Date(ymd + 'T12:00:00'); return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); }
+  function lvDates(o) { return lvD(o.from) + (o.to !== o.from ? ' – ' + lvD(o.to) : '') + (o.half ? ' (' + o.half + ')' : ''); }
+  function lvMonthName(ym) { return new Date(ym + '-15T12:00:00').toLocaleDateString([], { month: 'long', year: 'numeric' }); }
+  function lvPill(st) {
+    var c = { 'For scheduler': 'lvP', 'For head approval': 'lvH', 'Proposed': 'lvH', 'Approved': 'lvA', 'Disapproved': 'lvD', 'Returned': 'lvR', 'Cancelled': 'lvX', 'Cancellation requested': 'lvP' }[st] || 'lvX';
+    var t = { 'For scheduler': 'With the scheduler', 'For head approval': 'With the Head of Radiology', 'Proposed': 'New dates proposed', 'Returned': '↩ Returned to you' }[st] || st;
+    return '<span class="pill ' + c + '">' + esc(t) + '</span>';
+  }
+  function lvHist(o) { return o.log && o.log.length ? '<details style="margin-top:6px"><summary class="sub" style="margin:0;cursor:pointer">History</summary><ol style="margin:4px 0 0 18px;padding:0;font-size:12.5px;color:var(--muted)">' + o.log.map(function (l) { return '<li>' + esc(new Date(l.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' – ' + esc(l.t) + ' (' + esc(l.by) + ')</li>'; }).join('') + '</ol></details>' : ''; }
+  function lvWinHtml() {
+    return LVM.windows.map(function (w) {
+      return '<div class="lvwin' + (w.open ? ' open' : '') + '">Leaves for <b>' + esc(lvMonthName(w.month)) + '</b>: file ' + esc(lvD(w.from)) + ' – ' + esc(lvD(w.to)) + (w.open ? ' · <b>open now</b>' : LVM.today > w.to ? ' · closed (late filing is marked late)' : '') + (w.note ? ' · ' + esc(w.note) : '') + '</div>';
+    }).slice(1, 3).join('');
+  }
+  function lvBalHtml(b) {
+    if (!b) return '';
+    return '<div class="lvbal"><span>Vacation leave <b>' + esc(b.vl) + '</b></span><span>Sick leave <b>' + esc(b.sl) + '</b></span><span>Special privilege <b>' + esc(b.splLeft) + '</b> of 3 left</span>' + (b.set ? '<span class="sub" style="border:0;margin:0">as of ' + esc(b.asOf) + ' (HR) minus approved leave</span>' : '<span class="sub" style="border:0;margin:0">Balance not set by HR yet</span>') + '</div>';
+  }
+
+  /* ---- My leaves ---- */
+  function lvMineView() {
+    var B = $('lvBody'); B.innerHTML = lvWinHtml() + '<p class="sub">Loading…</p>';
+    run('lvMine', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { B.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      var h = lvWinHtml() + lvBalHtml(r.balance) + '<button class="btn" style="width:auto;margin:0 0 12px" onclick="lvForm()">＋ File a leave</button><div id="lvFormBox"></div>';
+      if (r.relief.length) h += '<h3 class="dh">Asked to be the reliever</h3>' + r.relief.map(function (x) { return '<div class="lvitem"><div class="top"><b>' + esc(x.name) + '</b> · ' + esc(x.typeName) + '</div><div class="meta">' + esc(lvDates(x)) + ' · ' + x.days + ' day' + (x.days === 1 ? '' : 's') + '</div><div class="acts"><button class="btn" onclick="lvRel(\'' + x.id + '\',true)">I\'ll be the reliever</button><button class="btn alt" onclick="lvRel(\'' + x.id + '\',false)">Decline</button></div></div>'; }).join('');
+      h += '<h3 class="dh">My applications</h3>' + (r.items.length ? r.items.map(lvMineItem).join('') : '<p class="sub">No leave filed yet.</p>');
+      B.innerHTML = h; LVC.mine = r.items;
+    }).catch(function (e) { B.innerHTML = '<p class="sub err">' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function lvMineItem(o) {
+    var h = '<div class="lvitem" id="lvi_' + o.id + '"><div class="top"><b>' + esc(o.typeName) + '</b>' + lvPill(o.status) + (o.late ? '<span class="pill lvL">' + esc(/after/.test(o.late) ? 'Filed after' : 'Late') + '</span>' : '') + '</div>' +
+      '<div class="meta">' + esc(lvDates(o)) + ' · ' + o.days + ' day' + (o.days === 1 ? '' : 's') + (o.relieverName ? ' · reliever ' + esc(o.relieverName) + ' (' + esc(o.relieverStatus || '—') + ')' : '') + ' · ' + esc(o.id) + '</div>';
+    if (o.status === 'Returned' && o.schedNote) h += '<div class="lvnote"><b>↩ From the scheduler:</b> ' + esc(o.schedNote) + '</div>';
+    if (o.status === 'Disapproved' && o.headNote) h += '<div class="lvnote"><b>Disapproved:</b> ' + esc(o.headNote) + '</div>';
+    if (o.status === 'Approved' && o.headNote) h += '<div class="lvnote info">' + esc(o.headNote) + '</div>';
+    if (o.status === 'Proposed') h += '<div class="lvnote info"><b>The scheduler proposes:</b> ' + esc(lvD(o.propFrom) + (o.propTo !== o.propFrom ? ' – ' + lvD(o.propTo) : '')) + (o.propNote ? ' – ' + esc(o.propNote) : '') +
+      '<div class="acts"><button class="btn" onclick="lvProp(\'' + o.id + '\',true)">Accept these dates</button><button class="btn alt" onclick="lvProp(\'' + o.id + '\',false)">Keep my dates</button></div></div>';
+    var a = [];
+    if (o.status === 'Returned') a.push('<button class="btn" onclick="lvForm(\'' + o.id + '\')">Edit &amp; re-file</button>');
+    if (['For scheduler', 'For head approval', 'Proposed', 'Returned'].indexOf(o.status) !== -1) a.push('<button class="btn alt" onclick="lvCancel(\'' + o.id + '\')">Cancel</button>');
+    if (o.status === 'Approved' && o.from > LVM.today) a.push('<button class="btn alt" onclick="lvCancel(\'' + o.id + '\',true)">Ask to cancel</button>');
+    a.push('<button class="btn alt" onclick="lvPdf(\'lvForm\',\'' + o.id + '\',\'CS Form No. 6\')">📄 CS Form 6</button>');
+    if (o.attach) a.push('<button class="btn alt" onclick="lvPdf(\'lvAttach\',\'' + o.id + '\',\'Attachment\')">📎 Attachment</button>');
+    return h + '<div class="acts">' + a.join('') + '</div><div class="msg" id="lvm_' + o.id + '"></div>' + lvHist(o) + '</div>';
+  }
+  function lvPdf(fn, id, name) { openFile({ id: id, name: name }, { fn: fn }); }
+  function lvRel(id, yes) { run('lvRelief', token, id, yes).then(function (r) { if (!r.ok) return alertBox(r.msg); lvMineView(); lvRefreshBadge(); }); }
+  function lvProp(id, yes) { run('lvProposal', token, id, yes).then(function (r) { if (!r.ok) return alertBox(r.msg); lvMineView(); lvRefreshBadge(); }); }
+  function lvCancel(id, approved) {
+    var n = prompt(approved ? 'Ask to cancel this approved leave – reason (optional):' : 'Cancel this application? Reason (optional):', ''); if (n === null) return;
+    run('lvCancel', token, id, n).then(function (r) { if (!r.ok) return alertBox(r.msg); lvMineView(); lvRefreshBadge(); });
+  }
+  function lvRefreshBadge() { run('startupInfo', token).then(function (r) { if (r && r.ok) { LVB = r.lv || null; lvBadge(LVB ? LVB.n : 0); } }).catch(function () {}); }
+  /** Estimate of days (the server counts again): working days, holidays skipped, ½ for half a day, calendar days for maternity. */
+  function lvEst(type, from, to, half) {
+    if (!from) return 0; to = to || from; if (to < from) return 0;
+    var s = LVM.settings, t = LVM.types.filter(function (x) { return x.code === type; })[0] || {}, hol = (s.holidays || []).map(function (h) { return h.date; }), n = 0;
+    var work = function (d) { var wd = new Date(d + 'T12:00:00Z').getUTCDay(); return (s.workDays || [1, 2, 3, 4, 5]).indexOf(wd) !== -1 && hol.indexOf(d) === -1; };
+    if (half && from === to) return work(from) ? 0.5 : 0;
+    for (var d = from, k = 0; d <= to && k < 400; k++) { if (t.cal || work(d)) n++; var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); d = x.toISOString().slice(0, 10); }
+    return n;
+  }
+  var LV_DETAILS = { VL: ['Within the Philippines', 'Abroad: '], FL: ['Within the Philippines', 'Abroad: '], SPL: ['Within the Philippines', 'Abroad: '], SL: ['In hospital: ', 'Out patient: '], SLBW: ['Illness: '], STUDY: ["Completion of Master's degree", 'BAR/Board examination review'], OTH: ['Monetization of leave credits', 'Terminal leave', 'Other: '] };
+  function lvForm(id) {
+    var o = id ? (LVC.mine || []).filter(function (x) { return x.id === id; })[0] : null, me = LVM.role.me;
+    var rel = LVM.people.filter(function (p) { return p.email !== me; }).sort(function (a, b) { return (a.section === LVM.role.section ? 0 : 1) - (b.section === LVM.role.section ? 0 : 1) || a.name.localeCompare(b.name); });
+    $('lvFormBox').innerHTML = '<div class="lvitem" style="border-color:var(--brand)"><h3 class="dh" style="margin-top:0">' + (o ? 'Edit and re-file' : 'File a leave') + '</h3>' +
+      '<label>Type of leave</label><select id="lvT">' + LVM.types.map(function (t) { return '<option value="' + t.code + '">' + esc(t.name) + '</option>'; }).join('') + '</select>' +
+      '<div class="lvgrid"><div><label>From</label><input type="date" id="lvF"></div><div><label>To</label><input type="date" id="lvTo"></div></div>' +
+      '<div id="lvHalfRow" class="hidden"><label>Half day?</label><select id="lvHalf"><option value="">Whole day</option><option value="AM">Morning (AM)</option><option value="PM">Afternoon (PM)</option></select></div>' +
+      '<p class="sub" id="lvCount" style="margin:6px 0 0"></p>' +
+      '<label>Details (CS Form 6 – 6.B)</label><div class="lvgrid"><select id="lvDs"></select><input type="text" id="lvDt" maxlength="150" placeholder="Specify (place, illness, purpose…)"></div>' +
+      '<label>Reason / remarks (seen only by the scheduler and the Head of Radiology)</label><textarea id="lvR" rows="2" maxlength="500"></textarea>' +
+      '<div class="lvgrid"><div><label>Reliever (optional)</label><select id="lvRel"><option value="">— none —</option>' + rel.map(function (p) { return '<option value="' + esc(p.email) + '">' + esc(p.name) + ' · ' + esc(p.section) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Position (for CS Form 6)</label><input type="text" id="lvPos" maxlength="80" placeholder="e.g. Radiologic Technologist II"></div></div>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="lvCom" style="width:auto;margin:0"> Commutation requested</label>' +
+      '<label>Attachment (medical certificate, etc. – PDF, JPG or PNG)</label><input type="file" id="lvFile" accept="application/pdf,image/jpeg,image/png">' +
+      '<div class="row2"><button class="btn" id="lvGo" style="width:auto;margin:0" onclick="lvSubmit(\'' + (o ? o.id : '') + '\')">' + (o ? 'Re-file' : 'File leave') + '</button><button class="btn alt" style="width:auto;margin:0" onclick="$(\'lvFormBox\').innerHTML=\'\'">Cancel</button></div><div class="msg" id="lvMsg"></div></div>';
+    var upd = function () {
+      var t = $('lvT').value, f = $('lvF').value, to = $('lvTo').value || f, same = f && to === f;
+      $('lvHalfRow').classList.toggle('hidden', !same); if (!same) $('lvHalf').value = '';
+      var opts = LV_DETAILS[t] || [];
+      if ($('lvDs').getAttribute('data-t') !== t) { $('lvDs').setAttribute('data-t', t); $('lvDs').innerHTML = '<option value="">—</option>' + opts.map(function (x) { return '<option>' + esc(x.replace(/: $/, '')) + '</option>'; }).join(''); }
+      var n = lvEst(t, f, to, $('lvHalf').value), w = f ? LVM.windows.filter(function (x) { return x.month === f.slice(0, 7); })[0] : null, tt = LVM.types.filter(function (x) { return x.code === t; })[0] || {};
+      $('lvCount').innerHTML = f ? '<b>' + n + '</b> ' + (tt.cal ? 'calendar' : 'working') + ' day' + (n === 1 ? '' : 's') + (w && !tt.any && LVM.today > w.to ? ' · <span class="err">late – the filing window for ' + esc(lvMonthName(w.month)) + ' closed ' + esc(lvD(w.to)) + '</span>' : '') : '';
+    };
+    ['lvT', 'lvF', 'lvTo', 'lvHalf'].forEach(function (k) { $(k).addEventListener('change', upd); });
+    $('lvPos').value = o ? o.position : (LVM.position || '');
+    if (o) { $('lvT').value = o.type; $('lvF').value = o.from; $('lvTo').value = o.to; $('lvR').value = o.reason; $('lvRel').value = o.reliever || ''; $('lvCom').checked = o.commutation === 'Requested'; upd(); $('lvHalf').value = o.half || ''; $('lvDt').value = o.details; }
+    upd(); $('lvFormBox').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  function lvSubmit(id) {
+    var f = $('lvF').value, to = $('lvTo').value || f, ds = $('lvDs').value, dt = $('lvDt').value.trim(), b = $('lvGo');
+    if (!f) return setMsg('lvMsg', 'Choose the dates.');
+    var d = { id: id || '', type: $('lvT').value, from: f, to: to, half: $('lvHalf').value, reason: $('lvR').value, details: (ds ? ds + (dt ? ': ' + dt : '') : dt), reliever: $('lvRel').value,
+      position: $('lvPos').value, commutation: $('lvCom').checked ? 'Requested' : 'Not requested' };
+    var go = function () {
+      b.disabled = true; b.textContent = 'Filing…';
+      run('lvFile', token, d).then(function (r) {
+        b.disabled = false; b.textContent = id ? 'Re-file' : 'File leave';
+        if (r.expired) return expired();
+        if (!r.ok) return setMsg('lvMsg', r.msg);
+        alertBox(r.msg); lvMineView(); lvRefreshBadge();
+      }).catch(function (e) { b.disabled = false; b.textContent = id ? 'Re-file' : 'File leave'; setMsg('lvMsg', 'Not filed – ' + ((e && e.message) || e)); });
+    };
+    var file = $('lvFile').files[0];
+    if (!file) return go();
+    if (file.size > 8e6) return setMsg('lvMsg', 'The attachment is too big (max 8 MB).');
+    var rd = new FileReader(); rd.onload = function () { d.file = { name: file.name, mime: file.type, b64: String(rd.result).split(',')[1] }; go(); }; rd.readAsDataURL(file);
+  }
+
+  /* ---- Scheduler review / Head approval ---- */
+  function lvQueueView(scope) {
+    var B = $('lvBody'); B.innerHTML = '<p class="sub">Loading…</p>';
+    run('lvQueue', token, scope).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { B.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      LVC.q = r.items;
+      var ttl = scope === 'sched' ? 'Waiting for the scheduler' : 'Waiting for the Head of Radiology';
+      B.innerHTML = '<h3 class="dh" style="margin-top:0">' + ttl + ' (' + r.items.length + ')</h3>' + (r.items.length ? r.items.map(function (o) { return lvQItem(o, scope); }).join('') : '<p class="sub">Nothing waiting. 🎉</p>');
+    }).catch(function (e) { B.innerHTML = '<p class="sub err">' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function lvQItem(o, scope) {
+    var h = '<div class="lvitem" id="lvq_' + o.id + '"><div class="top"><b>' + esc(o.name) + '</b><span class="sub" style="margin:0">' + esc(o.section) + '</span>' + lvPill(o.status) + (o.late ? '<span class="pill lvL">' + esc(/after/.test(o.late) ? 'Filed after' : 'Late') + '</span>' : '') + '</div>' +
+      '<div class="meta"><b>' + esc(o.typeName) + '</b> · ' + esc(lvDates(o)) + ' · ' + o.days + ' day' + (o.days === 1 ? '' : 's') + ' · filed ' + esc(new Date(o.filed).toLocaleDateString()) +
+      (o.credit ? ' · ' + esc(o.credit.kind) + ' left after: <b>' + esc(o.credit.left) + '</b>' + (o.credit.set ? '' : ' (not set by HR)') : '') + (o.relieverName ? ' · reliever ' + esc(o.relieverName) + ' (' + esc(o.relieverStatus || '—') + ')' : '') + '</div>' +
+      (o.details ? '<div class="meta">' + esc(o.details) + '</div>' : '') + (o.reason ? '<div class="meta">Reason: ' + esc(o.reason) + '</div>' : '') +
+      (o.rank ? '<div class="meta">Priority <b>#' + o.rank.n + ' of ' + o.rank.of + '</b> competing for these days (' + esc(o.rank.rule) + ')</div>' : '') +
+      (o.conflicts.length ? '<ul class="lvconf">' + o.conflicts.map(function (c) { return '<li class="k-' + c.k + '">⚠ ' + esc(c.t) + '</li>'; }).join('') + '</ul>' : '<div class="meta" style="color:var(--ok)">✓ No conflicts</div>');
+    if (o.status === 'Proposed') h += '<div class="lvnote info">Waiting for ' + esc(o.name) + ' to answer your proposal: ' + esc(lvD(o.propFrom)) + ' – ' + esc(lvD(o.propTo)) + '</div>';
+    if (scope === 'head' && o.status !== 'Cancellation requested') h += '<div class="lvnote info"><b>Scheduler (' + esc(o.schedBy) + '):</b> ' + esc(o.recommend || 'For approval') + (o.schedNote ? ' – ' + esc(o.schedNote) : '') + '</div>';
+    if (o.status === 'Cancellation requested') h += '<div class="lvnote">Asks to cancel this approved leave' + (o.cancelNote ? ': ' + esc(o.cancelNote) : '') + '</div>';
+    h += '<textarea id="lvn_' + o.id + '" rows="2" maxlength="500" placeholder="Note (needed to return, propose or disapprove)"></textarea><div class="acts">';
+    if (o.status === 'Cancellation requested') h += '<button class="btn" onclick="lvDo(\'' + o.id + '\',\'cancelOk\')">Approve cancellation</button><button class="btn alt" onclick="lvDo(\'' + o.id + '\',\'cancelNo\')">Keep the leave</button>';
+    else if (scope === 'sched' && o.status === 'For scheduler') h += '<button class="btn" onclick="lvDo(\'' + o.id + '\',\'endorse\',{recommend:\'For approval\'})">Endorse for approval</button>' +
+      '<button class="btn alt" onclick="lvDo(\'' + o.id + '\',\'endorse\',{recommend:\'For disapproval\'})">Endorse for disapproval</button>' +
+      '<button class="btn alt" onclick="lvDo(\'' + o.id + '\',\'return\')">↩ Return to applicant</button><button class="btn alt" onclick="lvPropose(\'' + o.id + '\')">📅 Propose other dates</button>';
+    else if (scope === 'head') h += '<select id="lvp_' + o.id + '" style="width:auto;margin:0"><option>With pay</option><option>Without pay</option></select><button class="btn" onclick="lvDo(\'' + o.id + '\',\'approve\',{withPay:$(\'lvp_' + o.id + '\').value})">✅ Approve</button>' +
+      '<button class="btn alt" onclick="lvDo(\'' + o.id + '\',\'disapprove\')">Disapprove</button><button class="btn alt" onclick="lvDo(\'' + o.id + '\',\'back\')">Back to scheduler</button>';
+    h += '<button class="btn alt" onclick="lvPdf(\'lvForm\',\'' + o.id + '\',\'CS Form No. 6\')">📄 CS Form 6</button>' + (o.attach ? '<button class="btn alt" onclick="lvPdf(\'lvAttach\',\'' + o.id + '\',\'Attachment\')">📎 Attachment</button>' : '');
+    return h + '</div><div id="lvpp_' + o.id + '"></div><div class="msg" id="lvm_' + o.id + '"></div>' + lvHist(o) + '</div>';
+  }
+  function lvPropose(id) {
+    $('lvpp_' + id).innerHTML = '<div class="lvgrid"><div><label>Proposed from</label><input type="date" id="lvpf_' + id + '"></div><div><label>to</label><input type="date" id="lvpt_' + id + '"></div></div>' +
+      '<button class="btn" style="width:auto;margin:6px 0 0" onclick="lvDo(\'' + id + '\',\'propose\',{from:$(\'lvpf_' + id + '\').value,to:$(\'lvpt_' + id + '\').value})">Send proposal</button>';
+  }
+  function lvDo(id, action, d) {
+    d = d || {}; d.note = ($('lvn_' + id) || {}).value || '';
+    run('lvAct', token, id, action, d).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) return setMsg('lvm_' + id, r.msg);
+      var el = $('lvq_' + id); if (el) el.outerHTML = '<div class="lvitem"><div class="msg ok">' + esc(r.msg) + '</div></div>';
+      lvRefreshBadge();
+    });
+  }
+
+  /* ---- Calendar ---- */
+  function lvCalView() {
+    if (!LVC.month) LVC.month = LVM.today.slice(0, 7);
+    var B = $('lvBody'), mgr = LVM.role.sched || LVM.role.head || LVM.role.admin;
+    B.innerHTML = '<div class="dctl"><button class="link" onclick="lvCalGo(-1)">‹</button><b id="lvCalT">' + esc(lvMonthName(LVC.month)) + '</b><button class="link" onclick="lvCalGo(1)">›</button>' +
+      (mgr ? '<button class="link" onclick="lvPdf(\'lvSchedulePdf\',LVC.month,\'Leave schedule\')">📄 Print the month\'s schedule</button>' : '') + '</div>' +
+      '<p class="sub" style="margin:4px 0 8px">' + (mgr ? 'Green = enough staff · amber = at the limit if the pending applications are approved · red = below the minimum. Tap a day.' : 'Approved leave in the department. Tap a day.') + '</p><div id="lvCalG"><p class="sub">Loading…</p></div><div id="lvCalD"></div>' + (mgr ? '<div id="lvCalAll"></div>' : '');
+    run('lvCalendar', token, LVC.month).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('lvCalG').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      LVC.cal = r; var first = new Date(r.month + '-01T12:00:00').getDay(), h = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (x) { return '<div class="wd">' + x + '</div>'; }).join('');
+      for (var i = 0; i < first; i++) h += '<div></div>';
+      r.days.forEach(function (d) {
+        var n = d.people.length;
+        h += '<button type="button" class="lvday' + (d.work ? '' : ' off') + (d.lvl ? ' l' + d.lvl : '') + (LVC.sel === d.d ? ' sel' : '') + '" onclick="lvCalDay(\'' + d.d + '\')"><span class="n">' + Number(d.d.slice(8)) + '</span>' + (d.hol ? ' <span title="' + esc(d.hol) + '">🎌</span>' : '') +
+          (n ? '<span class="who">' + esc(d.people.slice(0, 2).map(function (p) { return p.name.split(',')[0]; }).join(', ')) + (n > 2 ? ' +' + (n - 2) : '') + '</span>' : '') + '</button>';
+      });
+      $('lvCalG').innerHTML = '<div class="lvcal">' + h + '</div>';
+      if (LVC.sel && LVC.sel.slice(0, 7) === r.month) lvCalDay(LVC.sel);
+    });
+    if (mgr) run('lvQueue', token, 'all', LVC.month).then(function (r) {
+      if (!r.ok || !$('lvCalAll')) return;
+      $('lvCalAll').innerHTML = '<h3 class="dh">All applications touching ' + esc(lvMonthName(LVC.month)) + ' (' + r.items.length + ')</h3>' + (r.items.length ? '<div class="dscroll"><table class="dtab"><tr><th>Name</th><th>Section</th><th>Leave</th><th>Dates</th><th>Days</th><th>Status</th><th>Conflicts</th></tr>' +
+        r.items.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + esc(o.section) + '</td><td>' + esc(o.typeName) + '</td><td>' + esc(lvDates(o)) + '</td><td>' + o.days + '</td><td>' + lvPill(o.status) + '</td><td>' + esc(o.conflicts.map(function (c) { return c.t; }).join(' · ')) + '</td></tr>'; }).join('') + '</table></div>' : '<p class="sub">None.</p>');
+    });
+  }
+  function lvCalGo(n) { var d = new Date(LVC.month + '-15T12:00:00'); d.setMonth(d.getMonth() + n); LVC.month = d.getFullYear() + '-' + pad(d.getMonth() + 1); LVC.sel = ''; lvCalView(); }
+  function lvCalDay(ymd) {
+    LVC.sel = ymd; var d = (LVC.cal.days || []).filter(function (x) { return x.d === ymd; })[0]; if (!d) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.lvday'), function (b) { b.classList.toggle('sel', (b.getAttribute('onclick') || '').indexOf(ymd) !== -1); });
+    var secs = Object.keys(d.secs).map(function (k) { var g = d.secs[k], min = (LVC.cal.settings.minStaff || {})[k], size = LVC.cal.size[k] || 0; return esc(k) + ': ' + g.off + ' off' + (g.pend ? ' + ' + g.pend + ' pending' : '') + ' of ' + size + (min ? ' (min ' + min + ' on duty)' : ''); }).join(' · ');
+    $('lvCalD').innerHTML = '<div class="lvitem"><b>' + esc(lvD(ymd)) + '</b>' + (d.hol ? ' · 🎌 ' + esc(d.hol) : '') + (d.work ? '' : ' · not a working day') + (secs ? '<div class="meta">' + secs + '</div>' : '') +
+      (d.people.length ? '<ul style="margin:6px 0 0 18px;padding:0">' + d.people.map(function (p) { return '<li>' + esc(p.name) + ' · ' + esc(p.section) + (p.type ? ' · ' + esc(p.type) : '') + (p.half ? ' (' + p.half + ')' : '') + (p.status && p.status !== 'Approved' ? ' · <i>' + esc(p.status) + '</i>' : '') + (p.duty ? ' · <span class="err">on the duty roster</span>' : '') + '</li>'; }).join('') + '</ul>' : '<div class="meta">Nobody on leave.</div>') + '</div>';
+  }
+
+  /* ---- Credits (opening balances from HR) ---- */
+  function lvCredView() {
+    var B = $('lvBody'); B.innerHTML = '<p class="sub">Loading…</p>';
+    run('lvCredits', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { B.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      LVC.cred = r.items;
+      B.innerHTML = '<p class="sub">Enter each person\'s balance from HR and the date it is as of. The portal subtracts approved leave after that date' + (r.accrue ? ' and adds 1.25 VL and 1.25 SL a month' : '') + '.</p>' +
+        '<div class="dscroll"><table class="dtab lvtab"><tr><th>Name</th><th>Section</th><th>VL (HR)</th><th>SL (HR)</th><th>As of</th><th>Note</th><th>VL now</th><th>SL now</th></tr>' +
+        r.items.map(function (p, i) { var o = p.open || {}; return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.section) + '</td><td><input type="number" step="0.001" id="lvcv' + i + '" value="' + (o.vl != null ? o.vl : '') + '"></td><td><input type="number" step="0.001" id="lvcs' + i + '" value="' + (o.sl != null ? o.sl : '') + '"></td>' +
+          '<td><input type="date" id="lvca' + i + '" value="' + esc(o.asOf || '') + '"></td><td><input type="text" id="lvcn' + i + '" maxlength="120" value="' + esc(o.note || '') + '"></td><td><b>' + (p.bal ? esc(p.bal.vl) : '—') + '</b></td><td><b>' + (p.bal ? esc(p.bal.sl) : '—') + '</b></td></tr>'; }).join('') +
+        '</table></div><button class="btn" style="width:auto" onclick="lvCredSave()">Save balances</button><div class="msg" id="lvcMsg"></div>';
+    });
+  }
+  function lvCredSave() {
+    var list = [];
+    LVC.cred.forEach(function (p, i) { var v = $('lvcv' + i).value, s = $('lvcs' + i).value, a = $('lvca' + i).value, o = p.open || {};
+      if (v === '' && s === '') return; if (!a) return;
+      if (String(o.vl) === v && String(o.sl) === s && o.asOf === a && (o.note || '') === $('lvcn' + i).value) return;
+      list.push({ email: p.email, vl: Number(v || 0), sl: Number(s || 0), asOf: a, note: $('lvcn' + i).value }); });
+    if (!list.length) return setMsg('lvcMsg', 'No changes (each row needs an "as of" date).');
+    run('lvCreditsSave', token, list).then(function (r) { if (!r.ok) return setMsg('lvcMsg', r.msg); setMsg('lvcMsg', r.msg, true); lvCredView(); });
+  }
+
+  /* ---- Settings (scheduler) ---- */
+  function lvSetView() {
+    var s = LVM.settings, B = $('lvBody'), secs = s.sections || [], wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var ovr = Object.keys(s.overrides || {}).sort().map(function (k) { var o = s.overrides[k]; return { month: k, from: o.from, to: o.to, note: o.note || '' }; });
+    LVC.ovr = ovr; LVC.hol = (s.holidays || []).slice();
+    B.innerHTML = '<h3 class="dh" style="margin-top:0">Filing window</h3><p class="sub" style="margin:0 0 6px">Leaves for a month are filed from day <b>A</b> to day <b>B</b> of the month before. Filing after that is allowed but marked <b>late</b>; before it opens, it is refused. Sick, maternity, paternity, calamity, VAWC and rehabilitation leave can be filed any time.</p>' +
+      '<div class="row2">From day <input type="number" id="lsA" min="1" max="31" value="' + esc(s.winStart) + '" style="width:80px;margin:0"> to day <input type="number" id="lsB" min="1" max="31" value="' + esc(s.winEnd) + '" style="width:80px;margin:0"> of the previous month</div>' +
+      '<p class="sub" style="margin:10px 0 4px">Special windows for a month (override):</p><div id="lsOvr"></div><button class="link" onclick="lvOvrAdd()">＋ Add a special window</button>' +
+      '<h3 class="dh">Staffing rules per section</h3><p class="sub" style="margin:0 0 6px"><b>Minimum on duty</b>: flagged when approving would leave fewer people working. <b>Max off</b>: flagged when more than this many apply for the same day. 0 = no rule.</p>' +
+      '<div class="dscroll"><table class="dtab lvtab"><tr><th>Section</th><th>Minimum on duty</th><th>Max off at once</th></tr>' + secs.map(function (k, i) { return '<tr><td>' + esc(k) + '</td><td><input type="number" min="0" id="lsMin' + i + '" value="' + esc((s.minStaff || {})[k] || 0) + '"></td><td><input type="number" min="0" id="lsMax' + i + '" value="' + esc((s.maxOff || {})[k] || 0) + '"></td></tr>'; }).join('') + '</table></div>' +
+      '<label>Sections (comma-separated; must match the Section column in ACCESS)</label><input type="text" id="lsSecs" value="' + esc(secs.join(', ')) + '">' +
+      '<h3 class="dh">Working days & holidays</h3><div class="row2">' + wd.map(function (n, i) { return '<label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" id="lsWd' + i + '" style="width:auto;margin:0"' + ((s.workDays || []).indexOf(i) !== -1 ? ' checked' : '') + '>' + n + '</label>'; }).join('') + '</div>' +
+      '<div id="lsHol" style="margin-top:8px"></div><button class="link" onclick="lvHolAdd()">＋ Add a holiday</button>' +
+      '<h3 class="dh">Priority when applications compete</h3><select id="lsPri" style="width:auto"><option value="first">First filed goes first</option><option value="rotation">Fair rotation – fewest leave days in the last 12 months first</option><option value="manual">No ranking – scheduler decides</option></select>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="lsAcc" style="width:auto;margin:0"' + (s.accrue ? ' checked' : '') + '> Add 1.25 VL and 1.25 SL to the balances each month (after the HR "as of" date)</label>' +
+      '<button class="btn" style="width:auto" onclick="lvSetSave()">Save settings</button><div class="msg" id="lsMsg"></div>';
+    $('lsPri').value = s.priority || 'first'; lvOvrDraw(); lvHolDraw();
+  }
+  function lvOvrDraw() { $('lsOvr').innerHTML = LVC.ovr.map(function (o, i) { return '<div class="row2" style="margin-top:4px">Leaves in <input type="month" value="' + esc(o.month) + '" onchange="LVC.ovr[' + i + '].month=this.value" style="width:auto;margin:0"> file <input type="date" value="' + esc(o.from) + '" onchange="LVC.ovr[' + i + '].from=this.value" style="width:auto;margin:0"> to <input type="date" value="' + esc(o.to) + '" onchange="LVC.ovr[' + i + '].to=this.value" style="width:auto;margin:0"><input type="text" placeholder="note" value="' + esc(o.note) + '" onchange="LVC.ovr[' + i + '].note=this.value" style="width:auto;margin:0"><button class="link" onclick="LVC.ovr.splice(' + i + ',1);lvOvrDraw()">✕</button></div>'; }).join(''); }
+  function lvOvrAdd() { LVC.ovr.push({ month: '', from: '', to: '', note: '' }); lvOvrDraw(); }
+  function lvHolDraw() { $('lsHol').innerHTML = LVC.hol.map(function (h, i) { return '<div class="row2" style="margin-top:4px"><input type="date" value="' + esc(h.date) + '" onchange="LVC.hol[' + i + '].date=this.value" style="width:auto;margin:0"><input type="text" placeholder="Holiday name" value="' + esc(h.name || '') + '" onchange="LVC.hol[' + i + '].name=this.value" style="width:auto;margin:0"><button class="link" onclick="LVC.hol.splice(' + i + ',1);lvHolDraw()">✕</button></div>'; }).join(''); }
+  function lvHolAdd() { LVC.hol.push({ date: '', name: '' }); lvHolDraw(); }
+  function lvSetSave() {
+    var s = LVM.settings, secs = $('lsSecs').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), min = {}, max = {}, ovr = {};
+    (s.sections || []).forEach(function (k, i) { if ($('lsMin' + i)) min[k] = Number($('lsMin' + i).value) || 0; if ($('lsMax' + i)) max[k] = Number($('lsMax' + i).value) || 0; });
+    LVC.ovr.forEach(function (o) { if (o.month && o.from && o.to) ovr[o.month] = { from: o.from, to: o.to, note: o.note }; });
+    var d = { winStart: $('lsA').value, winEnd: $('lsB').value, overrides: ovr, minStaff: min, maxOff: max, sections: secs, holidays: LVC.hol.filter(function (h) { return h.date; }),
+      workDays: [0, 1, 2, 3, 4, 5, 6].filter(function (i) { return $('lsWd' + i).checked; }), priority: $('lsPri').value, accrue: $('lsAcc').checked };
+    run('lvSettingsSave', token, d).then(function (r) { if (!r.ok) return setMsg('lsMsg', r.msg); setMsg('lsMsg', r.msg, true); LVM = null; lvOpen(true); });
   }
 
   /* ---- 📊 TAT dashboard (radiologists & admins): one call when the tab is opened, kept 5 minutes ---- */
