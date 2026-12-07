@@ -854,7 +854,8 @@
         </div>
         <div class="wkfold" id="wkFold"></div>
         <div class="xrnext"><button class="btn" id="xrStart" onclick="wkStart()">▶ Start reading</button>
-          <label class="crit" style="margin:0"><input type="checkbox" id="xrAuto" onchange="xrAutoSet(this.checked)"><span>Open the next case automatically after I finalize</span></label></div>
+          <label class="crit" style="margin:0"><input type="checkbox" id="xrAuto" onchange="xrAutoSet(this.checked)"><span>Open the next case automatically after I finalize</span></label>
+          <label class="crit hidden" id="dgWrap" style="margin:0" title="An email every few hours with your new, near-TAT and for-finalization studies. Nothing pending = no email."><input type="checkbox" id="dgOn" onchange="dgSet(this.checked)"><span id="dgTxt">🔔 Email me a summary of my pending studies</span></label></div>
         <div class="meta"><span id="xrAllCount" class="sub" style="margin:0"></span><button class="link" onclick="xrSigToggle()">✍ My report signature</button><button class="link" onclick="tplOpen('X-ray')">📝 Templates</button><button class="link" id="rptNewUsBtn" onclick="rptNewUs()">＋ New US report</button></div>
         <div id="rptNewUs" class="ctbox hidden"></div>
         <div id="xrSigBox" class="ctbox hidden">
@@ -1382,7 +1383,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 59;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 61;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -4609,6 +4610,17 @@
     else if (e.key === 'Escape' && !isTyping(e.target)) rptClose();
   });
 
+  /* 🔔 radiologist email summary switch (v61) */
+  function dgShow(d) {
+    var w = $('dgWrap'); if (!w) return; w.classList.toggle('hidden', !d);
+    if (!d) return; $('dgOn').checked = !!d.on; $('dgOn').disabled = !d.global;
+    $('dgTxt').textContent = d.global ? '🔔 Email me a summary of my pending studies every ' + d.hours + ' h' : '🔔 Email summaries are turned off by the admin';
+  }
+  function dgSet(on) {
+    var c = $('dgOn'); c.disabled = true;
+    run('dgPref', token, !!on).then(function (r) { c.disabled = false; if (!r.ok) { c.checked = !on; return xrToast(r.msg); } c.checked = r.on; xrToast(r.on ? '🔔 You will get the summary emails.' : '🔕 Summary emails off for you.'); })
+      .catch(function () { c.disabled = false; c.checked = !on; });
+  }
   /* ================= 📝 REPORT EDITORS (v58): editors type, the radiologist finalizes ================= */
   var ED = { mod: '', items: [] };
   var ED_NAME = { XR: 'X-ray', Ultrasound: 'Ultrasound', CT: 'CT' };
@@ -5232,7 +5244,7 @@
       if (CONF.manualUrl !== undefined) Array.prototype.forEach.call(document.querySelectorAll('.manLink'), function (a) { if (/^https:\/\//.test(CONF.manualUrl)) a.href = CONF.manualUrl; a.classList.toggle('hidden', !CONF.manualUrl); });
       if (m.expired) return expired();
       if (!m.ok) return gate(m.msg, true);
-      XR_META = m; XR_ROLE = m.role;
+      XR_META = m; XR_ROLE = m.role; dgShow(m.digest);
       $('gate').classList.add('hidden');
       $('pWho').textContent = m.me.name + (m.role.rad ? ' · Radiologist' : m.role.tech ? ' · X-ray technologist' : m.role.ed && m.role.ed.length ? ' · Report editor' : '') + (m.site ? ' · ' + m.site.name : '') + (m.onDuty ? ' · On duty for X-ray: ' + m.onDuty.name : '') + ' · v' + PACS_VER + (m.me.demo ? ' · DEMO account (not in TAT)' : '');
       document.body.classList.toggle('siteuser', !!m.site);
