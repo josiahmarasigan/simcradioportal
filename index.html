@@ -344,6 +344,16 @@
   .grconf { font-size:12.5px; color:var(--muted); border:1px dashed var(--line); border-radius:9px; padding:7px 10px; margin:0 0 10px; }
   .grdet { white-space:pre-wrap; font-size:14px; } .grkv { font-size:13.5px; margin:2px 0; } .grkv b { display:inline-block; min-width:130px; color:var(--muted); font-weight:600; }
   /* 🗓 leaves (v60) */
+  /* 📅 Radio Calendar (v68) */
+  .calbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin:0 0 10px; }
+  .calseg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .calseg button { width:auto; margin:0; padding:7px 14px; border:0; border-right:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  .calseg button:last-child { border-right:0; }
+  .calseg button.on { background:var(--brand); color:#fff; }
+  .calbar a.btn { width:auto; margin:0; text-decoration:none; }
+  .calhost { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#fff; }
+  .calhost iframe { display:block; width:100%; height:72vh; min-height:480px; border:0; }
+  @media (max-width:700px) { .calhost iframe { height:68vh; min-height:420px; } }
   /* 🩻 Viewer tab: one big "View X-ray images" button (v65) */
   .chip.xrbig { display:flex; align-items:center; gap:14px; width:100%; max-width:520px; padding:16px 18px; border-radius:16px; border:1px solid var(--line); background:var(--bg); text-align:left; cursor:pointer; transition:border-color .15s, transform .15s, box-shadow .15s; }
   .chip.xrbig:hover, .chip.xrbig:focus-visible { border-color:var(--brand); box-shadow:0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); transform:translateY(-1px); }
@@ -534,6 +544,7 @@
       <button type="button" role="tab" data-tab="dash" class="hidden" onclick="tabGo('dash')">📊 TAT</button>
       <button type="button" role="tab" data-tab="leave" class="hidden" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="grv" class="hidden" onclick="tabGo('grv')">📝 Grievances<span id="grBadge" class="badge hidden"></span></button>
+      <button type="button" role="tab" data-tab="cal" class="hidden" onclick="tabGo('cal')">📅 Radio Calendar</button>
     </nav>
     <div id="tabPolicy" class="policy hidden"></div>
     <div id="panels" class="panels">
@@ -1016,6 +1027,11 @@
         <button class="link" onclick="dashOpen(true)">↻ Refresh</button><button class="link" id="dCsv" onclick="dashCsv()">⬇ Download log (CSV)</button></div>
       <div id="dBody"></div>
     </div>
+    <div id="calCard" class="card panel pnl toff" data-panel="cal" data-tabs="cal" data-title="📅 Radio Calendar">
+      <div class="calbar"><div class="calseg" id="calMode" role="group" aria-label="Calendar view"><button type="button" data-v="MONTH" onclick="calOpen('MONTH')">Month</button><button type="button" data-v="WEEK" onclick="calOpen('WEEK')">Week</button><button type="button" data-v="AGENDA" onclick="calOpen('AGENDA')">Agenda</button></div><a id="calExt" class="btn alt" target="_blank" rel="noopener">↗ Open in Google Calendar</a></div>
+      <div id="calHost" class="calhost"><p class="sub">Loading the calendar…</p></div>
+      <p class="sub" style="margin:8px 0 0">If the calendar stays empty, sign in to the Google account that can see the Radiology calendar, or ask an admin to share it with you.</p>
+    </div>
     <div id="grCard" class="card panel pnl toff" data-panel="grv" data-tabs="grv" data-title="📝 Grievances">
       <div class="lvnav" id="grNav" role="tablist" aria-label="Grievance sections"></div>
       <div id="grBody"><p class="sub">Loading…</p></div>
@@ -1248,7 +1264,7 @@
   }
 
   function doLogout() {
-    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; showAuth(); });
+    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; showAuth(); });
   }
 
   function doRequestReset() {
@@ -1387,6 +1403,7 @@
       LVB = r.lv || null; lvBadge(LVB ? LVB.n : 0);
       GRB = r.grv || null; grBadge(GRB ? GRB.n : 0);
       ACC_ON = !!r.acc;
+      CAL_URL = (r.cal && r.cal.url) || '';
       if (r.demo && !$('demoChip')) $('who').insertAdjacentHTML('afterend', '<span id="demoChip" class="demochip" title="Demo / training account: its cases are not counted in the TAT">DEMO account</span>');
       try { tabsRefresh(); } catch (e) { console.error(e); }
     }).catch(function () {});
@@ -3302,7 +3319,7 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], admin: ['adm'] }, SITE = null;   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['dash', 'leave', 'grv'];   // 👥 Staff Hub sub-tabs (v63)
+  var HUB = ['dash', 'leave', 'grv', 'cal'];   // 👥 Staff Hub sub-tabs (v63)
   function tabBtn(id) { return document.querySelector('#ptabs [data-tab="' + id + '"], #hubNav [data-tab="' + id + '"]'); }
   function tabVis(id, on) { var b = tabBtn(id); if (b) b.classList.toggle('hidden', !on); }
   function hubOk(id) { var b = tabBtn(id); return !!b && !b.classList.contains('hidden'); }
@@ -3319,6 +3336,7 @@
     tabVis('dash', !SITE && (IS_ADMIN || rad));
     tabVis('leave', !SITE && !!(LVB && LVB.on));
     tabVis('grv', !SITE && !!(GRB && GRB.on));
+    tabVis('cal', !SITE && !!CAL_URL);
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
     tabVis('admin', !SITE && (IS_ADMIN || ACC_ON || tabHasChips('adm')));
@@ -3371,10 +3389,25 @@
     if (t === 'grv') grOpenTab();
     if (t === 'admin' && IS_ADMIN) $('cfgCard').classList.remove('hidden');
     if (t === 'admin' && ACC_ON) accOpen();
+    if (t === 'cal') calOpen();
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
   }
 
+
+  /* ================= 📅 Radio Calendar (v68): the Google Calendar is loaded only when the sub-tab is opened ================= */
+  var CAL_URL = '', CAL_MODE = '';
+  function calOpen(mode) {
+    if (!CAL_URL) return;
+    var m = mode || CAL_MODE || (window.matchMedia('(max-width: 700px)').matches ? 'AGENDA' : 'MONTH');
+    Array.prototype.forEach.call(document.querySelectorAll('#calMode button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === m); });
+    var cid = ''; try { cid = new URL(CAL_URL).searchParams.get('src') || ''; } catch (e) {}
+    $('calExt').href = cid ? 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(cid) : CAL_URL;   // full Google Calendar (add / edit events, if allowed)
+    if (m === CAL_MODE && $('calHost').querySelector('iframe')) return;
+    CAL_MODE = m;
+    var src = CAL_URL + (CAL_URL.indexOf('?') === -1 ? '?' : '&') + 'mode=' + m + '&showPrint=0&showTitle=0&wkst=1';
+    $('calHost').innerHTML = '<iframe title="Radio Calendar" src="' + esc(src) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>';
+  }
 
   /* ================= 🔑 ROLES & ACCESS (v64): admins and the Head of Radiology turn roles on and off ================= */
   var ACC_ON = false, ACC = null, ACCF = { q: '', f: '' }, ACCLOG = null;
