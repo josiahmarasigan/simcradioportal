@@ -344,6 +344,41 @@
   .grconf { font-size:12.5px; color:var(--muted); border:1px dashed var(--line); border-radius:9px; padding:7px 10px; margin:0 0 10px; }
   .grdet { white-space:pre-wrap; font-size:14px; } .grkv { font-size:13.5px; margin:2px 0; } .grkv b { display:inline-block; min-width:130px; color:var(--muted); font-weight:600; }
   /* 🗓 leaves (v60) */
+  /* 🔑 Roles & access (v64) */
+  .acctop { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px; }
+  .acctop input, .acctop select { width:auto; flex:1 1 180px; margin:0; }
+  .acctop button { width:auto; margin:0; }
+  .accpend { border:1px solid #f59e0b; background:rgba(245,158,11,.08); border-radius:12px; padding:10px 12px; margin:0 0 12px; }
+  .accpend h3 { margin:0 0 6px; font-size:15px; }
+  .accpend .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:6px 0; border-top:1px solid var(--line); }
+  .accpend .row:first-of-type { border-top:0; }
+  .accpend .row .who { flex:1 1 200px; min-width:0; }
+  .accpend .row button { width:auto; margin:0; padding:6px 12px; }
+  .accwrap { overflow:auto; max-height:70vh; border:1px solid var(--line); border-radius:10px; }
+  table.acct { border-collapse:separate; border-spacing:0; font-size:13px; min-width:100%; }
+  .acct th, .acct td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:center; white-space:nowrap; background:var(--card); }
+  .acct thead th { position:sticky; top:0; z-index:2; font-weight:600; vertical-align:bottom; }
+  .acct thead tr.g th { top:0; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; border-bottom:0; }
+  .acct thead tr.l th { top:22px; }
+  .acct thead tr.l th.rot { height:96px; padding:4px 2px; }
+  .acct thead tr.l th.rot span { display:inline-block; writing-mode:vertical-rl; transform:rotate(180deg); max-height:92px; white-space:normal; line-height:1.1; text-align:left; }
+  .acct th.nm, .acct td.nm { position:sticky; left:0; z-index:1; text-align:left; min-width:190px; max-width:240px; white-space:normal; box-shadow:1px 0 0 var(--line); }
+  .acct thead th.nm { z-index:3; }
+  .acct td.nm b { display:block; font-size:14px; }
+  .acct td.nm small { color:var(--muted); word-break:break-all; }
+  .acct td.nm .hist { border:0; background:none; padding:0 0 0 4px; width:auto; margin:0; cursor:pointer; font-size:12px; color:var(--brand); }
+  .acct tr.off td { opacity:.55; }
+  .acct tr.off td.nm, .acct tr.off td.st { opacity:1; }
+  .acct input[type=checkbox] { width:18px; height:18px; margin:0; cursor:pointer; accent-color:var(--brand); }
+  .acct input:disabled { cursor:not-allowed; }
+  .acct select { width:auto; margin:0; padding:4px 6px; font-size:13px; }
+  .acct td.saving { outline:2px solid #f59e0b; outline-offset:-2px; }
+  .acct td.saved { outline:2px solid var(--ok); outline-offset:-2px; transition:outline-color 1s; }
+  .accst { display:inline-block; padding:1px 7px; border-radius:99px; font-size:11px; font-weight:700; }
+  .accst.Approved { background:rgba(21,128,61,.12); color:var(--ok); } .accst.Pending { background:rgba(245,158,11,.15); color:#b45309; } .accst.Disabled { background:rgba(185,28,28,.1); color:var(--err); }
+  .acclog { margin:12px 0 0; }
+  .acclog table { width:100%; border-collapse:collapse; font-size:13px; }
+  .acclog td, .acclog th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
   /* 👥 Staff Hub (v63): TAT · Leaves · Grievances under one tab */
   .hubnav { display:flex; gap:4px; margin:0 0 14px; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
   .hubnav::-webkit-scrollbar { display:none; }
@@ -980,6 +1015,9 @@
       <div class="lvnav" id="lvNav" role="tablist" aria-label="Leave sections"></div>
       <div id="lvBody"><p class="sub">Loading…</p></div>
     </div>
+    <div id="accCard" class="card panel pnl hidden toff" data-panel="access" data-tabs="admin" data-title="🔑 Roles &amp; access">
+      <div id="accBody"><p class="sub">Loading…</p></div>
+    </div>
     <div id="cfgCard" class="card panel pnl hidden toff" data-panel="config" data-tabs="admin" data-title="⚙ Settings (CONFIG)">
       <p class="sub" style="margin:0">Change portal settings here instead of in the spreadsheet. A change applies at once and is recorded in AUDIT.</p>
       <button class="btn alt" id="cfgOpenBtn" onclick="cfgOpen()" style="width:auto">Open settings</button>
@@ -1201,7 +1239,7 @@
   }
 
   function doLogout() {
-    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; showAuth(); });
+    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; showAuth(); });
   }
 
   function doRequestReset() {
@@ -1339,6 +1377,7 @@
       critDraw(r.crit || []);
       LVB = r.lv || null; lvBadge(LVB ? LVB.n : 0);
       GRB = r.grv || null; grBadge(GRB ? GRB.n : 0);
+      ACC_ON = !!r.acc;
       if (r.demo && !$('demoChip')) $('who').insertAdjacentHTML('afterend', '<span id="demoChip" class="demochip" title="Demo / training account: its cases are not counted in the TAT">DEMO account</span>');
       try { tabsRefresh(); } catch (e) { console.error(e); }
     }).catch(function () {});
@@ -3038,7 +3077,7 @@
   function layoutReset() {
     try { localStorage.removeItem(layoutKey()); } catch (e) {}
     var box = $('panels');
-    ['tools', 'dash', 'config', 'duty', 'results'].forEach(function (id) { var p = box.querySelector(':scope > [data-panel="' + id + '"]'); if (p) box.appendChild(p); });
+    ['tools', 'dash', 'access', 'config', 'duty', 'results'].forEach(function (id) { var p = box.querySelector(':scope > [data-panel="' + id + '"]'); if (p) box.appendChild(p); });
     layoutApply();
   }
 
@@ -3273,7 +3312,8 @@
     tabVis('grv', !SITE && !!(GRB && GRB.on));
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
-    tabVis('admin', !SITE && (IS_ADMIN || tabHasChips('adm')));
+    tabVis('admin', !SITE && (IS_ADMIN || ACC_ON || tabHasChips('adm')));
+    $('accCard').classList.toggle('hidden', !!SITE || !ACC_ON);
     var ab = document.querySelector('#ptabs [data-tab="admin"]'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
     if (TAB) tabGo(TAB, true);
@@ -3321,8 +3361,100 @@
     if (t === 'leave') lvOpen();
     if (t === 'grv') grOpenTab();
     if (t === 'admin' && IS_ADMIN) $('cfgCard').classList.remove('hidden');
+    if (t === 'admin' && ACC_ON) accOpen();
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
+  }
+
+
+  /* ================= 🔑 ROLES & ACCESS (v64): admins and the Head of Radiology turn roles on and off ================= */
+  var ACC_ON = false, ACC = null, ACCF = { q: '', f: '' }, ACCLOG = null;
+  function accOpen(force) {
+    if (ACC && !force) return accDraw();
+    $('accBody').innerHTML = '<p class="sub">Loading accounts…</p>';
+    run('accList', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('accBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      ACC = r; accDraw();
+    }).catch(function (e) { $('accBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function accUser(em) { return ACC.users.filter(function (u) { return u.email === em; })[0]; }
+  function accDraw() {
+    var r = ACC, pend = r.users.filter(function (u) { return u.status === 'Pending'; });
+    var opts = '<option value="">All accounts (' + r.users.length + ')</option><option value="s:Approved">Approved</option><option value="s:Pending">Waiting for approval (' + pend.length + ')</option><option value="s:Disabled">Disabled</option><optgroup label="Has role">' +
+      r.fields.map(function (f) { return '<option value="r:' + f.k + '">' + esc(f.label) + '</option>'; }).join('') + '</optgroup><optgroup label="Section">' +
+      r.sections.map(function (x) { return '<option value="c:' + esc(x) + '">' + esc(x) + '</option>'; }).join('') + '<option value="c:">No section</option></optgroup>';
+    var h = '<p class="sub" style="margin:0 0 10px">Tick or untick to turn a role on or off. Each change saves at once, is logged, and applies on the person\'s next action. ' +
+      (r.me.admin ? '' : 'Only admins can change <b>Admin</b> and <b>Head of radiology</b>.') + '</p>' +
+      '<div class="acctop"><input type="search" id="accQ" placeholder="Search name or email" value="' + esc(ACCF.q) + '" oninput="ACCF.q=this.value;accRows()">' +
+      '<select id="accF" onchange="ACCF.f=this.value;accRows()">' + opts + '</select>' +
+      '<button type="button" class="btn alt" onclick="accHist(\'\')">🕘 Change history</button><button type="button" class="btn alt" onclick="ACC=null;accOpen(true)">↻ Refresh</button></div>';
+    if (pend.length) h += '<div class="accpend"><h3>New accounts waiting for approval (' + pend.length + ')</h3>' + pend.map(function (u) {
+      return '<div class="row"><div class="who"><b>' + esc(u.name || u.email) + '</b><br><small>' + esc(u.email) + (u.registered ? ' · signed up ' + esc(u.registered) : '') + '</small></div>' +
+        '<button type="button" class="btn" onclick="accSetVal(\'' + esc(u.email) + '\',\'status\',\'Approved\',this)">✓ Approve</button>' +
+        '<button type="button" class="btn alt" onclick="if(confirm(\'Decline this account? It will be disabled.\'))accSetVal(\'' + esc(u.email) + '\',\'status\',\'Disabled\',this)">✕ Decline</button></div>';
+    }).join('') + '</div>';
+    var groups = [], gi = {};
+    r.fields.forEach(function (f) { if (!(f.g in gi)) { gi[f.g] = groups.length; groups.push({ g: f.g, n: 0 }); } groups[gi[f.g]].n++; });
+    var sites = r.sites && r.sites.length;
+    h += '<div class="accwrap"><table class="acct"><thead><tr class="g"><th class="nm"></th><th colspan="' + (sites ? 3 : 2) + '">Account</th>' + groups.map(function (g) { return '<th colspan="' + g.n + '">' + esc(g.g) + '</th>'; }).join('') + '</tr>' +
+      '<tr class="l"><th class="nm">Name</th><th>Status</th><th>Section</th>' + (sites ? '<th>Site</th>' : '') +
+      r.fields.map(function (f) { return '<th class="rot" title="' + esc(f.label) + (f.adminOnly && !r.me.admin ? ' (admins only)' : '') + '"><span>' + esc(f.label) + (f.adminOnly ? ' 🔒' : '') + '</span></th>'; }).join('') +
+      '</tr></thead><tbody id="accRows"></tbody></table></div><p class="sub" id="accCount" style="margin:6px 0 0"></p><div id="accLog" class="acclog"></div>';
+    $('accBody').innerHTML = h;
+    accRows();
+  }
+  function accRowHtml(u) {
+    var r = ACC, me = r.me, isMe = u.email === me.email, lockAdm = u.roles.admin && !me.admin;
+    var e = esc(u.email), sites = r.sites && r.sites.length;
+    var st = '<select data-f="status" onchange="accSetVal(\'' + e + '\',\'status\',this.value,this)"' + (isMe || lockAdm ? ' disabled title="' + (isMe ? 'Your own account' : 'Only an admin can change an admin\'s account') + '"' : '') + '>' +
+      r.statuses.map(function (x) { return '<option' + (x === u.status ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>';
+    var sec = '<select data-f="section" onchange="accSetVal(\'' + e + '\',\'section\',this.value,this)"><option value="">—</option>' +
+      r.sections.map(function (x) { return '<option' + (x === u.section ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+    var site = sites ? '<td><select data-f="site" onchange="accSetVal(\'' + e + '\',\'site\',this.value,this)"><option value="">SIMC</option>' +
+      r.sites.map(function (x) { return '<option' + (x === u.site ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></td>' : '';
+    return '<tr data-em="' + e + '" class="' + (u.status === 'Approved' ? '' : 'off') + '"><td class="nm"><b>' + esc(u.name || '(no name)') + (isMe ? ' (you)' : '') + '</b><small>' + e + '</small> ' +
+      '<span class="accst ' + esc(u.status) + '">' + esc(u.status) + '</span><button type="button" class="hist" title="Change history for this account" onclick="accHist(\'' + e + '\')">🕘</button>' +
+      (u.last ? '<br><small>Last login ' + esc(u.last) + '</small>' : '') + '</td><td class="st">' + st + '</td><td>' + sec + '</td>' + site +
+      r.fields.map(function (f) {
+        var dis = (f.adminOnly && !me.admin) || (f.k === 'admin' && isMe && u.roles.admin);
+        return '<td><input type="checkbox" data-f="' + f.k + '" aria-label="' + esc(f.label) + ' – ' + esc(u.name || u.email) + '"' + (u.roles[f.k] ? ' checked' : '') + (dis ? ' disabled title="' + (f.adminOnly && !me.admin ? 'Admins only' : 'You cannot remove your own admin role') + '"' : '') +
+          ' onchange="accSetVal(\'' + e + '\',\'' + f.k + '\',this.checked,this)"></td>';
+      }).join('') + '</tr>';
+  }
+  function accRows() {
+    var q = ACCF.q.trim().toLowerCase(), f = ACCF.f, list = ACC.users.filter(function (u) {
+      if (q && (u.name + ' ' + u.email).toLowerCase().indexOf(q) === -1) return false;
+      if (!f) return true;
+      var k = f.slice(2);
+      return f[0] === 's' ? u.status === k : f[0] === 'r' ? !!u.roles[k] : (u.section || '') === k;
+    });
+    $('accRows').innerHTML = list.map(accRowHtml).join('') || '<tr><td class="nm" colspan="40">No account matches.</td></tr>';
+    $('accCount').textContent = list.length + ' of ' + ACC.users.length + ' accounts';
+  }
+  function accSetVal(em, field, val, el) {
+    var u = accUser(em); if (!u) return;
+    var cell = el.closest('td') || el, old = field === 'status' ? u.status : field === 'section' ? u.section : field === 'site' ? u.site : !!u.roles[field];
+    el.disabled = true; cell.classList.remove('saved'); cell.classList.add('saving');
+    run('accSet', token, em, field, val).then(function (r) {
+      if (r.expired) return expired();
+      cell.classList.remove('saving'); el.disabled = false;
+      if (!r.ok) { alert(r.msg); if (el.type === 'checkbox') el.checked = !!old; else if (el.tagName === 'SELECT') el.value = old; return; }
+      ACC.users[ACC.users.indexOf(u)] = r.user;
+      if (field === 'status') { ACCLOG = null; accDraw(); return; }   // the pending list and the row style change
+      var tr = el.closest('tr'); if (tr) { tr.outerHTML = accRowHtml(r.user); var nt = document.querySelector('#accRows tr[data-em="' + em.replace(/"/g, '') + '"] [data-f="' + field + '"]'); if (nt) { var c = nt.closest('td'); c.classList.add('saved'); setTimeout(function () { c.classList.remove('saved'); }, 1200); } }
+    }).catch(function (e) { cell.classList.remove('saving'); el.disabled = false; alert('Not saved: ' + ((e && e.message) || e)); if (el.type === 'checkbox') el.checked = !!old; else if (el.tagName === 'SELECT') el.value = old; });
+  }
+  function accHist(em) {
+    var box = $('accLog'); box.innerHTML = '<p class="sub">Loading history…</p>'; box.scrollIntoView({ block: 'nearest' });
+    run('accLog', token, em, 200).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { box.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      box.innerHTML = '<h3 style="margin:0 0 6px;font-size:15px">🕘 Change history' + (em ? ' – ' + esc(em) : '') + ' <button type="button" class="btn alt" style="width:auto;margin:0 0 0 8px;padding:3px 10px;font-size:12px" onclick="$(\'accLog\').innerHTML=\'\'">Close</button></h3>' +
+        (r.items.length ? '<table><thead><tr><th>When</th><th>Account</th><th>Change</th><th>By</th></tr></thead><tbody>' + r.items.map(function (x) {
+          return '<tr><td>' + esc(x.at) + '</td><td>' + esc(x.name || x.email) + '</td><td>' + esc(x.field) + ': ' + esc(x.from || '–') + ' → <b>' + esc(x.to || '–') + '</b></td><td>' + esc(x.by) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="sub">No changes recorded yet.</p>');
+    }).catch(function (e) { box.innerHTML = '<p class="sub err">' + esc((e && e.message) || e) + '</p>'; });
   }
 
 
@@ -3905,7 +4037,7 @@
   var CFGE = { items: null };
   var CFG_GROUPS = [['App & login', /^(APP_|SUBTITLE|RESULTS_|SEARCH_|LOGO|ACCENT|DOCTOR_|SUPPORT|REGISTRATION|AUTO_APPROVE|MAINTENANCE|MIN_PASSWORD|SESSION_|BLOCK_IN_APP|EMAIL_|RESET_)/],
     ['Results folders & display', /^(FOLDER_|CACHE_|MAX_|FAST_DRIVE|RAD_FOLDERS)/], ['X-ray PACS & OPD limit', /^(PACS_|XR_|OPD_)/], ['TAT targets', /^TAT_/],
-    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
+    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Roles & access', /^ACCESS_/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
   function cfgGroup(k) { for (var i = 0; i < CFG_GROUPS.length; i++) if (CFG_GROUPS[i][1].test(k)) return CFG_GROUPS[i][0]; return 'Other'; }
   function cfgOpen() {
     $('cfgOpenBtn').classList.add('hidden'); $('cfgBox').classList.remove('hidden');
