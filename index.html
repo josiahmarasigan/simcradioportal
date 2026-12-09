@@ -501,6 +501,11 @@
       <label>Email</label><input type="email" id="rEmail" autocomplete="email">
       <label>Password (min. <span class="mp">8</span> characters)</label><input type="password" id="rPass" autocomplete="new-password">
       <button class="btn" id="rBtn" onclick="doRegister()">Request access</button>
+      <div id="regStep" class="hidden">
+        <label>6-digit code from your email</label><input type="text" id="rCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')doRegVerify()">
+        <button class="btn" id="rBtn2" onclick="doRegVerify()">Verify and finish</button>
+        <div class="small">No email? Check spam, or check the address and tap Request access again.</div>
+      </div>
     </div>
     <div id="forgotForm" class="hidden">
       <p class="sub" style="margin-top:14px">Enter your registered email and we will send you a 6-digit code.</p>
@@ -1147,6 +1152,7 @@
     $('tabLogin').classList.toggle('on', t === 'login');
     $('tabReg').classList.toggle('on', t === 'reg');
     if (t === 'forgot') { $('resetStep').classList.add('hidden'); $('fEmail').value = $('lEmail').value; }
+    if (t === 'reg') { $('regStep').classList.add('hidden'); $('rCode').value = ''; $('rBtn').textContent = 'Request access'; }
     msg('');
   }
   function showAuth() { $('app').classList.add('hidden'); $('auth').classList.remove('hidden'); }
@@ -1259,8 +1265,21 @@
     var b = $('rBtn'); b.disabled = true; msg('');
     run('register', $('rName').value, $('rEmail').value, $('rPass').value).then(function (r) {
       b.disabled = false; msg(r.msg, r.ok);
-      if (r.ok) { $('lEmail').value = $('rEmail').value; $('rPass').value = ''; }
+      if (r.ok && r.otp) { REG_EMAIL = $('rEmail').value; $('regStep').classList.remove('hidden'); $('rCode').value = ''; $('rCode').focus(); b.textContent = 'Send a new code'; return; }
+      if (r.ok) regDone();
     }).catch(function () { b.disabled = false; msg('Something went wrong. Please try again.'); });
+  }
+  var REG_EMAIL = '';
+  function doRegVerify() {
+    var b = $('rBtn2'); b.disabled = true; msg('');
+    run('registerVerify', REG_EMAIL || $('rEmail').value, $('rCode').value).then(function (r) {
+      b.disabled = false; msg(r.msg, r.ok);
+      if (r.ok) regDone();
+    }).catch(function () { b.disabled = false; msg('Something went wrong. Please try again.'); });
+  }
+  function regDone() {
+    $('lEmail').value = REG_EMAIL || $('rEmail').value; $('rPass').value = ''; $('rCode').value = '';
+    $('regStep').classList.add('hidden'); $('rBtn').textContent = 'Request access'; REG_EMAIL = '';
   }
 
   function doLogout() {
