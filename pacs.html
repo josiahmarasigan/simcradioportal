@@ -1390,7 +1390,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 66;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 67;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -1944,16 +1944,16 @@
     var t = ($('clA_' + id) || {}).value || '', m = btn.parentNode.querySelector('.msg');
     if (t.trim().length < 3) { m.className = 'msg err'; m.textContent = 'Write the answer.'; return; }
     btn.disabled = true;
-    (mod === 'CT' ? run('ctInfoClose', token, id, 'answer', t.trim()) : run('xrInfoAnswer', token, id, t.trim())).then(function (r) {
+    (mod === 'CT' ? run('ctInfoClose', token, id, 'answer', t.trim()) : mod === 'US' ? run('usInfoClose', token, id, 'answer', t.trim()) : run('xrInfoAnswer', token, id, t.trim())).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { btn.disabled = false; m.className = 'msg err'; m.textContent = r.msg; return; }
-      xrToast('✓ ' + r.msg); if (mod === 'CT') ctdLoadList(); else xrLoadTech();
+      xrToast('✓ ' + r.msg); if (mod === 'CT') ctdLoadList(); else if (mod === 'US') usLoadList(); else xrLoadTech();
     });
   }
   function xrInfoAsk() { if (!XS || !XS.canClarify) return; var go = function () { clAsk('XR', XS.exam + ' · ' + XS.acc + ' · ' + XS.name, function (d) { return run('xrInfoRequest', token, XS.acc, d); }, function () { xrClose(true); }); }; if (XS.canEdit && XS.dirty) xrDraft(true).then(go, go); else go(); }
   function xrInfoWithdraw() { if (!XS) return; run('xrInfoWithdraw', token, XS.acc).then(function (r) { if (r.expired) return expired(); xrToast(r.msg); if (r.ok) xrOpenStudy(XS.acc); }); }
-  function ctInfoAsk() { var r = RPT.cur; if (!r || !r.ctInfo || !r.ctInfo.canRequest) return; var go = function () { clAsk('CT', r.name, function (d) { return run('ctInfoRequest', token, r.ctInfo.uploadId, d); }, function () { rptOpenDoc(r.id); }); }; if (r.dirty) rptSaveDraft(true).then(go, go); else go(); }
-  function ctInfoWithdraw() { var r = RPT.cur; if (!r || !r.ctInfo) return; run('ctInfoClose', token, r.ctInfo.uploadId, 'withdraw', '').then(function (x) { if (x.expired) return expired(); xrToast(x.msg); if (x.ok) rptOpenDoc(r.id); }); }
+  function ctInfoAsk() { var r = RPT.cur; if (!r || !r.ctInfo || !r.ctInfo.canRequest) return; var go = function () { clAsk('CT', r.name, function (d) { return run(r.ctInfo.mod === 'US' ? 'usInfoRequest' : 'ctInfoRequest', token, r.ctInfo.uploadId, d); }, function () { rptOpenDoc(r.id); }); }; if (r.dirty) rptSaveDraft(true).then(go, go); else go(); }
+  function ctInfoWithdraw() { var r = RPT.cur; if (!r || !r.ctInfo) return; run(r.ctInfo.mod === 'US' ? 'usInfoClose' : 'ctInfoClose', token, r.ctInfo.uploadId, 'withdraw', '').then(function (x) { if (x.expired) return expired(); xrToast(x.msg); if (x.ok) rptOpenDoc(r.id); }); }
   /** Moving a study away from a radiologist: admins and the Head of Radiology only, with a reason (POL-002 2.1). */
   function moveReason() { var w = window.prompt('Reason for moving this study to another radiologist (required):', ''); return w && w.trim().length >= 3 ? w.trim() : null; }
 
@@ -5133,8 +5133,9 @@
       if (!r.items.length) { list.innerHTML = '<p class="sub">No ultrasound drafts made here yet.</p>'; return; }
       list.innerHTML = r.items.map(function (o) {
         return '<div class="xrrow"><div class="xrl"><b>' + esc(o.name) + '</b>' + (usmOn() || o.status !== 'Final' ? ' <button class="link" type="button" onclick="usmAddOpen(\'' + esc(o.id) + '\', \'' + esc(o.name).replace(/'/g, '') + '\')">' + (o.status === 'Final' ? '🎞 Images' : usmOn() ? '📝 Findings · 🎞 Images' : '📝 Add findings') + '</button>' : '') + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + esc(o.location || '—') + ' · ' + esc(xrTime(o.created)) + ' · → ' + esc(o.assignedName) +
-          tatOf({ created: o.created, finalAt: o.finalAt, priority: o.priority, location: o.location, initialAt: o.initialAt }, 'US') + '</div>' + (o.status !== 'Final' && (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar" data-us="' + esc(o.id) + '"><button type="button" class="btn alt" onclick="usCancelAsk(this)">Cancel study</button></div>' : '') +
-          '</div><span class="pill ' + (o.status === 'Final' ? 'xrFinal' : 'xrToread') + '">' + (o.status === 'Final' ? 'Final' : 'To finalize') + '</span></div>';
+          tatOf({ created: o.clockAt || o.created, finalAt: o.finalAt, priority: o.priority, location: o.location, initialAt: o.initialAt }, 'US') + '</div>' + (o.status !== 'Final' && (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar" data-us="' + esc(o.id) + '"><button type="button" class="btn alt" onclick="usCancelAsk(this)">Cancel study</button></div>' : '') +
+          (o.status === 'Info requested' && o.clarify && (XR_ROLE.tech || XR_ROLE.admin) ? clTechHtml(o.clarify, o.id, 'US') : '') +
+          '</div><span class="pill ' + (o.status === 'Final' ? 'xrFinal' : o.status === 'Info requested' ? 'xrInforequested' : 'xrToread') + '">' + (o.status === 'Final' ? 'Final' : o.status === 'Info requested' ? '❓ History needed' : 'To finalize') + '</span></div>';
       }).join('');
     }).catch(function (e) { list.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
