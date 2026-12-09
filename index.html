@@ -336,6 +336,13 @@
   }
   @page { margin:6mm; }
 
+
+  /* 📝 grievances (v62) */
+  .grth { list-style:none; margin:8px 0 0; padding:0; } .grth li { border:1px solid var(--line); border-radius:10px; padding:7px 10px; margin:0 0 6px; font-size:14px; background:var(--card); }
+  .grth li .h { font-size:12px; color:var(--muted); margin-bottom:2px; } .grth li.note { background:color-mix(in srgb,#d97706 9%,var(--card)); border-style:dashed; }
+  .grth li.sys { background:var(--bg); font-size:13px; } .grth li.res { border-left:4px solid #16a34a; } .grth li.ask { border-left:4px solid #7c3aed; } .grth li.resp { border-left:4px solid #0ea5e9; }
+  .grconf { font-size:12.5px; color:var(--muted); border:1px dashed var(--line); border-radius:9px; padding:7px 10px; margin:0 0 10px; }
+  .grdet { white-space:pre-wrap; font-size:14px; } .grkv { font-size:13.5px; margin:2px 0; } .grkv b { display:inline-block; min-width:130px; color:var(--muted); font-weight:600; }
   /* 🗓 leaves (v60) */
   .lvnav { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
   .lvnav button { width:auto; margin:0; padding:7px 14px; border-radius:99px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
@@ -473,6 +480,7 @@
       <button type="button" role="tab" data-tab="pacs" class="hidden" onclick="tabGo('pacs')">🩻 PACS</button>
       <button type="button" role="tab" data-tab="dash" class="hidden" onclick="tabGo('dash')">📊 TAT</button>
       <button type="button" role="tab" data-tab="leave" class="hidden" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
+      <button type="button" role="tab" data-tab="grv" class="hidden" onclick="tabGo('grv')">📝 Grievances<span id="grBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="admin" class="hidden" onclick="tabGo('admin')">⚙ Admin</button>
     </nav>
     <div id="tabPolicy" class="policy hidden"></div>
@@ -956,6 +964,10 @@
         <button class="link" onclick="dashOpen(true)">↻ Refresh</button><button class="link" id="dCsv" onclick="dashCsv()">⬇ Download log (CSV)</button></div>
       <div id="dBody"></div>
     </div>
+    <div id="grCard" class="card panel pnl toff" data-panel="grv" data-tabs="grv" data-title="📝 Grievances">
+      <div class="lvnav" id="grNav" role="tablist" aria-label="Grievance sections"></div>
+      <div id="grBody"><p class="sub">Loading…</p></div>
+    </div>
     <div id="lvCard" class="card panel pnl toff" data-panel="leave" data-tabs="leave" data-title="🗓 Leaves">
       <div class="lvnav" id="lvNav" role="tablist" aria-label="Leave sections"></div>
       <div id="lvBody"><p class="sub">Loading…</p></div>
@@ -1318,6 +1330,7 @@
       SITE = r.site || null; document.body.classList.toggle('siteuser', !!SITE);
       critDraw(r.crit || []);
       LVB = r.lv || null; lvBadge(LVB ? LVB.n : 0);
+      GRB = r.grv || null; grBadge(GRB ? GRB.n : 0);
       if (r.demo && !$('demoChip')) $('who').insertAdjacentHTML('afterend', '<span id="demoChip" class="demochip" title="Demo / training account: its cases are not counted in the TAT">DEMO account</span>');
       try { tabsRefresh(); } catch (e) { console.error(e); }
     }).catch(function () {});
@@ -3242,6 +3255,7 @@
     tabVis('pacs', !$('stPacs').classList.contains('hidden'));
     tabVis('dash', !SITE && (IS_ADMIN || rad));
     tabVis('leave', !SITE && !!(LVB && LVB.on));
+    tabVis('grv', !SITE && !!(GRB && GRB.on));
     tabVis('admin', !SITE && (IS_ADMIN || tabHasChips('adm')));
     var ab = document.querySelector('#ptabs [data-tab="admin"]'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
@@ -3276,6 +3290,7 @@
     }
     if (t === 'dash') dashOpen();
     if (t === 'leave') lvOpen();
+    if (t === 'grv') grOpenTab();
     if (t === 'admin' && IS_ADMIN) $('cfgCard').classList.remove('hidden');
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
@@ -3556,6 +3571,173 @@
     run('lvSettingsSave', token, d).then(function (r) { if (!r.ok) return setMsg('lsMsg', r.msg); setMsg('lsMsg', r.msg, true); LVM = null; lvOpen(true); });
   }
 
+  /* ================= 📝 GRIEVANCES (v62): named filing · grievance officers · Head of Radiology (appeal) · committee / HR · CODI ================= */
+  var GRB = null, GRM = null, GRV = '', GRC = {};
+  function grBadge(n) { var b = $('grBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+  var GR_ST = { 'Filed': 'lvP', 'Acknowledged': 'lvH', 'Under review': 'lvH', 'Resolved': 'lvA', 'Appealed': 'lvP', 'Escalated': 'lvP', 'Closed': 'lvX', 'Withdrawn': 'lvX' };
+  var GR_LV = { officer: 'Grievance officers', head: 'Head of Radiology (appeal)', committee: 'Grievance committee / HR', codi: 'CODI' };
+  function grPill(st) { return '<span class="pill ' + (GR_ST[st] || 'lvX') + '">' + esc(st) + '</span>'; }
+  function grOpenTab(force) {
+    if (GRM && !force) return grShow(GRV || grFirst());
+    $('grBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('grMeta', token).then(function (m) {
+      if (m.expired) return expired();
+      if (!m.ok) { $('grBody').innerHTML = '<p class="sub err">' + esc(m.msg) + '</p>'; $('grNav').innerHTML = ''; return; }
+      GRM = m; var r = m.role, nav = [];
+      if (r.staff) nav.push(['mine', 'My grievances']);
+      nav.push(['respond', 'Asked to respond']);
+      if (r.officer || r.head || r.committee || r.codi || r.admin) nav.push(['cases', 'Cases']);
+      if (r.officer || r.head || r.committee || r.admin) nav.push(['report', 'Report']);
+      $('grNav').innerHTML = nav.map(function (x) { return '<button type="button" data-v="' + x[0] + '" onclick="grShow(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
+      grShow(GRV || grFirst());
+    }).catch(function (e) { $('grBody').innerHTML = '<p class="sub err">' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function grFirst() { var r = GRM.role; return r.officer || r.head || r.committee || r.codi ? 'cases' : r.staff ? 'mine' : 'respond'; }
+  function grShow(v) {
+    GRV = v; Array.prototype.forEach.call($('grNav').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+    if (v === 'report') return grReportView();
+    var B = $('grBody'); B.innerHTML = '<p class="sub">Loading…</p>';
+    run('grList', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { B.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      GRC.list = r; var h = '';
+      if (v === 'mine') {
+        h = '<div class="grconf">🔒 Grievances are <b>confidential</b>: only you and the people handling your case can read it, and every view is logged. The person you complain about never sees your complaint – only a summary if the officer asks for their side. Acknowledgement within ' + GRM.ackDays + ' working days; resolution within ' + GRM.resolveDays + '.</div>' +
+          '<button class="btn" style="width:auto;margin:0 0 12px" onclick="grForm()">＋ File a grievance</button><div id="grFormBox"></div>' +
+          (r.mine.length ? r.mine.map(function (x) { return grRow(x, x.category + ' · about ' + (x.aboutName || '—')); }).join('') : '<p class="sub">You have not filed any grievance.</p>');
+      } else if (v === 'respond') {
+        h = '<p class="sub">When a grievance concerns you, a grievance officer may ask for your side here. You see only their question, not the complaint.</p>' +
+          (r.respond.length ? r.respond.map(function (x) { return grRow(x, x.respStatus === 'Requested' ? 'Your response is requested' : 'You answered – the case is with the handler'); }).join('') : '<p class="sub">Nothing to respond to.</p>');
+      } else {
+        h = (GRM.role.officer && GRM.officers < 3 ? '<div class="lvnote">Only ' + GRM.officers + ' grievance officer' + (GRM.officers === 1 ? '' : 's') + ' set in ACCESS – set at least 3, so a case about one of them still has others to handle it.</div>' : '') +
+          (!GRM.committeeSet ? '<div class="lvnote">No "Grievance committee/HR" is set in ACCESS – escalations and grievances about the Head of Radiology cannot be filed until one is.</div>' : '');
+        var mine = r.cases.filter(function (x) { return x.mineNow; }), past = r.cases.filter(function (x) { return !x.mineNow; });
+        h += '<h3 class="dh" style="margin-top:0">Cases for you (' + mine.length + ')</h3>' + (mine.length ? mine.map(function (x) { return grRow(x, x.name + ' (' + x.section + ') · ' + x.category + ' · about ' + (x.aboutName || '—'), true); }).join('') : '<p class="sub">No cases. 🎉</p>') +
+          (past.length ? '<h3 class="dh">Earlier cases you handled (read-only)</h3>' + past.map(function (x) { return grRow(x, x.name + ' · ' + x.category, true); }).join('') : '');
+      }
+      B.innerHTML = h;
+    }).catch(function (e) { B.innerHTML = '<p class="sub err">' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function grRow(x, line, lvl) {
+    return '<button type="button" class="lvitem" style="display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit" onclick="grCase(\'' + x.id + '\')"><div class="top"><b>' + esc(x.id) + '</b>' + grPill(x.status) + (x.codi ? '<span class="pill lvD">CODI</span>' : '') + (lvl && x.level ? '<span class="sub" style="margin:0">' + esc(GR_LV[x.level] || '') + '</span>' : '') + (x.late ? '<span class="pill lvR">' + esc(x.late) + '</span>' : '') + '</div>' +
+      '<div class="meta">' + esc(line) + ' · filed ' + esc(new Date(x.filed).toLocaleDateString()) + '</div></button>';
+  }
+  function grForm() {
+    var m = GRM;
+    $('grFormBox').innerHTML = '<div class="lvitem" style="border-color:var(--brand)"><h3 class="dh" style="margin-top:0">File a grievance</h3>' +
+      (m.codi ? '<label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 6px"><input type="checkbox" id="grCodi" style="width:auto;margin:3px 0 0"> <span>This involves <b>sexual harassment</b> – send it only to the Committee on Decorum and Investigation (CODI), not to the grievance officers.</span></label>' : '') +
+      '<div id="grCatRow"><label>Category</label><select id="grCat">' + m.cats.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div>' +
+      '<label>Who or what is it about?</label><select id="grAbout"><option value="process">A process, policy or situation</option><option value="person">A person in the department</option>' + (m.headSet ? '<option value="head">The Head of Radiology (goes to the hospital grievance committee / HR)</option>' : '') + '</select>' +
+      '<div id="grPerRow" class="hidden"><select id="grPer"><option value="">— choose —</option>' + m.people.map(function (p) { return '<option value="' + esc(p.email) + '">' + esc(p.name) + ' · ' + esc(p.section) + '</option>'; }).join('') + '</select></div>' +
+      '<div id="grTxtRow"><input type="text" id="grAboutT" maxlength="200" placeholder="Which process / policy (optional)"></div>' +
+      '<label>What happened? (facts: what, who, how it affected you)</label><textarea id="grWhat" rows="6" maxlength="6000"></textarea>' +
+      '<div class="lvgrid"><div><label>When</label><input type="text" id="grWhen" maxlength="200" placeholder="e.g. Dec 3, 2026, morning shift"></div><div><label>Where</label><input type="text" id="grWhere" maxlength="200"></div></div>' +
+      '<label>Witnesses (optional)</label><input type="text" id="grWit" maxlength="300">' +
+      '<label>What outcome are you asking for?</label><textarea id="grOut" rows="2" maxlength="2000"></textarea>' +
+      '<label>Attachment (optional – PDF, JPG or PNG)</label><input type="file" id="grFile" accept="application/pdf,image/jpeg,image/png">' +
+      '<p class="sub">Filed under your name. Only the handlers of the case can read it.</p>' +
+      '<div class="row2"><button class="btn" id="grGo" style="width:auto;margin:0" onclick="grSubmit()">File grievance</button><button class="btn alt" style="width:auto;margin:0" onclick="$(\'grFormBox\').innerHTML=\'\'">Cancel</button></div><div class="msg" id="grMsg"></div></div>';
+    var upd = function () { var a = $('grAbout').value, codi = $('grCodi') && $('grCodi').checked; $('grPerRow').classList.toggle('hidden', a !== 'person'); $('grTxtRow').classList.toggle('hidden', a !== 'process'); $('grCatRow').classList.toggle('hidden', !!codi); };
+    $('grAbout').onchange = upd; if ($('grCodi')) $('grCodi').onchange = upd; upd();
+    $('grFormBox').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  function grReadFile(id, cb) {
+    var f = $(id) && $(id).files[0]; if (!f) return cb(null);
+    if (f.size > 8e6) return cb(false);
+    var rd = new FileReader(); rd.onload = function () { cb({ name: f.name, mime: f.type, b64: String(rd.result).split(',')[1] }); }; rd.readAsDataURL(f);
+  }
+  function grSubmit() {
+    var b = $('grGo'), d = { category: $('grCat').value, about: $('grAbout').value, aboutEmail: $('grPer').value, aboutText: $('grAboutT').value, what: $('grWhat').value, when: $('grWhen').value,
+      where: $('grWhere').value, witnesses: $('grWit').value, outcome: $('grOut').value, codi: !!($('grCodi') && $('grCodi').checked) };
+    if (d.about === 'person' && !d.aboutEmail) return setMsg('grMsg', 'Choose the person.');
+    if (d.what.trim().length < 20) return setMsg('grMsg', 'Describe what happened (at least a few sentences).');
+    if (!confirm('File this grievance under your name?')) return;
+    grReadFile('grFile', function (f) {
+      if (f === false) return setMsg('grMsg', 'The attachment is too big (max 8 MB).');
+      if (f) d.file = f;
+      b.disabled = true; b.textContent = 'Filing…';
+      run('grFile', token, d).then(function (r) {
+        b.disabled = false; b.textContent = 'File grievance';
+        if (r.expired) return expired();
+        if (!r.ok) return setMsg('grMsg', r.msg);
+        alertBox(r.msg); grShow('mine'); grRefreshBadge();
+      }).catch(function (e) { b.disabled = false; b.textContent = 'File grievance'; setMsg('grMsg', 'Not filed – ' + ((e && e.message) || e)); });
+    });
+  }
+  function grRefreshBadge() { run('startupInfo', token).then(function (r) { if (r && r.ok) { GRB = r.grv || null; grBadge(GRB ? GRB.n : 0); } }).catch(function () {}); }
+  function grCase(id) {
+    var B = $('grBody'); B.innerHTML = '<p class="sub">Loading…</p>';
+    run('grOpen', token, id).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { B.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      GRC.cur = r; var c = r.c, a = r.access, h = '<button class="link" onclick="grShow(GRV)">← Back</button>';
+      var kinds = { msg: 'Message', sys: 'Update', res: 'Resolution', note: 'Internal note (handlers only)', ask: 'Request for the response of the person concerned', resp: 'Response of the person concerned' };
+      var th = '<ul class="grth">' + r.thread.map(function (x) { return '<li class="' + x.kind + '"><div class="h">' + esc(new Date(x.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' · ' + esc(x.by) + ' · ' + esc(kinds[x.kind] || x.kind) + '</div><div class="grdet">' + esc(x.text) + '</div>' +
+        (x.att ? '<button class="link" onclick="grAtt(\'' + c.id + '\',\'' + x.n + '\')">📎 Attachment</button>' : '') + '</li>'; }).join('') + '</ul>';
+      if (a === 'respondent') {
+        h += '<div class="lvitem"><div class="top"><b>' + esc(c.id) + '</b>' + grPill(c.status) + '</div><div class="grconf">A grievance officer asks for your side of a concern. Answer here – only the handlers read it.</div>' + th +
+          (c.respStatus === 'Requested' ? '<label>Your response</label><textarea id="grTxt" rows="5" maxlength="6000"></textarea><label>Attachment (optional)</label><input type="file" id="grAf" accept="application/pdf,image/jpeg,image/png"><div class="acts"><button class="btn" onclick="grDo(\'respond\')">Send my response</button></div>' : '<p class="sub">You have answered. Thank you.</p>') + '<div class="msg" id="grM"></div></div>';
+        $('grBody').innerHTML = h; return;
+      }
+      var b = c.body || {}, open = ['Filed', 'Acknowledged', 'Under review', 'Resolved', 'Appealed', 'Escalated'].indexOf(c.status) !== -1;
+      h += '<div class="lvitem"><div class="top"><b>' + esc(c.id) + '</b>' + grPill(c.status) + (c.codi ? '<span class="pill lvD">CODI</span>' : '') + '<span class="sub" style="margin:0">' + esc(GR_LV[c.level] || '') + '</span>' + (c.late ? '<span class="pill lvR">' + esc(c.late) + '</span>' : '') + '</div>' +
+        '<div class="grkv"><b>Filed by</b>' + esc(c.name) + ' (' + esc(c.section) + ') · ' + esc(new Date(c.filed).toLocaleString()) + '</div>' +
+        '<div class="grkv"><b>Category</b>' + esc(c.category) + '</div><div class="grkv"><b>About</b>' + esc(c.about === 'process' ? 'A process / policy' + (b.aboutText ? ': ' + b.aboutText : '') : c.aboutName + (c.about === 'head' ? ' (Head of Radiology)' : '')) + '</div>' +
+        (b.when || b.where ? '<div class="grkv"><b>When / where</b>' + esc([b.when, b.where].filter(Boolean).join(' · ')) + '</div>' : '') + (b.witnesses ? '<div class="grkv"><b>Witnesses</b>' + esc(b.witnesses) + '</div>' : '') +
+        '<div class="grkv"><b>Handled by</b>' + esc((r.handlers || []).join(', ') || '—') + '</div>' +
+        (open && c.status !== 'Resolved' ? '<div class="grkv"><b>Due</b>' + (c.status === 'Filed' ? 'acknowledge by ' + esc(c.ackDue) + ' · ' : '') + 'resolve by ' + esc(c.resDue) + '</div>' : '') +
+        '<h3 class="dh">What happened</h3><div class="grdet">' + esc(b.what) + '</div>' + (b.outcome ? '<h3 class="dh">Outcome asked for</h3><div class="grdet">' + esc(b.outcome) + '</div>' : '') +
+        (b.attachment ? '<button class="link" onclick="grAtt(\'' + c.id + '\',\'case\')">📎 Attachment</button>' : '') + '<h3 class="dh">Case history</h3>' + th;
+      var acts = [];
+      if (a === 'filer') {
+        if (c.status === 'Resolved') { acts.push('<button class="btn" onclick="grDo(\'accept\')">✅ Accept the resolution</button>'); if (r.canAppeal) acts.push('<button class="btn alt" onclick="grDo(\'appeal\')">Appeal to the Head of Radiology</button>'); if (r.canEscalate) acts.push('<button class="btn alt" onclick="grDo(\'escalate\')">Escalate to the grievance committee / HR</button>'); }
+        if (open) { acts.push('<button class="btn alt" onclick="grDo(\'msg\')">Send message</button>'); acts.push('<button class="btn alt" onclick="grDo(\'withdraw\')">Withdraw</button>'); }
+      } else if (a === 'handler') {
+        if (['Filed', 'Appealed', 'Escalated'].indexOf(c.status) !== -1) acts.push('<button class="btn" onclick="grDo(\'ack\')">Acknowledge</button>');
+        if (open) {
+          acts.push('<button class="btn alt" onclick="grDo(\'msg\')">Message the filer</button>', '<button class="btn alt" onclick="grDo(\'note\')">Internal note</button>');
+          if (c.about !== 'process' && c.aboutEmail) acts.push('<button class="btn alt" onclick="grDo(\'ask\')">Ask ' + esc(c.aboutName) + ' to respond</button>');
+          acts.push('<button class="btn alt" onclick="grDo(\'meeting\')">Record a meeting</button>');
+          if (c.status !== 'Resolved') acts.push('<button class="btn" onclick="grDo(\'resolve\')">Resolve</button>');
+          if (c.level === 'committee' || c.codi) acts.push('<button class="btn alt" onclick="grDo(\'close\')">Close with final decision</button>');
+          else if (r.committeeSet) acts.push('<button class="btn alt" onclick="grDo(\'escalate\')">Escalate to committee / HR</button>');
+        } else acts.push('<button class="btn alt" onclick="grDo(\'note\')">Internal note</button>');
+      }
+      acts.push('<button class="btn alt" onclick="openFile({id:\'' + c.id + '\',name:\'Grievance record\'},{fn:\'grRecord\'})">📄 Print case record</button>');
+      h += (acts.length > 1 || a !== 'past' ? '<label>Text (message, note, question, meeting details, resolution or reason)</label><textarea id="grTxt" rows="4" maxlength="6000"></textarea><label>Attachment (optional)</label><input type="file" id="grAf" accept="application/pdf,image/jpeg,image/png">' : '') +
+        '<div class="acts">' + acts.join('') + '</div><div class="msg" id="grM"></div></div>';
+      $('grBody').innerHTML = h;
+      grRefreshBadge();
+    }).catch(function (e) { B.innerHTML = '<p class="sub err">' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function grAtt(id, n) { openFile({ id: id, name: 'Attachment' }, { fn: 'grFileGet', args: [n] }); }
+  function grDo(action) {
+    var c = GRC.cur && GRC.cur.c; if (!c) return;
+    var txt = $('grTxt') ? $('grTxt').value : '';
+    var sure = { withdraw: 'Withdraw this grievance? It will be closed.', accept: 'Accept the resolution and close the case?', appeal: 'Appeal to the Head of Radiology? Write your reason in the text box first.', escalate: 'Escalate to the hospital grievance committee / HR?', resolve: 'Send this as the resolution?', close: 'Close the case with this final decision?' }[action];
+    if (sure && !confirm(sure)) return;
+    grReadFile('grAf', function (f) {
+      if (f === false) return setMsg('grM', 'The attachment is too big (max 8 MB).');
+      run('grAct', token, c.id, action, { text: txt, file: f || null }).then(function (r) {
+        if (r.expired) return expired();
+        if (!r.ok) return setMsg('grM', r.msg);
+        xrToastP(r.msg); grCase(c.id);
+      }).catch(function (e) { setMsg('grM', (e && e.message) || String(e)); });
+    });
+  }
+  function xrToastP(m) { try { alertBox(m); } catch (e) {} }
+  function grReportView() {
+    var B = $('grBody'), y = GRC.year || String(new Date().getFullYear());
+    B.innerHTML = '<div class="dctl"><button class="link" onclick="GRC.year=String(+(\'' + y + '\')-1);grReportView()">‹</button><b>' + esc(y) + '</b><button class="link" onclick="GRC.year=String(+(\'' + y + '\')+1);grReportView()">›</button></div><div id="grRep"><p class="sub">Loading…</p></div>';
+    run('grReport', token, y).then(function (r) {
+      if (!r.ok) { $('grRep').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      var tbl = function (o) { var k = Object.keys(o).sort(); return k.length ? '<table class="dtab"><tr><th></th><th>Cases</th></tr>' + k.map(function (x) { return '<tr><td>' + esc(x) + '</td><td>' + o[x] + '</td></tr>'; }).join('') + '</table>' : '<p class="sub">None.</p>'; };
+      $('grRep').innerHTML = '<p class="sub">Numbers only – no names or details.</p><div class="lvbal"><span>Filed <b>' + r.n + '</b></span><span>Open <b>' + r.open + '</b></span><span>Appealed <b>' + r.appealed + '</b></span><span>Escalated <b>' + r.escalated + '</b></span><span>Withdrawn <b>' + r.withdrawn + '</b></span>' +
+        '<span>Avg. days to acknowledge <b>' + (r.ackDays == null ? '—' : r.ackDays) + '</b></span><span>Avg. days to resolve <b>' + (r.resolveDays == null ? '—' : r.resolveDays) + '</b></span></div>' +
+        '<div class="lvgrid"><div><h3 class="dh">By category</h3>' + tbl(r.byCat) + '</div><div><h3 class="dh">By month</h3>' + tbl(r.byMonth) + '</div></div>';
+    });
+  }
+
   /* ---- 📊 TAT dashboard (radiologists & admins): one call when the tab is opened, kept 5 minutes ---- */
   var DASH = { data: null, at: 0, key: '' };
   function dashAlert(m) { if (typeof alertBox === 'function') alertBox(m); else if (typeof xrToast === 'function') xrToast(m); }
@@ -3694,7 +3876,7 @@
   var CFGE = { items: null };
   var CFG_GROUPS = [['App & login', /^(APP_|SUBTITLE|RESULTS_|SEARCH_|LOGO|ACCENT|DOCTOR_|SUPPORT|REGISTRATION|AUTO_APPROVE|MAINTENANCE|MIN_PASSWORD|SESSION_|BLOCK_IN_APP|EMAIL_|RESET_)/],
     ['Results folders & display', /^(FOLDER_|CACHE_|MAX_|FAST_DRIVE|RAD_FOLDERS)/], ['X-ray PACS & OPD limit', /^(PACS_|XR_|OPD_)/], ['TAT targets', /^TAT_/],
-    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
+    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
   function cfgGroup(k) { for (var i = 0; i < CFG_GROUPS.length; i++) if (CFG_GROUPS[i][1].test(k)) return CFG_GROUPS[i][0]; return 'Other'; }
   function cfgOpen() {
     $('cfgOpenBtn').classList.add('hidden'); $('cfgBox').classList.remove('hidden');
@@ -4738,7 +4920,7 @@
     $('viewer').style.display = 'block';
     ensureWorker().catch(function () {});   // fetch the PDF tool while the file downloads
     CUR_DL = { kind: opt && opt.fn === 'getGuideline' ? 'guideline' : 'result', ref: f.id };
-    run((opt && opt.fn) || 'getResult', token, f.id).then(function (r) {
+    run.apply(null, [(opt && opt.fn) || 'getResult', token, f.id].concat((opt && opt.args) || [])).then(function (r) {
       if (r.expired) { closeViewer(); return expired(); }
       if (!r.ok) { $('vBody').innerHTML = '<p class="sub err">' + esc(r.msg || 'Could not load file.') + '</p>'; return; }
       var bin = atob(r.b64), arr = new Uint8Array(bin.length);
