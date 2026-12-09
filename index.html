@@ -344,6 +344,11 @@
   .grconf { font-size:12.5px; color:var(--muted); border:1px dashed var(--line); border-radius:9px; padding:7px 10px; margin:0 0 10px; }
   .grdet { white-space:pre-wrap; font-size:14px; } .grkv { font-size:13.5px; margin:2px 0; } .grkv b { display:inline-block; min-width:130px; color:var(--muted); font-weight:600; }
   /* 🗓 leaves (v60) */
+  /* 👥 Staff Hub (v63): TAT · Leaves · Grievances under one tab */
+  .hubnav { display:flex; gap:4px; margin:0 0 14px; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+  .hubnav::-webkit-scrollbar { display:none; }
+  .hubnav button { width:auto; margin:0 0 -1px; padding:9px 14px; border:0; border-bottom:3px solid transparent; background:none; color:var(--muted, #666); font:inherit; font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap; flex:0 0 auto; }
+  .hubnav button.on { color:var(--brand); border-bottom-color:var(--brand); }
   .lvnav { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
   .lvnav button { width:auto; margin:0; padding:7px 14px; border-radius:99px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
   .lvnav button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
@@ -478,10 +483,13 @@
       <button type="button" role="tab" data-tab="viewer" onclick="tabGo('viewer')">🖼 Viewer</button>
       <button type="button" role="tab" data-tab="requests" onclick="tabGo('requests')">📋 Requests</button>
       <button type="button" role="tab" data-tab="pacs" class="hidden" onclick="tabGo('pacs')">🩻 PACS</button>
+      <button type="button" role="tab" data-tab="staff" class="hidden" onclick="tabGo('staff')">👥 Staff Hub<span id="hubBadge" class="badge hidden"></span></button>
+      <button type="button" role="tab" data-tab="admin" class="hidden" onclick="tabGo('admin')">⚙ Admin</button>
+    </nav>
+    <nav id="hubNav" class="hubnav hidden" role="tablist" aria-label="Staff Hub sections">
       <button type="button" role="tab" data-tab="dash" class="hidden" onclick="tabGo('dash')">📊 TAT</button>
       <button type="button" role="tab" data-tab="leave" class="hidden" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="grv" class="hidden" onclick="tabGo('grv')">📝 Grievances<span id="grBadge" class="badge hidden"></span></button>
-      <button type="button" role="tab" data-tab="admin" class="hidden" onclick="tabGo('admin')">⚙ Admin</button>
     </nav>
     <div id="tabPolicy" class="policy hidden"></div>
     <div id="panels" class="panels">
@@ -3246,7 +3254,14 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], admin: ['adm'] }, SITE = null;   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  function tabVis(id, on) { var b = document.querySelector('#ptabs [data-tab="' + id + '"]'); if (b) b.classList.toggle('hidden', !on); }
+  var HUB = ['dash', 'leave', 'grv'];   // 👥 Staff Hub sub-tabs (v63)
+  function tabBtn(id) { return document.querySelector('#ptabs [data-tab="' + id + '"], #hubNav [data-tab="' + id + '"]'); }
+  function tabVis(id, on) { var b = tabBtn(id); if (b) b.classList.toggle('hidden', !on); }
+  function hubOk(id) { var b = tabBtn(id); return !!b && !b.classList.contains('hidden'); }
+  function hubBadge() {
+    var n = ['lvBadge', 'grBadge'].reduce(function (a, id) { var e = $(id); return a + (e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0); }, 0), b = $('hubBadge');
+    if (b) { b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+  }
   function tabHasChips(g) { return Array.prototype.some.call(document.querySelectorAll('#schedCard .tgroup[data-g="' + g + '"] .chip'), function (c) { return !c.classList.contains('hidden'); }); }
   /** Which tabs this person gets (called at login and again when the startup info arrives). */
   function tabsRefresh() {
@@ -3256,6 +3271,8 @@
     tabVis('dash', !SITE && (IS_ADMIN || rad));
     tabVis('leave', !SITE && !!(LVB && LVB.on));
     tabVis('grv', !SITE && !!(GRB && GRB.on));
+    tabVis('staff', HUB.some(hubOk)); hubBadge();
+    if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
     tabVis('admin', !SITE && (IS_ADMIN || tabHasChips('adm')));
     var ab = document.querySelector('#ptabs [data-tab="admin"]'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
@@ -3266,15 +3283,27 @@
     tabsRefresh();
     var want = ''; try { want = sessionStorage.getItem('portal_tab') || ''; } catch (e) {}
     tabGo(want || (IS_ADMIN ? 'admin' : 'viewer'));
+    TAB_WANT = want && want !== TAB ? want : '';
   }
+  var TAB_WANT = '';
   function tabGo(t, quiet) {
+    if (!quiet) TAB_WANT = '';
     if (t === 'pacs') { openPacs(); return; }
-    var btn = document.querySelector('#ptabs [data-tab="' + t + '"]');
+    if (t === 'staff') {   // the Staff Hub opens on the sub-tab used last, else the first one this person has
+      var last = ''; try { last = sessionStorage.getItem('hub_sub') || ''; } catch (e) {}
+      t = hubOk(last) ? last : (HUB.filter(hubOk)[0] || 'viewer');
+    }
+    var btn = tabBtn(t);
     if (!btn || btn.classList.contains('hidden')) t = 'viewer';
+    var inHub = HUB.indexOf(t) !== -1;
+    if (inHub) { try { sessionStorage.setItem('hub_sub', t); } catch (e) {} }
+    $('hubNav').classList.toggle('hidden', !inHub);
+    Array.prototype.forEach.call(document.querySelectorAll('#hubNav button'), function (b) { var on = b.getAttribute('data-tab') === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     var changed = TAB !== t; TAB = t;
     try { sessionStorage.setItem('portal_tab', t); } catch (e) {}
     document.body.setAttribute('data-tab', t);
-    Array.prototype.forEach.call(document.querySelectorAll('#ptabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); b.setAttribute('aria-selected', b.getAttribute('data-tab') === t ? 'true' : 'false'); });
+    var top = inHub ? 'staff' : t;
+    Array.prototype.forEach.call(document.querySelectorAll('#ptabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === top); b.setAttribute('aria-selected', b.getAttribute('data-tab') === top ? 'true' : 'false'); });
     var groups = TAB_GROUPS[t] || [];
     Array.prototype.forEach.call($('panels').querySelectorAll(':scope > .pnl'), function (p) {
       var tabs = (p.getAttribute('data-tabs') || 'viewer').split(' '), on = tabs.indexOf(t) !== -1;
@@ -3299,7 +3328,7 @@
 
   /* ================= 🗓 LEAVES (v60): staff file · scheduler reviews · Head of Radiology approves ================= */
   var LVB = null, LVM = null, LVV = '', LVC = { month: '', sel: '' };
-  function lvBadge(n) { var b = $('lvBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+  function lvBadge(n) { var b = $('lvBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); hubBadge(); }
   function lvOpen(force) {
     if (LVM && !force) return lvShow(LVV || lvFirst());
     $('lvBody').innerHTML = '<p class="sub">Loading…</p>';
@@ -3573,7 +3602,7 @@
 
   /* ================= 📝 GRIEVANCES (v62): named filing · grievance officers · Head of Radiology (appeal) · committee / HR · CODI ================= */
   var GRB = null, GRM = null, GRV = '', GRC = {};
-  function grBadge(n) { var b = $('grBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+  function grBadge(n) { var b = $('grBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); hubBadge(); }
   var GR_ST = { 'Filed': 'lvP', 'Acknowledged': 'lvH', 'Under review': 'lvH', 'Resolved': 'lvA', 'Appealed': 'lvP', 'Escalated': 'lvP', 'Closed': 'lvX', 'Withdrawn': 'lvX' };
   var GR_LV = { officer: 'Grievance officers', head: 'Head of Radiology (appeal)', committee: 'Grievance committee / HR', codi: 'CODI' };
   function grPill(st) { return '<span class="pill ' + (GR_ST[st] || 'lvX') + '">' + esc(st) + '</span>'; }
