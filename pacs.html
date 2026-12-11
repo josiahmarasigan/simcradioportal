@@ -705,9 +705,7 @@
     <button id="tabUp" class="hidden" onclick="schedView('xrup')">📤 Upload</button>
     <button id="tabRead" class="hidden" onclick="schedView('xrread')">🗂 Worklist <span id="xrBadge" class="badge hidden"></span></button>
     <button id="tabEd" class="hidden" onclick="schedView('ed')">📝 Edit reports <span id="edBadge" class="badge hidden"></span></button>
-    <button id="tabTat" class="hidden" onclick="schedView('tat')">📊 TAT</button>
     <button id="tabRep" class="hidden" onclick="schedView('rep')">🔁 Repeats</button>
-    <button id="tabAr" class="hidden" onclick="schedView('ar')">📄 Accomplishment</button>
   </div>
   <a class="pback manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" title="User manual">📖 Manual</a>
   <span class="fsz" role="group" aria-label="Text size"><button type="button" data-fs="s" onclick="fsSet('s')" title="Small text">A</button><button type="button" data-fs="m" onclick="fsSet('m')" title="Medium text">A</button><button type="button" data-fs="l" onclick="fsSet('l')" title="Large text">A</button></span>
@@ -888,14 +886,6 @@
         <div class="dctl"><div class="seg" id="edModBar" style="margin:0"></div><button class="link" onclick="edLoad()">↻ Refresh</button></div>
         <div id="edList"><p class="sub">Loading…</p></div>
       </div>
-      <div id="vTat" class="hidden pcard">
-        <h2 style="margin:0 0 6px;font-size:18px">📊 Turnaround time (TAT)</h2>
-        <div class="dctl"><select id="dRange" onchange="dashOpen()" style="width:auto;margin:0"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom…</option></select>
-          <span id="dCustom" class="hidden"><input type="date" id="dFrom" style="width:auto;margin:0"> to <input type="date" id="dTo" style="width:auto;margin:0"> <button class="link" onclick="dashOpen(true)">Show</button></span>
-          <button class="link" onclick="dashOpen(true)">↻ Refresh</button><button class="link" id="dCsv" onclick="dashCsv()">⬇ Download log (CSV)</button></div>
-        <div id="dBody"></div>
-        <div id="edStatsBox"></div>
-      </div>
       <div id="vRep" class="hidden pcard">
         <h2 style="margin:0 0 6px;font-size:18px">🔁 Repeats (reject / repeat analysis)</h2>
         <p class="sub" style="margin:0 0 8px">Every repeat requested by a radiologist and every repeat a technologist logged at upload. Repeat rate = studies repeated with a new exposure ÷ studies done. Re-sends (better photo, missing images) cost no dose and are counted apart.</p>
@@ -903,19 +893,6 @@
           <span id="rrsCustom" class="hidden"><input type="date" id="rrsFrom" style="width:auto;margin:0"> to <input type="date" id="rrsTo" style="width:auto;margin:0"> <button class="link" onclick="rrsOpen(true)">Show</button></span>
           <button class="link" onclick="rrsOpen(true)">↻ Refresh</button><button class="link" onclick="rrsCsv()">⬇ Download log (CSV)</button></div>
         <div id="rrsBody"></div>
-      </div>
-      <div id="vAr" class="hidden pcard">
-        <h2 style="margin:0 0 6px;font-size:18px">📄 Accomplishment report</h2>
-        <p class="sub" style="margin:0 0 8px">Made from your finalized X-ray, CT and ultrasound reports, outside-facility reads and the duty roster, valued at the PF rates in Settings. It is a Google Doc in the accomplishment reports folder – edit it here or in Google Docs. A draft for last month is made automatically on the 1st.</p>
-        <div class="dctl">
-          <select id="arWho" class="hidden" onchange="arWhoPick()" style="width:auto;margin:0"></select>
-          <label class="sub" for="arMonth" style="margin:0">Month</label><input type="month" id="arMonth" style="width:auto;margin:0">
-          <button class="btn" id="arGo" type="button" onclick="arGo()" style="width:auto;margin:0">Make / open report</button>
-          <button class="link" type="button" onclick="arSetOpen()">⚙ My report settings</button>
-        </div>
-        <div id="arMsg" class="msg"></div>
-        <div id="arList"></div>
-        <div id="arEd"></div>
       </div>
 </div>
 <!-- Ultrasound / CT report editor (full screen) -->
@@ -1394,7 +1371,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 68;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 69;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2257,186 +2234,6 @@
     $('rrsCustom').classList.toggle('hidden', v !== 'custom');
     if (v === 'custom') return { from: $('rrsFrom').value, to: $('rrsTo').value };
     var t = new Date(), f = new Date(t.getTime() - (Number(v) - 1) * 864e5); return { from: iso(f), to: iso(t) };
-  }
-  /* ---------- 📄 Accomplishment report (radiologists; admins for anyone) ---------- */
-  var AR = { who: '', list: null, ed: null, dirty: false };
-  function arPeso(n) { var v = Math.round((Number(n) || 0) * 100) / 100, neg = v < 0, p = Math.abs(v).toFixed(2).split('.'); return (neg ? '-' : '') + '₱' + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + p[1]; }
-  function arNum(v) { var n = Number(String(v == null ? '' : v).replace(/[₱,\s]/g, '')); return isFinite(n) ? n : 0; }
-  function arLastMonth() { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
-  function arLeave() { return !AR.dirty || window.confirm('Discard the changes to this report?'); }
-  function arOpen(force) {
-    if (!$('arMonth').value) $('arMonth').value = arLastMonth();
-    if (AR.list && !force) return arDrawList();
-    $('arList').innerHTML = '<p class="sub">Loading…</p>';
-    run('arList', token, AR.who).then(function (r) {
-      if (r.expired) return expired();
-      if (!r.ok) { $('arList').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      AR.list = r; if (!AR.who) AR.who = r.email;
-      var w = $('arWho');
-      if (r.admin && r.rads) {
-        var opts = r.rads.slice(); if (!opts.some(function (x) { return x.email === r.email; })) opts.unshift({ email: r.email, name: r.email });
-        w.innerHTML = opts.map(function (x) { return '<option value="' + esc(x.email) + '"' + (x.email === r.email ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
-        w.classList.remove('hidden');
-      }
-      $('arMonth').max = r.thisMonth;
-      arDrawList();
-    }).catch(function (e) { $('arList').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
-  }
-  function arWhoPick() { if (!arLeave()) { $('arWho').value = AR.who; return; } AR.who = $('arWho').value; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; arOpen(true); }
-  function arDrawList() {
-    var r = AR.list, it = r.items || [];
-    $('arList').innerHTML = (it.length ? '<div class="arlist">' + it.map(function (x) {
-      return '<div class="arli"><b>' + esc(x.period) + '</b><button class="link" type="button" onclick="arEdit(\'' + esc(x.id) + '\')">✏️ Edit here</button><a class="link" href="' + esc(x.url) + '" target="_blank" rel="noopener">Open in Google Docs ↗</a></div>';
-    }).join('') + '</div>' : '<p class="sub">No reports yet. Pick a month and press <b>Make / open report</b>.</p>') +
-      (r.auto ? '' : '<p class="sub">Automatic drafts on the 1st are off (Settings → AR_AUTO).</p>');
-  }
-  function arGo() {
-    var m = $('arMonth').value; if (!/^\d{4}-\d{2}$/.test(m)) return setMsg('arMsg', 'Pick a month.');
-    if (!arLeave()) return;
-    var b = $('arGo'); b.disabled = true; setMsg('arMsg', 'Counting studies and duty hours…', true);
-    run('arGenerate', token, m, AR.who).then(function (r) {
-      b.disabled = false;
-      if (r.expired) return expired();
-      if (!r.ok) return setMsg('arMsg', r.msg);
-      setMsg('arMsg', r.exists ? 'This month already has a report – opened it.' : 'Report made: ' + r.name, true);
-      AR.list = null; arOpen(true); arEdit(r.id);
-    }).catch(function (e) { b.disabled = false; setMsg('arMsg', 'Could not make the report: ' + ((e && e.message) || e)); });
-  }
-  function arEdit(id) {
-    if (AR.ed && AR.ed.id !== id && !arLeave()) return;
-    $('arEd').innerHTML = '<p class="sub">Opening the document…</p>';
-    run('arRead', token, id).then(function (r) {
-      if (r.expired) return expired();
-      if (!r.ok) { $('arEd').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      AR.ed = r; AR.dirty = false; arDraw();
-      $('arEd').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }).catch(function (e) { $('arEd').innerHTML = '<p class="sub err">Could not open: ' + esc((e && e.message) || e) + '</p>'; });
-  }
-  function arIn(id, label, v) { return '<div><label for="' + id + '">' + esc(label) + '</label><input id="' + id + '" value="' + esc(v || '') + '" oninput="arDirty()"></div>'; }
-  function arDraw() {
-    var m = AR.ed.model, h = '';
-    h += '<div class="ared"><div class="dctl" style="justify-content:space-between"><b style="font-size:16px">' + esc(m.title || 'Accomplishment report') + ' – ' + esc(m.period || '') + '</b>' +
-      '<a class="link" href="' + esc(AR.ed.url) + '" target="_blank" rel="noopener">Open in Google Docs ↗</a></div>';
-    h += '<div class="arg2">' + arIn('arName', 'Name of employee', m.name) + arIn('arPos', 'Position', m.position) + arIn('arOff', 'Office/unit/section', m.office) + arIn('arHosp', 'Place of assignment/Hospital', m.hospital) + arIn('arPer', 'For the period', m.period) + '</div>';
-    h += '<h3>Activities</h3><p class="sub" style="margin:0">One line per paragraph. Start a line with <b>•</b> for a bullet or <b>1.</b> for a numbered list; wrap words in <b>**…**</b> for bold.</p><div id="arRows"></div>' +
-      '<button class="link" type="button" onclick="arAddRow()">＋ Add activity (e.g. Admin work, seminar, teleradiology)</button>';
-    h += '<h3>Clinical Service Output and Professional Value Assessment</h3>' + '<div>' + arIn('arStat', 'Stat cases line', m.statLine) + '</div>' + '<div>' + arIn('arBasis', 'Value basis', m.basis) + '</div>';
-    h += '<div style="overflow-x:auto;margin-top:8px"><table class="arval"><thead><tr><th>Service</th><th class="num">Studies</th><th class="num">Rate (₱)</th><th class="num">Amount</th><th></th></tr></thead><tbody id="arItems"></tbody><tfoot><tr><td>TOTAL</td><td class="num" id="arTotN"></td><td></td><td class="num" id="arTot"></td><td></td></tr></tfoot></table></div>' +
-      '<div class="dctl"><button class="link" type="button" onclick="arAddItem()">＋ Add line</button><button class="link" type="button" onclick="arRecount()">↻ Recount from the PACS</button><span class="arfresh" id="arFresh"></span></div>';
-    h += '<div class="arsum" id="arSum"></div>';
-    h += '<h3>Remarks <span class="sub">(optional)</span></h3><textarea id="arNotes" oninput="arDirty()">' + esc(m.notes || '') + '</textarea>';
-    h += '<h3>Signatures</h3><div class="arg2">' + arIn('arPrepN', 'Prepared by – name', m.prepared.name) + arIn('arPrepT', 'Prepared by – title', m.prepared.title) + arIn('arNotN', 'Noted by – name', m.noted.name) + arIn('arNotT', 'Noted by – title', m.noted.title) + '</div>';
-    h += '<div class="arbar"><button class="btn" type="button" id="arSaveBtn" onclick="arSave()" style="width:auto;margin:0">💾 Save to the document</button>' +
-      '<button class="link" type="button" onclick="arRebuild()">Rebuild from fresh counts</button><button class="link" type="button" onclick="arCloseEd()">Close</button><span id="arEdMsg" class="msg" style="margin:0"></span></div>' +
-      '<p class="sub" style="margin:4px 0 0">Saving writes these fields back into the Google Doc in the report layout. Formatting added in Docs is reset; earlier versions stay in Docs under File → Version history.</p></div>';
-    $('arEd').innerHTML = h;
-    arDrawRows(); arDrawItems();
-  }
-  function arDrawRows() {
-    var rows = AR.ed.model.rows;
-    $('arRows').innerHTML = rows.map(function (r, i) {
-      var ta = function (k, label) { return '<div><label for="arR' + k + i + '">' + label + '</label><textarea id="arR' + k + i + '" rows="' + Math.min(14, Math.max(3, Math.ceil(String(r[k] || '').length / 34) + String(r[k] || '').split('\n').length)) + '" data-i="' + i + '" data-k="' + k + '" oninput="arRowIn(this)">' + esc(r[k] || '') + '</textarea></div>'; };
-      return '<div class="arrow"><div class="arrh"><input aria-label="Date" placeholder="Dates, e.g. August 22-23, 29-31" value="' + esc(r.date || '') + '" data-i="' + i + '" data-k="date" oninput="arRowIn(this)">' +
-        (i ? '<button class="link" type="button" title="Move up" onclick="arMoveRow(' + i + ')">↑</button>' : '') + '<button class="link" type="button" title="Remove" onclick="arDelRow(' + i + ')">✕</button></div>' +
-        '<div class="arg3">' + ta('activity', 'Activity') + ta('accomplishment', 'Accomplishment') + ta('competency', 'Technical competency') + '</div></div>';
-    }).join('');
-  }
-  function arRowIn(el) { AR.ed.model.rows[+el.getAttribute('data-i')][el.getAttribute('data-k')] = el.value; arDirty(); }
-  function arAddRow() { AR.ed.model.rows.push({ date: '', activity: '', accomplishment: '', competency: '' }); arDirty(); arDrawRows(); }
-  function arDelRow(i) { var r = AR.ed.model.rows[i]; if ((r.activity || r.accomplishment) && !window.confirm('Remove this activity row?')) return; AR.ed.model.rows.splice(i, 1); arDirty(); arDrawRows(); }
-  function arMoveRow(i) { var a = AR.ed.model.rows; a.splice(i - 1, 0, a.splice(i, 1)[0]); arDirty(); arDrawRows(); }
-  function arDrawItems() {
-    var it = AR.ed.model.items;
-    $('arItems').innerHTML = it.map(function (x, i) {
-      return '<tr><td><input aria-label="Service" value="' + esc(x.label) + '" data-i="' + i + '" data-k="label" oninput="arItemIn(this)"></td>' +
-        '<td class="num"><input type="number" min="0" step="1" style="width:80px" aria-label="Studies" value="' + esc(x.n) + '" data-i="' + i + '" data-k="n" oninput="arItemIn(this)"></td>' +
-        '<td class="num"><input type="number" min="0" step="0.01" style="width:100px" aria-label="Rate" value="' + esc(x.rate) + '" data-i="' + i + '" data-k="rate" oninput="arItemIn(this)"></td>' +
-        '<td class="num" id="arAmt' + i + '">' + arPeso(arNum(x.n) * arNum(x.rate)) + '</td><td><button class="link" type="button" title="Remove" onclick="arDelItem(' + i + ')">✕</button></td></tr>';
-    }).join('');
-    arSum();
-  }
-  function arItemIn(el) { var i = +el.getAttribute('data-i'), k = el.getAttribute('data-k'), x = AR.ed.model.items[i]; x[k] = k === 'label' ? el.value : arNum(el.value); $('arAmt' + i).textContent = arPeso(arNum(x.n) * arNum(x.rate)); arDirty(); arSum(); }
-  function arAddItem() { AR.ed.model.items.push({ key: '', label: '', n: 0, rate: 0 }); arDirty(); arDrawItems(); }
-  function arDelItem(i) { AR.ed.model.items.splice(i, 1); arDirty(); arDrawItems(); }
-  function arTotal() { return AR.ed.model.items.reduce(function (a, x) { return a + arNum(x.n) * arNum(x.rate); }, 0); }
-  function arSum() {
-    var t = arTotal(), n = AR.ed.model.items.reduce(function (a, x) { return a + arNum(x.n); }, 0), sal = arNum(AR.ed.salary), basis = ($('arBasis') && $('arBasis').value) || AR.ed.model.basis;
-    $('arTot').textContent = arPeso(t); $('arTotN').textContent = n;
-    var h = '<b>' + esc(basis) + ':</b> ' + arPeso(t);
-    if (sal > 0) { var ex = t - sal; h += ex >= 0 ? '<br>Amount of work done in excess of salary: <b>' + arPeso(ex) + '</b><br>Work value exceeded salary by approximately <b>' + (ex / sal * 100).toFixed(2) + '%</b>' : '<br>Work value was approximately <b>' + (t / sal * 100).toFixed(2) + '%</b> of salary'; }
-    else h += '<br><span class="sub">Add your monthly salary in <button class="link" type="button" onclick="arSetOpen()">⚙ My report settings</button> to show the work value against salary. Only you and the admins see it.</span>';
-    $('arSum').innerHTML = h;
-  }
-  function arDirty() { if (AR.ed) AR.dirty = true; }
-  /** Fresh numbers from the PACS into the value table, the stat line and the count / hours lines (text the doctor typed elsewhere is left alone). */
-  function arRecount() {
-    var f = AR.ed.fresh, m = arCollect(), c = f.counts, changed = 0, byKey = {};
-    m.items.forEach(function (x) { if (x.key) byKey[x.key] = x; });
-    f.items.forEach(function (x) { var o = byKey[x.key]; if (o) { if (arNum(o.n) !== x.n) { o.n = x.n; changed++; } } else if (x.n) { m.items.push({ key: x.key, label: x.label, n: x.n, rate: x.rate }); changed++; } });
-    var st = m.statLine.replace(/\d+\s*$/, f.stat); if (st !== m.statLine) { m.statLine = st; changed++; }
-    var hrs = function (h) { return (h % 1 ? h.toFixed(1) : String(h)); };
-    m.rows.forEach(function (r) {
-      var a = r.accomplishment || '', b = a;
-      b = b.replace(/^((?:\d+[.)]\s*)?CT:\s*)\d+/m, '$1' + (c.CT + c.ER_CT)).replace(/^((?:\d+[.)]\s*)?Plain radiography:\s*)\d+/m, '$1' + (c.XR + c.ER_XR)).replace(/^((?:\d+[.)]\s*)?Ultrasound:\s*)\d+/m, '$1' + (c.US + c.ER_US));
-      f.sites.forEach(function (s) { b = b.replace(new RegExp('^((?:\\d+[.)]\\s*)?Plain radiography \\(' + s.code + '\\):\\s*)\\d+', 'm'), '$1' + s.n); });
-      var g = /^\s*ultrasound/i.test(r.activity || '') ? f.us : /Total studies released/i.test(a) ? f.read : null;
-      if (g && g.fromRoster) b = b.replace(/^(Hours served:\s*)[\d.]+/m, '$1' + hrs(g.hours));
-      if (b !== a) { r.accomplishment = b; changed++; }
-    });
-    arDraw(); AR.dirty = AR.dirty || !!changed;
-    $('arFresh').textContent = changed ? 'Updated from the PACS – press Save to put it in the document.' : 'The counts already match the PACS.';
-  }
-  function arCollect() {
-    var m = AR.ed.model, v = function (id) { return $(id) ? $(id).value : ''; };
-    m.name = v('arName'); m.position = v('arPos'); m.office = v('arOff'); m.hospital = v('arHosp'); m.period = v('arPer'); m.statLine = v('arStat'); m.basis = v('arBasis');
-    m.notes = v('arNotes'); m.prepared = { name: v('arPrepN'), title: v('arPrepT') }; m.noted = { name: v('arNotN'), title: v('arNotT') };
-    return m;
-  }
-  function arSave() {
-    var m = arCollect(), b = $('arSaveBtn'); b.disabled = true; setMsg('arEdMsg', 'Saving…', true);
-    run('arSave', token, AR.ed.id, m).then(function (r) {
-      b.disabled = false;
-      if (r.expired) return expired();
-      if (!r.ok) return setMsg('arEdMsg', r.msg);
-      AR.dirty = false; setMsg('arEdMsg', 'Saved to the Google Doc ✓', true);
-    }).catch(function (e) { b.disabled = false; setMsg('arEdMsg', 'Could not save: ' + ((e && e.message) || e)); });
-  }
-  function arRebuild() {
-    if (!window.confirm('Rebuild this report from the current PACS counts and duty roster? Everything typed into it (here or in Google Docs) is replaced. Earlier versions stay in the Doc\'s version history.')) return;
-    var id = AR.ed.id, month = AR.ed.month; setMsg('arEdMsg', 'Rebuilding…', true);
-    run('arGenerate', token, month, AR.ed.email, true).then(function (r) {
-      if (r.expired) return expired();
-      if (!r.ok) return setMsg('arEdMsg', r.msg);
-      AR.dirty = false; arEdit(r.id || id);
-    }).catch(function (e) { setMsg('arEdMsg', 'Could not rebuild: ' + ((e && e.message) || e)); });
-  }
-  function arCloseEd() { if (!arLeave()) return; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; }
-  /* private settings */
-  function arSetOpen() {
-    $('arOv').classList.remove('hidden'); $('arSetCard').innerHTML = '<p class="sub">Loading…</p>';
-    run('arSettings', token, AR.who).then(function (r) {
-      if (r.expired) return expired();
-      if (!r.ok) { $('arSetCard').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p><button class="btn alt" type="button" onclick="arSetClose()">Close</button>'; return; }
-      var s = r.settings, f = function (id, label, v, extra) { return '<label for="' + id + '" style="display:block;font-size:13px;margin:8px 0 2px">' + label + '</label><input id="' + id + '" value="' + esc(v == null ? '' : v) + '"' + (extra || '') + ' style="width:100%;margin:0">'; };
-      $('arSetCard').innerHTML = '<h3 style="margin:0 0 4px">⚙ My report settings</h3><p class="sub" style="margin:0">' + esc(r.email) + ' – used for every new report.</p>' +
-        f('arsFull', 'Name of employee (as printed at the top)', s.fullName) + f('arsPos', 'Position', s.position) +
-        f('arsSignN', 'Prepared by – name', s.signName) + f('arsSignT', 'Prepared by – title', s.signTitle) + f('arsSur', 'Surname for the file name', s.surname) +
-        f('arsSal', 'Monthly salary (₱)', s.salary, ' type="number" min="0" step="0.01" inputmode="decimal"') +
-        '<p class="sub" style="margin:4px 0 0">🔒 Private: only you and the portal admins can see the salary. It is used for the "work done in excess of salary" lines.</p>' +
-        '<div class="dctl" style="margin-top:12px"><button class="btn" type="button" id="arsBtn" onclick="arSetSave()" style="width:auto;margin:0">Save</button><button class="btn alt" type="button" onclick="arSetClose()" style="width:auto;margin:0">Cancel</button><span id="arsMsg" class="msg" style="margin:0"></span></div>';
-    }).catch(function (e) { $('arSetCard').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p><button class="btn alt" type="button" onclick="arSetClose()">Close</button>'; });
-  }
-  function arSetClose() { $('arOv').classList.add('hidden'); }
-  function arSetSave() {
-    var s = { fullName: $('arsFull').value, position: $('arsPos').value, signName: $('arsSignN').value, signTitle: $('arsSignT').value, surname: $('arsSur').value, salary: $('arsSal').value };
-    $('arsBtn').disabled = true;
-    run('arSaveSettings', token, s, AR.who).then(function (r) {
-      $('arsBtn').disabled = false;
-      if (r.expired) return expired();
-      if (!r.ok) return setMsg('arsMsg', r.msg);
-      if (AR.ed && AR.ed.email === (AR.who || AR.ed.email)) { AR.ed.salary = r.settings.salary; arSum(); }
-      arSetClose(); setMsg('arMsg', 'Report settings saved. New reports use them; for an open report, edit its fields or rebuild it.', true);
-    }).catch(function (e) { $('arsBtn').disabled = false; setMsg('arsMsg', 'Could not save: ' + ((e && e.message) || e)); });
   }
   function rrsOpen(force) {
     var rg = rrsRange(), key = rg.from + '|' + rg.to;
@@ -4890,17 +4687,6 @@
       r.dirty = false; xrToast(x.msg); rptClose(true);
     }).catch(function (er) { b.disabled = false; b.textContent = '📨 Send for finalization'; setMsg('rptMsg', 'Not sent – ' + ((er && er.message) || er)); });
   }
-  /** 📊 TAT tab: reports that went through an editor (only when editors are set up) */
-  function edStatsLoad(r) {
-    var box = $('edStatsBox'), ed = XR_META && XR_META.editors; box.innerHTML = '';
-    if (!ed || !(ed.XR.length || ed.Ultrasound.length || ed.CT.length)) return;
-    run('edStats', token, r.from, r.to).then(function (d) {
-      if (!d.ok || !d.total.n) { box.innerHTML = d.ok ? '<h3 class="dh">📝 Report editors</h3><p class="sub">No reports finalized through an editor in this period.</p>' : ''; return; }
-      box.innerHTML = '<h3 class="dh">📝 Report editors</h3><p class="sub" style="margin:0 0 6px">' + d.total.n + ' report' + (d.total.n === 1 ? '' : 's') + ' finalized through an editor · median editing time ' + dashDur(d.total.edit) + ' · median wait for the radiologist ' + dashDur(d.total.wait) + ' · returned ' + d.total.ret + '×</p>' +
-        '<div class="dtw"><table class="dtab"><tr><th>Editor</th><th>Reports</th><th>X-ray</th><th>US</th><th>CT</th><th>Editing (median)</th><th>Wait for radiologist (median)</th><th>Returned</th></tr>' +
-        d.rows.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + x.n + '</td><td>' + x.xr + '</td><td>' + x.us + '</td><td>' + x.ct + '</td><td>' + dashDur(x.edit) + '</td><td>' + dashDur(x.wait) + '</td><td>' + x.ret + '</td></tr>'; }).join('') + '</table></div>';
-    }).catch(function () {});
-  }
   /* ================= /ULTRASOUND / CT REPORTS ================= */
 
 
@@ -5229,155 +5015,22 @@
       usLoadList(); if (curView === 'xrread') wkLoad(true);
     }).catch(function (e) { b.disabled = false; b.textContent = 'Tap again to cancel'; xrToast('Could not cancel: ' + ((e && e.message) || e)); });
   }
-  /* ---- 📊 TAT dashboard (radiologists & admins): one call when the tab is opened, kept 5 minutes ---- */
-  var DASH = { data: null, at: 0, key: '' };
-  function dashAlert(m) { if (typeof alertBox === 'function') alertBox(m); else if (typeof xrToast === 'function') xrToast(m); }
-  function dashRange() {
-    var v = $('dRange').value, to = new Date(), from = new Date();
-    if (v === 'custom') return { from: $('dFrom').value, to: $('dTo').value };
-    from.setDate(from.getDate() - (Number(v) - 1));
-    var f = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-    return { from: f(from), to: f(to) };
-  }
-  function dashOpen(force) {
-    $('dCustom').classList.toggle('hidden', $('dRange').value !== 'custom');
-    var r = dashRange(), key = r.from + '_' + r.to;
-    if (!force && DASH.data && DASH.key === key && Date.now() - DASH.at < 300000) return;
-    $('dBody').innerHTML = '<p class="sub">Loading…</p>';
-    run('tatStats', token, r.from, r.to).then(function (d) {
-      if (d.expired) return expired();
-      if (!d.ok) { $('dBody').innerHTML = '<p class="sub err">' + esc(d.msg) + '</p>'; return; }
-      DASH = { data: d, at: Date.now(), key: key }; DFAIL = null; dashDraw(d); edStatsLoad(r);
-    }).catch(function (e) { $('dBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
-  }
-  function dashDur(m) { if (m === null || m === undefined) return '—'; return m < 60 ? Math.round(m) + ' min' : m < 2880 ? (m / 60).toFixed(m < 600 ? 1 : 0) + ' h' : (m / 1440).toFixed(1) + ' d'; }
-  function dashPct(p) { return p === null || p === undefined ? '—' : '<span class="dpct ' + (p >= 85 ? 'g' : p >= 70 ? 'a' : 'r') + '">' + p + '%</span>'; }
-  function dashDraw(d) {
-    var M = { XR: 'X-ray', CT: 'CT', US: 'Ultrasound' }, t = d.targets || {};
-    var h = '<div class="dtiles">' + ['XR', 'CT', 'US'].map(function (m) {
-      var x = d.byMod[m];
-      return '<div class="dtile"><div class="dt">' + M[m] + '</div><div class="dv">' + dashDur(x.med) + '</div><div class="ds">median TAT · ' + x.n + ' case' + (x.n === 1 ? '' : 's') + '</div>' +
-        '<div class="ds">90% within ' + dashDur(x.p90) + ' · on target ' + dashPct(x.pct) + '</div>' + (x.init ? '<div class="ds">ER / STAT initial reading within ' + (t.fastH || 4) + ' h: ' + dashPct(x.init.pct) + ' (' + x.init.met + '/' + x.init.n + ')</div>' : '') + (x.queued ? '<div class="ds">' + x.queued + ' OPD queued · median wait ' + dashDur(x.wait) + ' (not counted in TAT)</div>' : '') + '</div>';
-    }).join('') + '</div>';
-    h += '<p class="hint">Targets (POL-002 §2.2): ER / STAT – initial reading ' + (t.fastH || 4) + ' h, final report ' + (t.finalH || 12) + ' h · ultrasound same day · routine X-ray and CT ' + (t.routineH || 48) + ' h · goal ' + (t.goal || 85) + '% on target. TAT runs from images available to report finalized; the initial reading is when the radiologist recorded it as communicated (or the final report, if that came first).</p>';
-    var ini = ['XR', 'CT', 'US'].filter(function (m) { return d.byCat[m] && d.byCat[m]['ER / STAT'] && d.byCat[m]['ER / STAT'].init; });
-    if (ini.length) {
-      h += '<h3 class="dh">ER / STAT: initial reading and final report</h3><table class="dtab"><tr><th>Modality</th><th>Cases</th><th>Initial – median</th><th>Initial within ' + (t.fastH || 4) + ' h</th><th>Final – median</th><th>Final within ' + (t.finalH || 12) + ' h</th></tr>';
-      ini.forEach(function (m) { var x = d.byCat[m]['ER / STAT']; h += '<tr><td>' + M[m] + '</td><td>' + x.n + '</td><td>' + dashDur(x.init.med) + '</td><td>' + dashPct(x.init.pct) + '</td><td>' + dashDur(x.med) + '</td><td>' + dashPct(x.pct) + '</td></tr>'; });
-      h += '</table>';
-    }
-    h += '<h3 class="dh">By category</h3><table class="dtab"><tr><th>Modality</th><th>Category</th><th>Cases</th><th>Median</th><th>90%</th><th>On target</th></tr>';
-    ['XR', 'CT', 'US'].forEach(function (m) { Object.keys(d.byCat[m] || {}).forEach(function (c) { var x = d.byCat[m][c]; h += '<tr><td>' + M[m] + '</td><td>' + esc(c) + '</td><td>' + x.n + '</td><td>' + dashDur(x.med) + '</td><td>' + dashDur(x.p90) + '</td><td>' + dashPct(x.pct) + '</td></tr>'; }); });
-    h += '</table>';
-    if (d.byRad.length) {
-      h += '<h3 class="dh">By radiologist</h3><table class="dtab"><tr><th>Radiologist</th><th>X-ray</th><th>CT</th><th>US</th><th>Median</th><th>On target</th></tr>';
-      d.byRad.forEach(function (r) { h += '<tr><td>' + esc(r.name) + '</td><td>' + r.mods.XR + '</td><td>' + r.mods.CT + '</td><td>' + r.mods.US + '</td><td>' + dashDur(r.med) + '</td><td>' + dashPct(r.pct) + '</td></tr>'; });
-      h += '</table>';
-    }
-    if (d.byDay.length) {
-      var max = 1; d.byDay.forEach(function (x) { ['XR', 'CT', 'US'].forEach(function (m) { if (x[m] > max) max = x[m]; }); });
-      h += '<h3 class="dh">Median TAT per day</h3><div class="dleg"><span class="k XR"></span>X-ray <span class="k CT"></span>CT <span class="k US"></span>Ultrasound</div><div class="dbars">' + d.byDay.map(function (x) {
-        return '<div class="dday" title="' + esc(x.ymd) + ' · ' + x.n + ' cases"><div class="dcol">' + ['XR', 'CT', 'US'].map(function (m) { return x[m] === null ? '<i class="b ' + m + '" style="height:0"></i>' : '<i class="b ' + m + '" style="height:' + Math.max(2, Math.round(x[m] / max * 100)) + '%" title="' + M[m] + ': ' + dashDur(x[m]) + ' (' + x[m + 'n'] + ')"></i>'; }).join('') + '</div><div class="dlab">' + esc(x.ymd.slice(5)) + '</div></div>';
-      }).join('') + '</div>';
-    }
-    if (d.sites && d.sites.length) h += '<p class="hint">Outside facilities (read as a help – not in these TAT figures): ' + d.sites.map(function (x) { return esc(x.name) + ' – ' + x.n + ' X-ray' + (x.n === 1 ? '' : 's') + ' read'; }).join(' · ') + '.</p>';
-    var nf = d.total.miss != null ? d.total.miss : d.total.n - d.total.met;
-    if (d.total.n) h += '<h3 class="dh">Cases that missed the target' + (nf ? ' <span class="dpct r">' + nf + '</span>' : '') + '</h3>' + (nf ?
-      '<p class="hint" style="margin:0 0 6px">For audit: each case with its patient, radiologist, TAT and how far over the target it went (most overdue first).</p><div class="dctl"><button class="btn alt" type="button" id="dFailBtn" onclick="dashFails()" style="width:auto;margin:0">📋 Show the ' + nf + ' case' + (nf === 1 ? '' : 's') + '</button><button class="link hidden" id="dFailCsv" type="button" onclick="dashFailCsv()">⬇ Download this list (CSV)</button></div><div id="dFails"></div>' :
-      '<p class="sub">None – every case in this period was on target. 🎉</p>');
-    if (!d.total.n) h = '<p class="sub">No finalized cases in this period yet. Cases are logged from now on as reports are finalized.</p>';
-    h += '<h3 class="dh">⚠ Critical findings</h3><p class="hint" style="margin:0 0 6px">Who was told, how and when, and who acknowledged the portal alert (POL-002 §2.3).</p><div class="dctl"><button class="btn alt" type="button" id="dCritBtn" onclick="dashCrit()" style="width:auto;margin:0">⚠ Show critical findings</button><button class="link hidden" id="dCritCsv" type="button" onclick="dashCritCsv()">⬇ CSV</button></div><div id="dCrit"></div>';
-    $('dBody').innerHTML = h;
-  }
-  /** 📋 the cases that missed their TAT target – loaded only when asked (patient names are looked up on the server, not cached) */
-  var DFAIL = null;
-  function dashWhen(ms) { if (!ms) return '—'; var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  function dashFails() {
-    var r = dashRange(), b = $('dFailBtn'); b.disabled = true; b.textContent = 'Loading…';
-    run('tatFails', token, r.from, r.to).then(function (d) {
-      b.disabled = false;
-      if (d.expired) return expired();
-      if (!d.ok) { b.textContent = '📋 Show the cases'; $('dFails').innerHTML = '<p class="sub err">' + esc(d.msg) + '</p>'; return; }
-      DFAIL = d; b.textContent = '↻ Reload the list'; $('dFailCsv').classList.remove('hidden');
-      var M = { XR: 'X-ray', CT: 'CT', US: 'Ultrasound' };
-      $('dFails').innerHTML = !d.items.length ? '<p class="sub">No cases.</p>' : '<div class="dscroll"><table class="dtab dfail"><tr><th>Finalized</th><th>Modality</th><th>Patient</th><th>Exam</th><th>Category</th><th>Location</th><th>Radiologist</th><th>TAT</th><th>Target</th><th>Over by</th><th></th></tr>' +
-        d.items.map(function (x, k) {
-          return '<tr><td>' + esc(dashWhen(x.final)) + '</td><td>' + esc(M[x.mod] || x.mod) + '</td><td>' + esc(x.patient || '—') + '</td><td>' + esc(x.exam) + '</td><td>' + esc(x.cat) + (x.priority && x.priority !== x.cat ? ' · ' + esc(x.priority) : '') + '</td><td>' + esc(x.location || '—') + '</td><td>' + esc(x.rad) + '</td>' +
-            '<td>' + dashDur(x.tat) + (x.wait ? '<div class="ds">+ ' + dashDur(x.wait) + ' OPD queue</div>' : '') + (x.initMin != null && x.initTarget ? '<div class="ds"' + (x.initMissed ? ' style="color:#b91c1c"' : '') + '>initial ' + dashDur(x.initMin) + '</div>' : '') + '</td>' +
-            '<td>' + dashDur(x.target) + (x.initTarget ? '<div class="ds">initial ' + dashDur(x.initTarget) + '</div>' : '') + '</td><td><b class="dpct r">' + dashDur(x.over) + '</b><div class="ds">' + (x.initMissed && x.finalMissed ? 'initial + final' : x.initMissed ? 'initial reading' : 'final report') + '</div></td>' +
-            '<td>' + (x.open ? '<button class="link" type="button" onclick="dashOpenCase(' + k + ')">Open</button>' : '') + '</td></tr>';
-        }).join('') + '</table></div>' + (d.more ? '<p class="sub">Showing the latest 500 of ' + (d.items.length + d.more) + '. Narrow the dates to see the others.</p>' : '') +
-        '<p class="hint">Started = images available (OPD: 8 AM on its reading day). TAT does not include days an OPD case waited in the queue.</p>';
-    }).catch(function (e) { b.disabled = false; b.textContent = '📋 Show the cases'; $('dFails').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
-  }
-  /** ⚠ critical findings in the period (POL-002 §2.3) – loaded only when asked (patient names) */
-  var DCRIT = null;
-  function dashCrit() {
-    var r = dashRange(), b = $('dCritBtn'); b.disabled = true; b.textContent = 'Loading…';
-    run('critList', token, r.from, r.to).then(function (d) {
-      b.disabled = false;
-      if (d.expired) return expired();
-      if (!d.ok) { b.textContent = '⚠ Show critical findings'; $('dCrit').innerHTML = '<p class="sub err">' + esc(d.msg) + '</p>'; return; }
-      DCRIT = d; b.textContent = '↻ Reload'; $('dCritCsv').classList.toggle('hidden', !d.items.length);
-      $('dCrit').innerHTML = !d.items.length ? '<p class="sub">No critical findings in this period.</p>' : '<div class="dscroll"><table class="dtab dfail"><tr><th>Finalized</th><th>Modality</th><th>Patient</th><th>Exam</th><th>Location</th><th>Radiologist</th><th>Communicated to</th><th>How</th><th>Told at</th><th>Alerted in portal</th><th>Acknowledged</th></tr>' +
-        d.items.map(function (x) {
-          return '<tr><td>' + esc(dashWhen(x.at)) + '</td><td>' + esc(x.mod) + '</td><td>' + esc(x.patient || '—') + '</td><td>' + esc(x.exam || '—') + '</td><td>' + esc(x.location || '—') + '</td><td>' + esc(x.rad) + '</td><td>' + esc(x.to) + '</td><td>' + esc(x.how) + '</td><td>' + esc(dashWhen(x.toldAt)) +
-            '</td><td>' + (x.recipients.length ? esc(x.recipients.join(', ')) : '<span class="ds">nobody (no CRITICAL_ALERT_TO, no portal match)</span>') + '</td><td>' + (x.ackAt ? esc(dashWhen(x.ackAt)) + '<div class="ds">' + esc(x.ackBy) + '</div>' : (x.recipients.length ? '<b class="dpct r">not yet</b>' : '—')) + '</td></tr>';
-        }).join('') + '</table></div>';
-    }).catch(function (e) { b.disabled = false; b.textContent = '⚠ Show critical findings'; $('dCrit').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
-  }
-  function dashCritCsv() {
-    if (!DCRIT) return;
-    var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var hd = ['Finalized', 'Modality', 'Ref', 'Patient', 'Exam', 'Location', 'Radiologist', 'Communicated to', 'How', 'Told at', 'Requesting physician', 'Alerted in portal', 'Acknowledged at', 'Acknowledged by'];
-    var rows = DCRIT.items.map(function (x) { return [dashWhen(x.at), x.mod, x.ref || x.reportName, x.patient, x.exam, x.location, x.rad, x.to, x.how, dashWhen(x.toldAt), x.physician, x.recipients.join(' '), x.ackAt ? dashWhen(x.ackAt) : '', x.ackBy]; });
-    var csv = [hd].concat(rows).map(function (row) { return row.map(q).join(','); }).join('\r\n');
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'Critical_findings.csv';
-    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }
-  function dashOpenCase(k) {
-    var x = DFAIL && DFAIL.items[k]; if (!x || !x.open) return;
-    if (x.open.kind === 'doc') return window.open('https://docs.google.com/document/d/' + encodeURIComponent(x.open.id) + '/edit', '_blank', 'noopener');
-    if (typeof xrOpenStudy === 'function') { schedView('xrread'); xrOpenStudy(x.open.id); }
-    else window.open('pacs.html#xr=' + encodeURIComponent(x.open.id), '_blank');
-  }
-  function dashFailCsv() {
-    if (!DFAIL) return;
-    var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var hd = ['Finalized', 'Modality', 'Patient', 'Exam', 'Category', 'Priority', 'Location', 'Radiologist', 'Images available', 'TAT started', 'TAT (min)', 'Target (min)', 'Initial reading (min)', 'Initial target (min)', 'Missed', 'Over by (min)', 'OPD queue wait (min)', 'Ref'];
-    var rows = DFAIL.items.map(function (x) { return [dashWhen(x.final), x.mod, x.patient, x.exam, x.cat, x.priority, x.location, x.rad, dashWhen(x.images), dashWhen(x.start), x.tat, x.target, x.initMin == null ? '' : x.initMin, x.initTarget || '', x.initMissed && x.finalMissed ? 'initial + final' : x.initMissed ? 'initial' : 'final', x.over, x.wait, x.ref]; });
-    var csv = [hd].concat(rows).map(function (row) { return row.map(q).join(','); }).join('\r\n');
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'TAT_missed_' + DFAIL.from + '_to_' + DFAIL.to + '.csv';
-    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }
-  function dashCsv() {
-    var r = dashRange(), b = $('dCsv'); b.disabled = true;
-    run('tatStats', token, r.from, r.to, true).then(function (d) {
-      b.disabled = false;
-      if (d.expired) return expired();
-      if (!d.ok) return dashAlert(d.msg);
-      var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-      var csv = [d.header].concat(d.rows).map(function (row) { return row.map(q).join(','); }).join('\r\n');
-      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'TAT_' + d.from + '_to_' + d.to + '.csv';
-      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    }).catch(function (e) { b.disabled = false; dashAlert('Could not export: ' + ((e && e.message) || e)); });
-  }
-
   /* ================= /OPD QUEUE · PRINT · TAT · US ================= */
 
   /* ---------- page start: same login as the portal ---------- */
   function gate(text, showBtn) {
     $('gate').classList.remove('hidden'); $('gateMsg').textContent = text; $('gateBtn').style.display = showBtn ? '' : 'none';
-    ['vXrUp', 'vXrRead', 'vTat', 'vRep', 'vAr', 'vEd'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['vXrUp', 'vXrRead', 'vRep', 'vEd'].forEach(function (id) { $(id).classList.add('hidden'); });
   }
   function expired() { gate('Your session has ended. Log in again in the portal, then open the PACS.', true); }
   function schedView(v) {
     var rd = XR_ROLE.rad || XR_ROLE.admin, edr = !!(XR_ROLE.ed && XR_ROLE.ed.length), first = rd ? 'xrread' : XR_ROLE.tech ? 'xrup' : 'ed';
-    if (v === 'xrup' && !XR_ROLE.tech) v = first; if (v === 'rpt') v = 'xrread'; if ((v === 'xrread' || v === 'tat' || v === 'rep' || v === 'ar') && !rd) v = XR_ROLE.tech ? 'xrup' : 'ed'; if (v === 'print') v = XR_ROLE.tech ? 'xrup' : 'xrread';
+    if (v === 'xrup' && !XR_ROLE.tech) v = first; if (v === 'rpt') v = 'xrread'; if (v === 'tat' || v === 'ar') v = first;   // TAT and the accomplishment report moved to the portal's 👥 Staff Hub (v71)
+    if ((v === 'xrread' || v === 'tat' || v === 'rep' || v === 'ar') && !rd) v = XR_ROLE.tech ? 'xrup' : 'ed'; if (v === 'print') v = XR_ROLE.tech ? 'xrup' : 'xrread';
     if (v === 'ed' && !edr) v = first; if (v === 'xrup' && !XR_ROLE.tech) v = edr ? 'ed' : 'xrread';
     curView = v;
-    $('vXrUp').classList.toggle('hidden', v !== 'xrup'); $('vXrRead').classList.toggle('hidden', v !== 'xrread'); $('vTat').classList.toggle('hidden', v !== 'tat'); $('vRep').classList.toggle('hidden', v !== 'rep'); $('vAr').classList.toggle('hidden', v !== 'ar'); $('vEd').classList.toggle('hidden', v !== 'ed'); $('tabEd').classList.toggle('on', v === 'ed');
-    $('tabTat').classList.toggle('on', v === 'tat'); $('tabRep').classList.toggle('on', v === 'rep'); $('tabAr').classList.toggle('on', v === 'ar');
+    $('vXrUp').classList.toggle('hidden', v !== 'xrup'); $('vXrRead').classList.toggle('hidden', v !== 'xrread'); $('vRep').classList.toggle('hidden', v !== 'rep'); $('vEd').classList.toggle('hidden', v !== 'ed'); $('tabEd').classList.toggle('on', v === 'ed');
+    $('tabRep').classList.toggle('on', v === 'rep');
     $('tabUp').classList.toggle('on', v === 'xrup'); $('tabRead').classList.toggle('on', v === 'xrread');
     try { sessionStorage.setItem('pacs_tab', v); } catch (e) {}
     if (v === 'xrup') {
@@ -5386,9 +5039,7 @@
       var um = lsGet('up_mode'); upMode(um === 'ct' || um === 'us' ? um : 'xr');
     }
     if (v === 'xrread') wkOpen();
-    if (v === 'tat') dashOpen();
     if (v === 'rep') rrsOpen();
-    if (v === 'ar') arOpen();
     if (v === 'ed') edLoad();
   }
   (function start() {
@@ -5404,9 +5055,7 @@
       $('pWho').textContent = m.me.name + (m.role.rad ? ' · Radiologist' : m.role.tech ? ' · X-ray technologist' : m.role.ed && m.role.ed.length ? ' · Report editor' : '') + (m.site ? ' · ' + m.site.name : '') + (m.onDuty ? ' · On duty for X-ray: ' + m.onDuty.name : '') + ' · v' + PACS_VER + (m.me.demo ? ' · DEMO account (not in TAT)' : '');
       document.body.classList.toggle('siteuser', !!m.site);
       $('tabUp').classList.toggle('hidden', !m.role.tech); $('tabRead').classList.toggle('hidden', !(m.role.rad || m.role.admin));
-      $('tabTat').classList.toggle('hidden', !(m.role.rad || m.role.admin));
       $('tabRep').classList.toggle('hidden', !((m.role.rad || m.role.admin) && m.repeat));
-      $('tabAr').classList.toggle('hidden', !!m.site || !(m.role.rad || m.role.admin));
       $('tabEd').classList.toggle('hidden', !(m.role.ed && m.role.ed.length));
       if (m.role.ed && m.role.ed.length) edLoad(true);   // the badge
       var want = ''; try { want = sessionStorage.getItem('pacs_tab') || ''; } catch (e) {}
@@ -5422,7 +5071,6 @@
   <div id="usmOvStrip"></div><div id="usmOvSlot"></div>
   <div class="dctl" style="margin-top:10px"><button class="btn" type="button" id="usmOvGo" onclick="usmAddGo()" style="width:auto;margin:0">⬆ Save</button><button class="btn alt" type="button" onclick="usmAddClose()" style="width:auto;margin:0">Close</button></div>
 </div></div>
-<div id="arOv" class="rrov hidden" role="dialog" aria-modal="true" aria-label="My report settings" onclick="if (event.target === this) arSetClose()"><div class="rrcard" id="arSetCard"></div></div>
 <div id="rrOv" class="rrov hidden" role="dialog" aria-modal="true" aria-label="Request a repeat" onclick="if (event.target === this) rrClose()"><div class="rrcard" id="rrCard"></div></div>
 <div id="tplMgr" class="tplmgr hidden" role="dialog" aria-modal="true" aria-label="Report templates">
   <div class="tplbar"><b>📝 Report templates</b><div class="seg" id="tplMod" style="margin:0"><button type="button" data-v="X-ray" onclick="tplMod('X-ray')">X-ray</button><button type="button" data-v="Ultrasound" onclick="tplMod('Ultrasound')">Ultrasound</button><button type="button" data-v="CT" onclick="tplMod('CT')">CT</button></div>
