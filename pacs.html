@@ -356,6 +356,9 @@
   .clkinds label { display:flex; gap:8px; align-items:flex-start; margin:4px 0; font-weight:500; }
   .clkinds input { width:auto; margin-top:3px; }
   .pill.xrInforequested { background:#d97706; color:#fff; }
+  .pill.xrInc { background:#0e7490; color:#fff; }
+  .incbox { border:1px solid #0e7490; background:rgba(14,116,144,.08); border-radius:10px; padding:10px 12px; margin:8px 0; font-size:.92em; }
+  .incbox .clkinds label { display:block; font-weight:400; margin:4px 0; }
   .rrov { position:fixed; inset:0; z-index:9500; background:rgba(0,0,0,.5); display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:16px; }
   .rrov.hidden { display:none; }
   .rrcard { background:var(--card); color:inherit; border-radius:14px; max-width:640px; width:100%; padding:14px 16px; box-shadow:0 10px 40px rgba(0,0,0,.35); box-sizing:border-box; }
@@ -1338,7 +1341,8 @@
       (m.rads || []).map(function (r) { return '<option value="' + esc(r.email) + '">' + esc(r.name) + '</option>'; }).join('');
     if (current != null) sel.value = current;
   }
-  function xrPill(st) { return '<span class="pill xr' + cls(st) + '">' + esc(st) + '</span>'; }
+  function xrPill(st, o) { if (st === 'Repeat requested' && o && incCur(o.repeat)) return '<span class="pill xrInc">📭 Missing images</span>'; return '<span class="pill xr' + cls(st) + '">' + esc(st) + '</span>'; }
+  function incCur(rounds) { var c = (rounds || [])[(rounds || []).length - 1]; return c && c.inc && c.state === 'Requested' ? c : null; }
   function xrPri(p) { return p && p !== 'Routine' ? '<span class="pill xrp' + esc(p) + '">' + esc(p) + '</span> ' : ''; }
   function xrTime(ms) { if (!ms) return ''; var d = new Date(ms), t = new Date(); return (d.toDateString() === t.toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
   function xrB64(file) {
@@ -1390,7 +1394,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 67;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 68;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -1957,6 +1961,75 @@
   /** Moving a study away from a radiologist: admins and the Head of Radiology only, with a reason (POL-002 2.1). */
   function moveReason() { var w = window.prompt('Reason for moving this study to another radiologist (required):', ''); return w && w.trim().length >= 3 ? w.trim() : null; }
 
+  /* ================= 📭 Incomplete study (v70): images missing – no justification, no limit; TAT restarts when they arrive ================= */
+  var INC_LABELS = {
+    XR: { upload: 'Image(s) taken but not uploaded', notdone: 'Ordered view(s) not done' },
+    CT: { upload: 'Series missing or not uploaded', notdone: 'Ordered series / phase not done' },
+    US: { upload: 'Images or clips not attached', notdone: 'Ordered part of the scan not done' } };
+  function incAsk(mod, title, send, done) {
+    var L = INC_LABELS[mod];
+    $('rrCard').innerHTML = '<div class="rrhead"><b>📭 Incomplete – send back to the technologist</b><button class="link" type="button" onclick="rrClose()">✕ Close</button></div>' +
+      '<div class="sub" style="margin:2px 0 8px">' + esc(title) + '</div>' +
+      '<div class="policy">For <b>missing images</b> only. No justification is needed and there is no limit. The TAT restarts when the images arrive. For a poor image use 🔁 Request repeat; for missing history use ❓ Return for history.</div>' +
+      '<label>What is missing?</label><div class="clkinds">' +
+      '<label><input type="radio" name="inck" value="upload"> ' + esc(L.upload) + '</label>' +
+      '<label><input type="radio" name="inck" value="notdone"> ' + esc(L.notdone) + '</label></div>' +
+      '<label>Which ' + (mod === 'CT' ? 'series' : mod === 'US' ? 'images' : 'views') + '? <span class="hint" style="display:inline">(optional)</span></label><input type="text" id="incViews" maxlength="200" placeholder="' + (mod === 'CT' ? 'e.g. contrast phase, thin slices' : mod === 'US' ? 'e.g. gallbladder, both kidneys, the clips' : 'e.g. lateral view') + '">' +
+      '<label>Note for the technologist <span class="hint" style="display:inline">(optional)</span></label><input type="text" id="incNote" maxlength="300">' +
+      '<div class="xrbtns"><button class="btn" type="button" id="incGo">Send back</button><button class="btn alt" type="button" onclick="rrClose()">Cancel</button></div><div class="msg" id="incMsg"></div>';
+    $('incGo').onclick = function () {
+      var k = (document.querySelector('input[name="inck"]:checked') || {}).value || '', m = $('incMsg');
+      if (!k) { m.className = 'msg err'; m.textContent = 'Choose what is missing.'; return; }
+      $('incGo').disabled = true;
+      send({ kind: k, views: $('incViews').value.trim(), note: $('incNote').value.trim() }).then(function (r) {
+        if (r.expired) return expired();
+        if (!r.ok) { $('incGo').disabled = false; m.className = 'msg err'; m.textContent = r.msg; return; }
+        rrClose(); xrToast('📭 ' + r.msg); if (done) done();
+      }).catch(function (e) { $('incGo').disabled = false; m.className = 'msg err'; m.textContent = 'Could not send: ' + ((e && e.message) || e); });
+    };
+    $('rrOv').classList.remove('hidden'); $('rrCard').scrollTop = 0;
+  }
+  function xrIncAsk() {
+    if (!XS || !XS.canIncomplete) return;
+    var go = function () { incAsk('XR', XS.exam + ' · ' + XS.acc + ' · ' + XS.name, function (d) { return run('xrIncomplete', token, XS.acc, d); }, function () { XS.canEdit = false; XS.dirty = false; clearTimeout(XS.t); xrClose(true); }); };
+    if (XS.dirty) xrDraft(true).then(go, go); else go();
+  }
+  function rptIncAsk() {
+    var r = RPT.cur; if (!r) return;
+    var us = r.usInc && r.usInc.canRequest, ct = r.ctRepeat && r.ctRepeat.canRequest; if (!us && !ct) return;
+    var go = function () { incAsk(us ? 'US' : 'CT', r.name, function (d) { return us ? run('usIncomplete', token, r.id, d) : run('ctIncomplete', token, r.uploadId, d); }, function () { rptOpenDoc(r.id); }); };
+    if (r.dirty) rptSaveDraft(true).then(go, go); else go();
+  }
+  /** report editor: ultrasound sent back for missing images */
+  function usIncHtml(q) {
+    var rounds = q.rounds || [], cur = rounds[rounds.length - 1], h = '';
+    if (q.waiting && cur) h += '<div class="incbox"><b>📭 Back with the technologist for missing images</b> – ' + esc((cur.reasons || []).join('; ')) + '<br>' + rrRoundText(cur) +
+      '<br><span class="sub" style="margin:0">You can keep writing; finalizing waits for the images (or withdraw the request).</span>' + (q.canWithdraw ? '<br><button class="link" type="button" onclick="usIncWithdraw()">Withdraw – read it now</button>' : '') + '</div>';
+    return h + rrHistory(rounds);
+  }
+  function usIncWithdraw() { var r = RPT.cur; if (!r) return; run('usIncClose', token, r.id, 'withdraw', '').then(function (x) { if (x.expired) return expired(); xrToast(x.msg); if (x.ok) rptOpenDoc(r.id); }); }
+  /** technologist: US drafts list */
+  function usIncTechHtml(o) {
+    var cur = o.status === 'Images requested' ? incCur(o.missing) : null;
+    if (!cur) return (o.missing || []).length ? '<div class="rrwide">' + rrHistory(o.missing) + '</div>' : '';
+    if (!(XR_ROLE.tech || XR_ROLE.admin)) return '';
+    return '<div class="incbox" data-usinc="' + esc(o.id) + '"><b>📭 Missing images – sent back by ' + esc(cur.byName || 'the radiologist') + '</b><br>' + rrRoundText(cur) +
+      '<br><span class="sub" style="margin:0">Add the images / clips with 🎞 Images (or the findings with 📝 Findings), then send it back.</span>' +
+      '<div class="xrbar" style="margin-top:6px"><button class="btn" type="button" style="width:auto;margin:0" onclick="usIncDone(this, \'' + esc(o.id) + '\')">✓ Send to the radiologist</button>' +
+      '<button class="link" type="button" onclick="usIncUnable(this, \'' + esc(o.id) + '\')">Can’t add…</button></div><div class="msg"></div></div>';
+  }
+  function usIncDone(btn, id) {
+    var m = btn.closest('.incbox').querySelector('.msg'); btn.disabled = true;
+    run('usIncClose', token, id, 'done', '').then(function (r) { if (r.expired) return expired(); if (!r.ok) { btn.disabled = false; m.className = 'msg err'; m.textContent = r.msg; return; } xrToast('✓ ' + r.msg); usLoadList(); });
+  }
+  function usIncUnable(btn, id) {
+    var bar = btn.parentNode, i = bar.querySelector('[data-why]'), m = btn.closest('.incbox').querySelector('.msg');
+    if (!i) { i = document.createElement('input'); i.type = 'text'; i.setAttribute('data-why', ''); i.maxLength = 250; i.placeholder = 'Why? e.g. patient went home, images lost'; bar.appendChild(i); btn.textContent = 'Send “can’t add”'; i.focus(); return; }
+    if (i.value.trim().length < 3) { i.focus(); return; }
+    btn.disabled = true;
+    run('usIncClose', token, id, 'unable', i.value.trim()).then(function (r) { if (r.expired) return expired(); if (!r.ok) { btn.disabled = false; m.className = 'msg err'; m.textContent = r.msg; return; } xrToast(r.msg); usLoadList(); });
+  }
+
   function rrMeta() { return (XR_META && XR_META.repeat) || { criteria: {}, alara: {}, noDose: [] }; }
   function rrNoDose(c) { return (rrMeta().noDose || []).indexOf(c) !== -1; }
   function rrIsDose(codes) { return codes.some(function (c) { return !rrNoDose(c); }); }
@@ -1972,13 +2045,13 @@
   function rrPicked(root, name) { return Array.prototype.filter.call(root.querySelectorAll('input[name="' + name + '"]'), function (i) { return i.checked; }).map(function (i) { return i.value; }); }
   /** one repeat round in words: reasons · what to repeat · state */
   function rrRoundText(r, withState) {
-    var st = { Requested: 'waiting', Done: 'repeat sent' + (r.exposures ? ' (' + r.exposures + ' exposure' + (r.exposures === 1 ? '' : 's') + ')' : ''), Unable: 'could not be repeated' + (r.why ? ': ' + r.why : ''), Withdrawn: 'withdrawn' };
-    return esc((r.reasons || []).join('; ')) + (r.views ? ' · <b>repeat: ' + esc(r.views) + '</b>' : '') + (r.note ? ' · “' + esc(r.note) + '”' : '') +
+    var st = { Requested: 'waiting', Done: (r.inc ? 'images added' : 'repeat sent') + (r.exposures ? ' (' + r.exposures + ' exposure' + (r.exposures === 1 ? '' : 's') + ')' : ''), Unable: (r.inc ? 'could not be added' : 'could not be repeated') + (r.why ? ': ' + r.why : ''), Withdrawn: 'withdrawn' };
+    return esc((r.reasons || []).join('; ')) + (r.views ? ' · <b>' + (r.inc ? 'missing' : 'repeat') + ': ' + esc(r.views) + '</b>' : '') + (r.note ? ' · “' + esc(r.note) + '”' : '') +
       ' <span class="sub" style="margin:0">– ' + esc(r.byName || '') + ', ' + esc(xrTime(r.at)) + (withState ? ' · ' + esc(st[r.state] || r.state || '') : '') + '</span>';
   }
   function rrHistory(rounds) {
     var done = (rounds || []).filter(function (r) { return r.state !== 'Requested'; });
-    return done.length ? '<div class="rrhist">🔁 Earlier repeat request' + (done.length > 1 ? 's' : '') + ':<br>' + done.map(function (r) { return '• ' + rrRoundText(r, true); }).join('<br>') + '</div>' : '';
+    return done.length ? '<div class="rrhist">Earlier request' + (done.length > 1 ? 's' : '') + ' to the technologist:<br>' + done.map(function (r) { return '• ' + (r.inc ? '📭 ' : '🔁 ') + rrRoundText(r, true); }).join('<br>') + '</div>' : '';
   }
 
   /* the request form (radiologist) */
@@ -2046,7 +2119,7 @@
   /** banner + buttons for the reading screen (called from xrDrawStudy) */
   function xrRepeatHtml(o) {
     var rounds = o.repeat || [], cur = rounds[rounds.length - 1], h = '';
-    if (o.status === 'Repeat requested' && cur) h += '<div class="rrbox"><b>🔁 Repeat requested</b> – ' + esc(cur.type || '') + '<br>' + rrRoundText(cur) +
+    if (o.status === 'Repeat requested' && cur) h += '<div class="' + (cur.inc ? 'incbox' : 'rrbox') + '"><b>' + (cur.inc ? '📭 Back with the technologist for missing images' : '🔁 Repeat requested') + '</b> – ' + esc(cur.type || '') + '<br>' + rrRoundText(cur) +
       (o.canWithdraw ? '<br><button class="link" id="xrRrW" type="button" onclick="xrRepeatWithdraw()">Withdraw the request</button>' : '') + '</div>';
     h += rrHistory(rounds);
     return h;
@@ -2060,29 +2133,30 @@
     if (o.status !== 'Repeat requested' || !cur) { if (rounds.length) { var hh = document.createElement('div'); hh.className = 'rrwide'; hh.innerHTML = rrHistory(rounds); el.appendChild(hh); } return; }
     var box = document.createElement('div'); box.className = 'rrbox';
     var newImgs = (o.images || 0) - (Number(cur.imgBefore) || 0);
-    box.innerHTML = '<b>🔁 Repeat requested by ' + esc(cur.byName || 'the radiologist') + '</b> – ' + esc(cur.type || '') + '<br>' + rrRoundText(cur) +
+    if (cur.inc) box.className = 'incbox';
+    box.innerHTML = '<b>' + (cur.inc ? '📭 Missing images – sent back by ' : '🔁 Repeat requested by ') + esc(cur.byName || 'the radiologist') + '</b> – ' + esc(cur.type || '') + '<br>' + rrRoundText(cur) +
       '<div class="xrbar" style="margin-top:6px"></div><div class="msg"></div>';
     var bar = box.querySelector('.xrbar'), m = box.querySelector('.msg');
     var add = document.createElement('button'); add.type = 'button'; add.className = 'btn'; add.style.cssText = 'width:auto;margin:0';
-    add.textContent = cur.exposure ? '📷 Add the repeat image(s)' : '📷 Add the better photo / missing image';
+    add.textContent = cur.inc ? '📷 Add the missing image(s)' : cur.exposure ? '📷 Add the repeat image(s)' : '📷 Add the better photo / missing image';
     add.onclick = function () { xrAddTo(o, cur); };
     bar.appendChild(add);
     if (newImgs > 0) {
       var sel = null;
       if (cur.exposure) { sel = document.createElement('select'); sel.className = 'xrasg'; sel.title = 'Repeat exposures taken'; sel.innerHTML = [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '">' + n + ' exposure' + (n === 1 ? '' : 's') + ' taken</option>'; }).join(''); bar.appendChild(sel); }
-      var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'link'; sb.textContent = '✓ Send repeat to the radiologist (' + newImgs + ' new image' + (newImgs === 1 ? '' : 's') + ')';
+      var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'link'; sb.textContent = (cur.inc ? '✓ Send to the radiologist (' : '✓ Send repeat to the radiologist (') + newImgs + ' new image' + (newImgs === 1 ? '' : 's') + ')';
       sb.onclick = function () { sb.disabled = true; run('xrRepeatDone', token, o.acc, sel ? sel.value : 0).then(function (r) { if (r.expired) return expired(); if (!r.ok) { sb.disabled = false; m.className = 'msg err'; m.textContent = r.msg; return; } xrToast('✓ ' + r.msg); xrLoadTech(); }); };
       bar.appendChild(sb);
     }
-    var un = document.createElement('button'); un.type = 'button'; un.className = 'link'; un.textContent = 'Can’t repeat…';
+    var un = document.createElement('button'); un.type = 'button'; un.className = 'link'; un.textContent = cur.inc ? 'Can’t add…' : 'Can’t repeat…';
     un.onclick = function () {
       var i = box.querySelector('[data-why]');
-      if (!i) { i = document.createElement('input'); i.type = 'text'; i.setAttribute('data-why', ''); i.maxLength = 250; i.placeholder = 'Why? e.g. patient went home, refused, too unstable'; bar.appendChild(i); un.textContent = 'Send “can’t repeat”'; i.focus(); return; }
+      if (!i) { i = document.createElement('input'); i.type = 'text'; i.setAttribute('data-why', ''); i.maxLength = 250; i.placeholder = cur.inc ? 'Why? e.g. view not possible, patient went home' : 'Why? e.g. patient went home, refused, too unstable'; bar.appendChild(i); un.textContent = cur.inc ? 'Send “can’t add”' : 'Send “can’t repeat”'; i.focus(); return; }
       if (i.value.trim().length < 3) { i.focus(); return; }
       un.disabled = true; run('xrRepeatUnable', token, o.acc, i.value.trim()).then(function (r) { if (r.expired) return expired(); if (!r.ok) { un.disabled = false; m.className = 'msg err'; m.textContent = r.msg; return; } xrToast(r.msg); xrLoadTech(); });
     };
     bar.appendChild(un);
-    if (newImgs > 0) { var rb = document.createElement('button'); rb.className = 'link'; rb.textContent = 'Remove a repeat image…'; rb.onclick = function () { xrPickRemove(o, el); }; bar.appendChild(rb); }
+    if (newImgs > 0) { var rb = document.createElement('button'); rb.className = 'link'; rb.textContent = cur.inc ? 'Remove an added image…' : 'Remove a repeat image…'; rb.onclick = function () { xrPickRemove(o, el); }; bar.appendChild(rb); }
     el.appendChild(box);
   }
 
@@ -2122,7 +2196,7 @@
   function ctRepeatHtml(r) {
     var q = r.ctRepeat; if (!q) return '';
     var rounds = q.rounds || [], cur = rounds[rounds.length - 1], h = '';
-    if (q.waiting && cur) h += '<div class="rrbox"><b>🔁 Repeat requested</b> – ' + esc(cur.type || '') + '<br>' + rrRoundText(cur) + '<br><span class="sub" style="margin:0">You can keep writing; finalizing waits for the repeat images (or withdraw the request).</span>' +
+    if (q.waiting && cur) h += '<div class="' + (cur.inc ? 'incbox' : 'rrbox') + '"><b>' + (cur.inc ? '📭 Back with the technologist for missing images' : '🔁 Repeat requested') + '</b> – ' + esc(cur.type || '') + '<br>' + rrRoundText(cur) + '<br><span class="sub" style="margin:0">You can keep writing; finalizing waits for the ' + (cur.inc ? 'missing' : 'repeat') + ' images (or withdraw the request).</span>' +
       (q.canWithdraw ? '<br><button class="link" id="ctRrW" type="button" onclick="ctRepeatWithdraw()">Withdraw the request</button>' : '') + '</div>';
     h += rrHistory(rounds);
     return h;
@@ -2147,9 +2221,9 @@
     var rounds = x.repeat || [], cur = rounds[rounds.length - 1];
     if (x.status !== 'Repeat requested' || !cur) return rounds.length ? '<div class="rrwide">' + rrHistory(rounds) + '</div>' : '';
     var tech = x.mine || XR_ROLE.tech || XR_ROLE.admin;
-    return '<div class="rrbox"><b>🔁 Repeat requested by ' + esc(cur.byName || 'the radiologist') + '</b> – ' + esc(cur.type || '') + '<br>' + rrRoundText(cur) +
-      (tech ? '<div class="xrbar" style="margin-top:6px"><button class="btn" type="button" style="width:auto;margin:0" onclick="ctRepeatUpload(\'' + esc(x.id) + '\', \'' + esc((x.name + ' · ' + x.exam).replace(/'/g, '')) + '\', ' + (cur.exposure ? 1 : 0) + ')">📤 Upload the repeat</button>' +
-        '<button class="link" type="button" onclick="ctRepeatUnable(this, \'' + esc(x.id) + '\')">Can’t repeat…</button></div><div class="msg"></div>' : '') + '</div>';
+    return '<div class="' + (cur.inc ? 'incbox' : 'rrbox') + '"><b>' + (cur.inc ? '📭 Missing images – sent back by ' : '🔁 Repeat requested by ') + esc(cur.byName || 'the radiologist') + '</b> – ' + esc(cur.type || '') + '<br>' + rrRoundText(cur) +
+      (tech ? '<div class="xrbar" style="margin-top:6px"><button class="btn" type="button" style="width:auto;margin:0" onclick="ctRepeatUpload(\'' + esc(x.id) + '\', \'' + esc((x.name + ' · ' + x.exam).replace(/'/g, '')) + '\', ' + (cur.exposure ? 1 : 0) + ', ' + (cur.inc ? 1 : 0) + ')">' + (cur.inc ? '📤 Upload the missing images' : '📤 Upload the repeat') + '</button>' +
+        '<button class="link" type="button" onclick="ctRepeatUnable(this, \'' + esc(x.id) + '\')">' + (cur.inc ? 'Can’t add…' : 'Can’t repeat…') + '</button></div><div class="msg"></div>' : '') + '</div>';
   }
   function ctRepeatUnable(btn, id) {
     var bar = btn.parentNode, i = bar.querySelector('[data-why]'), m = bar.parentNode.querySelector('.msg');
@@ -2158,18 +2232,18 @@
     btn.disabled = true;
     run('ctRepeatClose', token, id, 'unable', i.value.trim()).then(function (r) { if (r.expired) return expired(); if (!r.ok) { btn.disabled = false; m.className = 'msg err'; m.textContent = r.msg; return; } xrToast(r.msg); ctdLoadList(); });
   }
-  function ctRepeatUpload(id, label, exposure) {
+  function ctRepeatUpload(id, label, exposure, inc) {
     if (CTD.busy || CTD.run) return xrToast('Finish the upload in progress first.');
     if (curView !== 'xrup') schedView('xrup');
     upMode('ct');
-    CTD.repeat = { id: id, label: label, exposure: !!exposure };
+    CTD.repeat = { id: id, label: label, exposure: !!exposure, inc: !!inc };
     ctRepeatBox();
     $('ctRepBox').scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   function ctRepeatBox() {
     var b = $('ctRepBox'), r = CTD.repeat;
     if (!r) { b.classList.add('hidden'); $('ctBtn').textContent = 'Upload CT to Drive'; document.body.classList.remove('ctrepmode'); return; }
-    b.innerHTML = '🔁 Uploading the <b>REPEAT</b> of <b>' + esc(r.label) + '</b> (' + esc(r.id) + '). Choose the repeat images above – the patient details below are not needed; they go into the same study folder, sub-folder “REPEAT…”, and the same report draft.' +
+    b.innerHTML = (r.inc ? '📭 Uploading the <b>MISSING IMAGES</b> of <b>' + esc(r.label) + '</b> (' + esc(r.id) + '). Choose them above – the patient details below are not needed; they go into the same study folder, sub-folder “ADDED…”, and the same report draft.' : '🔁 Uploading the <b>REPEAT</b> of <b>' + esc(r.label) + '</b> (' + esc(r.id) + '). Choose the repeat images above – the patient details below are not needed; they go into the same study folder, sub-folder “REPEAT…”, and the same report draft.') +
       (r.exposure ? '<div style="margin-top:6px">Repeat scans / series taken: <select id="ctRepN" style="width:auto;margin:0">' + [1, 2, 3, 4, 5].map(function (n) { return '<option>' + n + '</option>'; }).join('') + '</select></div>' : '') +
       ' <button class="link" type="button" onclick="CTD.repeat = null; ctRepeatBox()">Cancel</button>';
     b.classList.remove('hidden'); document.body.classList.add('ctrepmode');
@@ -2387,6 +2461,7 @@
       tile('CT repeat rate', pct(studiesRep('CT'), r.studies.CT), studiesRep('CT') + ' of ' + r.studies.CT + ' studies rescanned · ' + countDose('CT') + ' extra scan' + (countDose('CT') === 1 ? '' : 's')) +
       tile('Radiologist requests', reqs.length, reqs.filter(function (x) { return x.status === 'Done'; }).length + ' repeated · ' + reqs.filter(function (x) { return x.status === 'Unable'; }).length + ' couldn’t · ' + reqs.filter(function (x) { return x.status === 'Withdrawn'; }).length + ' withdrawn · ' + rows.filter(function (x) { return /^Re-send/.test(x.type); }).length + ' re-sends (no dose)') +
       tile('Logged by technologists', rows.filter(function (x) { return x.source === 'Tech (at upload)'; }).length, 'repeats taken before upload') +
+      tile('📭 Sent back as incomplete', ((r.incomplete || {}).XR || 0) + ((r.incomplete || {}).CT || 0) + ((r.incomplete || {}).US || 0), 'missing images – not counted as repeats (X-ray ' + ((r.incomplete || {}).XR || 0) + ' · CT ' + ((r.incomplete || {}).CT || 0) + ')') +
       tile('Waiting now', open.length, open.length ? 'oldest ' + esc(xrTime(Math.min.apply(null, open.map(function (x) { return x.at; })))) : 'no open requests') +
       Object.keys(r.siteStudies || {}).concat(siteRows.map(function (x) { return x.site; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (sc) {
         var sr = siteRows.filter(function (x) { return x.site === sc; }); return tile('🏥 ' + esc(sc) + ' (outside, not in our rate)', sr.length, sr.length + ' repeat' + (sr.length === 1 ? '' : 's') + ' · ' + ((r.siteStudies || {})[sc] || 0) + ' X-rays done');
@@ -2628,19 +2703,19 @@
     var el = document.createElement('button'); el.type = 'button'; el.className = 'xrrow xrclick';
     var who = o.status === 'Reading' || o.status === 'Amending' ? (o.readingBy === me ? ' · <b>you</b>' : ' · ' + esc(o.readingName))
       : o.status === 'To read' ? ' · → ' + (o.assignedTo === me ? '<b>you</b>' : esc(o.assignedName || 'anyone')) + ((o.repeat || []).some(function (x) { return x.state === 'Done'; }) ? ' · 🔁 repeat in' : '') + (o.clarify && o.clarify.answer ? ' · ❓ history answered' : '')
-      : o.status === 'Repeat requested' ? ' · 🔁 waiting for ' + esc(o.tech || 'the tech')
+      : o.status === 'Repeat requested' ? (incCur(o.repeat) ? ' · 📭 back with ' : ' · 🔁 waiting for ') + esc(o.tech || 'the tech')
       : o.status === 'Info requested' ? ' · ❓ back with ' + esc(o.tech || 'the tech') + (o.clarify ? ' until ' + esc(clDue(o.clarify)) : '') : '';
     el.innerHTML = '<div class="xrl"><b>' + esc(o.name) + '</b> · ' + esc(o.age) + ' ' + esc(o.sex) + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + o.images + ' img · ' + esc(o.location || '—') +
       ' · ' + esc(xrTime(o.created)) + (o.finalAt ? ' · final ' + esc(xrTime(o.finalAt)) + ' by ' + esc(o.finalName) + (o.version > 1 ? ' (amended)' : '') : '') + (o.critical ? ' · <span class="err">critical</span>' : '') +
       (o.status !== 'Cancelled' ? tatOf(o, 'XR') : '') + (o.readDate ? ' <span class="chipk">OPD · ' + esc(dayLabel(o.readDate)) + '</span>' : '') + xrSibChip(o) + '</div></div>' +
-      '<span class="pill wkXR">X-ray</span>' + xrPill(o.status) + edPill(o.ed) + '<span class="sub" style="margin:0">' + who + '</span>' + (o.images ? '<span class="xrdl" role="button" tabindex="0" title="Download the images">⬇ Download</span>' : '');
+      '<span class="pill wkXR">X-ray</span>' + xrPill(o.status, o) + edPill(o.ed) + '<span class="sub" style="margin:0">' + who + '</span>' + (o.images ? '<span class="xrdl" role="button" tabindex="0" title="Download the images">⬇ Download</span>' : '');
     el.onclick = function () { xrOpenStudy(o.acc); };
     if (el.querySelector('.xrdl')) el.querySelector('.xrdl').onclick = function (e) { dlStudy('xr', o.acc, e); };
     return el;
   }
   function rptRowEl(x, scope) {
     var el = document.createElement('button'); el.type = 'button'; el.className = 'xrrow xrclick';
-    el.innerHTML = '<div class="xrl"><b>' + esc(x.name) + '</b><div class="d">' + esc(xrTime(x.created || x.modified)) + (x.modified && x.created && x.modified - x.created > 60000 ? ' · edited ' + esc(xrTime(x.modified)) : '') + (x.doc ? '' : ' · not a Google Doc') + (x.repeatWait ? ' · <span class="pill xrRepeatrequested">🔁 waiting for repeat</span>' : '') + (x.infoWait ? ' · <span class="pill xrInforequested">❓ back with the tech</span>' : '') + (scope === 'pending' && x.created ? tatOf({ created: x.created }, x.modality === 'CT' ? 'CT' : 'US') : '') + '</div></div>' +
+    el.innerHTML = '<div class="xrl"><b>' + esc(x.name) + '</b><div class="d">' + esc(xrTime(x.created || x.modified)) + (x.modified && x.created && x.modified - x.created > 60000 ? ' · edited ' + esc(xrTime(x.modified)) : '') + (x.doc ? '' : ' · not a Google Doc') + (x.repeatWait ? ' · <span class="pill xrRepeatrequested">🔁 waiting for repeat</span>' : '') + (x.infoWait ? ' · <span class="pill xrInforequested">❓ back with the tech</span>' : '') + (x.missWait ? ' · <span class="pill xrInc">📭 waiting for missing images</span>' : '') + (scope === 'pending' && x.created ? tatOf({ created: x.created }, x.modality === 'CT' ? 'CT' : 'US') : '') + '</div></div>' +
       '<span class="pill ' + (x.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(x.modality) + '</span>' + (scope === 'final' ? '<span class="pill xrFinal">Final</span>' : edPill(x.ed)) +
       (x.upload ? '<span class="xrdl" role="button" tabindex="0" title="Download the CT images (DICOM)">⬇ Download</span>' : '');
     el.onclick = function () { rptOpenDoc(x.id); };
@@ -2667,7 +2742,7 @@
   function xrDrawStudy() {
     var o = XS, p = o.patient || {}, ed = o.canEdit, em = !!o.edMode;
     $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">' + (em ? '← Edit reports' : '← Worklist') + '</button>' +
-      '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age) + ' ' + esc(o.sex) + ' · ' + esc(o.exam) + ' · ' + esc(o.acc) + '</span></div>' + xrPri(o.priority) + xrPill(o.status) +
+      '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age) + ' ' + esc(o.sex) + ' · ' + esc(o.exam) + ' · ' + esc(o.acc) + '</span></div>' + xrPri(o.priority) + xrPill(o.status, o) +
       (typeof o.left === 'number' ? '<span class="xrleft">' + (o.left ? o.left + ' more to read' : 'last one') + '</span>' : '') +
       (o.imageIds && o.imageIds.length ? '<button class="xrskip" onclick="dlStudy(\'xr\', XS.acc)" title="Download the images">⬇ Download</button>' : '') +
       (ed && !em && o.status === 'Reading' ? '<button class="xrskip" onclick="xrSkip()" title="Leave this one for later and open the next">Skip ▶</button>' : '');
@@ -2700,7 +2775,7 @@
       (em ? '<input type="checkbox" id="xrCrit" class="hidden">' : critHtml('xr', ed));
     if (ed && em) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button></div>' +
       '<button class="btn" id="xrFin" onclick="edSendXr()">📨 Send for finalization</button><div class="sub" id="xrSaved" style="margin:4px 0 0"></div><div class="msg" id="xrMsg2"></div></div>';
-    else if (ed) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button><button class="btn alt" onclick="xrPreview()">👁 Preview</button>' + (o.canRepeat && XR_META.repeat ? '<button class="btn alt" onclick="xrRepeatAsk()" title="The study can’t answer the clinical question – ask the technologist to repeat it (ALARA checklist)">🔁 Request repeat</button>' : '') + (o.canClarify ? '<button class="btn alt" onclick="xrInfoAsk()" title="Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)">❓ Return for history</button>' : '') + '</div>' +
+    else if (ed) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button><button class="btn alt" onclick="xrPreview()">👁 Preview</button>' + (o.canRepeat && XR_META.repeat ? '<button class="btn alt" onclick="xrRepeatAsk()" title="The study can’t answer the clinical question – ask the technologist to repeat it (ALARA checklist)">🔁 Request repeat</button>' : '') + (o.canIncomplete ? '<button class="btn alt" onclick="xrIncAsk()" title="Images missing – not uploaded, or ordered views not done. Sends it back to the technologist; the TAT restarts when the images arrive">📭 Incomplete</button>' : '') + (o.canClarify ? '<button class="btn alt" onclick="xrInfoAsk()" title="Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)">❓ Return for history</button>' : '') + '</div>' +
       '<button class="btn" id="xrFin" onclick="xrFinal()">Finalize &amp; sign report</button><div class="sub" id="xrSaved" style="margin:4px 0 0"></div><div class="msg" id="xrMsg2"></div></div>';
     else if (o.canTakeOver) h += '<button class="btn alt" onclick="xrOpenStudy(\'' + esc(o.acc) + '\', true)">Take over this study</button>';
     else if (o.canAmend) h += '<div class="sub" style="margin-top:8px">Finalized by ' + esc(o.finalName) + ' · ' + esc(when(o.finalAt)) + (o.reportName ? ' · ' + esc(o.reportName) : '') + '</div>' +
@@ -4341,7 +4416,7 @@
     }).catch(function (e) { box.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
   function ctdRow(x) {
-    var st = x.status === 'Complete' ? '<span class="pill Approved">' + (x.repeatOf ? 'Repeat in' : 'Complete') + '</span>' : x.status === 'Repeat requested' ? '<span class="pill xrRepeatrequested">Repeat requested</span>' : x.status === 'Info requested' ? '<span class="pill xrInforequested">❓ History needed</span>' : '<span class="pill Pending">' + esc(x.status) + '</span>';
+    var st = x.status === 'Complete' ? '<span class="pill Approved">' + (x.repeatOf ? 'Repeat in' : 'Complete') + '</span>' : x.status === 'Repeat requested' ? (incCur(x.repeat) ? '<span class="pill xrInc">📭 Missing images</span>' : '<span class="pill xrRepeatrequested">Repeat requested</span>') : x.status === 'Info requested' ? '<span class="pill xrInforequested">❓ History needed</span>' : '<span class="pill Pending">' + esc(x.status) + '</span>';
     return '<div class="xrrow"><div class="xrl"><b>' + esc(x.name) + '</b> · ' + esc(x.exam) + (x.sex || x.age ? ' · ' + esc([x.age, x.sex].filter(Boolean).join(' ')) : '') +
       '<div class="d">' + esc(xrTime(x.created)) + ' · ' + x.files + (x.expected && x.files < x.expected ? ' of ' + x.expected : '') + ' files' + (x.bytes ? ' · ' + esc(ctdMB(x.bytes)) : '') +
       ' · by ' + esc(x.tech) + (x.assignedName ? ' · for ' + esc(x.assignedName) : '') + (x.notes ? ' · ' + esc(x.notes) : '') +
@@ -4453,6 +4528,7 @@
     h += edBanner(r, r.edMode ? r.modality : r.edMod);
     if (XR_META.repeat && !em) h += ctRepeatHtml(r);
     if (!em && r.ctInfo) h += clHtml(r.ctInfo.clarify, r.ctInfo.waiting, r.ctInfo.canWithdraw, 'ctInfoWithdraw');
+    if (!em && r.usInc) h += usIncHtml(r.usInc);
     if (!em) h += rptInitHtml(r);
     h += '</div><div class="rptrep">';
     if (ed && em) h += '<div class="edhint">✏️ You are editing this report. Only you can type in it until you send it for finalization.</div>';
@@ -4476,7 +4552,7 @@
       var others = (m.rads || []).filter(function (x) { return x.email !== m.me; });
       if (others.length && XR_META && XR_META.role && XR_META.role.boss) h += '<div class="xrasgrow"><span>Move to another radiologist</span><select id="rptSend"><option value="">—</option>' + others.map(function (x) { return '<option value="' + esc(x.email) + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>';
       h += critHtml('rpt', true) + '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns">' + (r.parsed ? '<button class="btn alt" onclick="rptSaveDraft(false)">Save draft</button>' : '') + '<button class="btn alt" onclick="rptPreview()">👁 Preview</button>' +
-        (r.ctRepeat && r.ctRepeat.canRequest && XR_META.repeat ? '<button class="btn alt" onclick="ctRepeatAsk()" title="The CT can’t answer the clinical question – ask for a repeat (ALARA checklist)">🔁 Request repeat</button>' : '') + (r.ctInfo && r.ctInfo.canRequest ? '<button class="btn alt" onclick="ctInfoAsk()" title="Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)">❓ Return for history</button>' : '') + '</div>' +
+        (r.ctRepeat && r.ctRepeat.canRequest && XR_META.repeat ? '<button class="btn alt" onclick="ctRepeatAsk()" title="The CT can’t answer the clinical question – ask for a repeat (ALARA checklist)">🔁 Request repeat</button>' : '') + ((r.ctRepeat && r.ctRepeat.canRequest) || (r.usInc && r.usInc.canRequest) ? '<button class="btn alt" onclick="rptIncAsk()" title="Images missing – not uploaded / attached, or ordered views not done. Sends it back to the technologist; the TAT restarts when the images arrive">📭 Incomplete</button>' : '') + (r.ctInfo && r.ctInfo.canRequest ? '<button class="btn alt" onclick="ctInfoAsk()" title="Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)">❓ Return for history</button>' : '') + '</div>' +
         '<button class="btn" id="rptFin" onclick="rptFinal()">Finalize &amp; move to the ' + esc(r.modality) + ' folder</button><div class="sub" id="rptSaved" style="margin:4px 0 0"></div><div class="msg" id="rptMsg"></div></div>';
     } else h += (em ? '' : '<div class="xrbtns"><button class="btn alt" onclick="rptPreview()">📄 View report</button>' + (r.final && r.canAmend ? '<button class="btn alt" onclick="rptAmendStart()">✏️ Amend report</button>' : '') + '</div>') + (r.final || em || r.edNote ? '' : '<p class="sub">Only the assigned radiologist can edit and finalize this report.</p>');
     if (!ed) h += '<div class="msg" id="rptMsg"></div>';
@@ -4628,6 +4704,7 @@
   function rptFinal() {
     var r = RPT.cur, b = $('rptFin'), e = rptEdits();
     if (r.ctRepeat && r.ctRepeat.waiting) return setMsg('rptMsg', 'A repeat is still pending for this CT – wait for the repeat images, or withdraw the request, before finalizing.');
+    if (r.usInc && r.usInc.waiting) return setMsg('rptMsg', 'This ultrasound is back with the technologist for the missing images – wait for them, or withdraw the request, before finalizing.');
     if (r.ctInfo && r.ctInfo.waiting) return setMsg('rptMsg', 'This CT is back with the technologist for history – wait for the answer, or withdraw the request, before finalizing.');
     if (r.parsed && !rtPlainLines(Array.isArray(e.impression) ? e.impression.join('\n') : e.impression).join('').trim()) return setMsg('rptMsg', 'Write the impression.');
     { var ce = critErr('rpt'); if (ce) return setMsg('rptMsg', ce); }
@@ -5135,7 +5212,8 @@
         return '<div class="xrrow"><div class="xrl"><b>' + esc(o.name) + '</b>' + (usmOn() || o.status !== 'Final' ? ' <button class="link" type="button" onclick="usmAddOpen(\'' + esc(o.id) + '\', \'' + esc(o.name).replace(/'/g, '') + '\')">' + (o.status === 'Final' ? '🎞 Images' : usmOn() ? '📝 Findings · 🎞 Images' : '📝 Add findings') + '</button>' : '') + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + esc(o.location || '—') + ' · ' + esc(xrTime(o.created)) + ' · → ' + esc(o.assignedName) +
           tatOf({ created: o.clockAt || o.created, finalAt: o.finalAt, priority: o.priority, location: o.location, initialAt: o.initialAt }, 'US') + '</div>' + (o.status !== 'Final' && (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar" data-us="' + esc(o.id) + '"><button type="button" class="btn alt" onclick="usCancelAsk(this)">Cancel study</button></div>' : '') +
           (o.status === 'Info requested' && o.clarify && (XR_ROLE.tech || XR_ROLE.admin) ? clTechHtml(o.clarify, o.id, 'US') : '') +
-          '</div><span class="pill ' + (o.status === 'Final' ? 'xrFinal' : o.status === 'Info requested' ? 'xrInforequested' : 'xrToread') + '">' + (o.status === 'Final' ? 'Final' : o.status === 'Info requested' ? '❓ History needed' : 'To finalize') + '</span></div>';
+          usIncTechHtml(o) +
+          '</div><span class="pill ' + (o.status === 'Final' ? 'xrFinal' : o.status === 'Info requested' ? 'xrInforequested' : o.status === 'Images requested' ? 'xrInc' : 'xrToread') + '">' + (o.status === 'Final' ? 'Final' : o.status === 'Info requested' ? '❓ History needed' : o.status === 'Images requested' ? '📭 Missing images' : 'To finalize') + '</span></div>';
       }).join('');
     }).catch(function (e) { list.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
