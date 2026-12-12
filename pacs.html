@@ -359,6 +359,32 @@
   .pill.xrInc { background:#0e7490; color:#fff; }
   .incbox { border:1px solid #0e7490; background:rgba(14,116,144,.08); border-radius:10px; padding:10px 12px; margin:8px 0; font-size:.92em; }
   .incbox .clkinds label { display:block; font-weight:400; margin:4px 0; }
+  /* ⧉ second-monitor image window (v72) */
+  body.popped #xrv .xrimg { display:none; }
+  body.popped #xrv .xrside { width:auto; flex:1; border-left:0; max-width:none; }
+  body.popped #rptMediaPane, body.popped #rptGrip { display:none !important; }
+  .popb.on { background:#0f766e !important; color:#fff !important; border-color:#0f766e !important; }
+  body.popwin .pbar, body.popwin .pwrap, body.popwin #rptv { display:none !important; }
+  body.popwin #xrv .xrside { display:none; }
+  body.popwin #xrv .xrimg { flex:1; height:auto; }
+  #popv { position:fixed; inset:0; z-index:8000; display:flex; flex-direction:column; background:#0b1220; color:#e2e8f0; }
+  #popv.hidden { display:none; }
+  #popv .poptop { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid #1e293b; }
+  #popv .popbody { flex:1; position:relative; min-height:0; }
+  #popv .popmsg { padding:40px 20px; text-align:center; color:#94a3b8; font-size:15px; line-height:1.6; }
+  #popv .popmsg a, #popv .popmsg button { display:inline-block; margin:6px; }
+  #popUs { position:absolute; inset:0; }
+  .poppri { display:flex; flex-wrap:wrap; gap:4px; align-items:center; font-size:12px; color:#94a3b8; }
+  .poppri button { width:auto; margin:0; padding:4px 8px; border:1px solid #334155; border-radius:8px; background:#1e293b; color:#e2e8f0; font-size:12px; cursor:pointer; }
+  .poppri button.on { background:#0f766e; border-color:#0f766e; }
+  /* ⌨ hotkeys (v72) */
+  .hkgrp { margin:12px 0 4px; font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); }
+  .hkrow { display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .hkrow > span:first-child { flex:1; }
+  .hkkey { min-width:92px; text-align:center; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; padding:3px 8px; border:1px solid var(--line); border-radius:7px; background:color-mix(in srgb,var(--brand) 8%,transparent); }
+  .hkkey.none { color:var(--muted); background:none; }
+  .hkkey.rec { border-color:#d97706; background:color-mix(in srgb,#d97706 15%,transparent); }
+  .hkrow button { width:auto; margin:0; padding:3px 8px; font-size:12px; }
   .rrov { position:fixed; inset:0; z-index:9500; background:rgba(0,0,0,.5); display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:16px; }
   .rrov.hidden { display:none; }
   .rrcard { background:var(--card); color:inherit; border-radius:14px; max-width:640px; width:100%; padding:14px 16px; box-shadow:0 10px 40px rgba(0,0,0,.35); box-sizing:border-box; }
@@ -707,6 +733,7 @@
     <button id="tabEd" class="hidden" onclick="schedView('ed')">📝 Edit reports <span id="edBadge" class="badge hidden"></span></button>
     <button id="tabRep" class="hidden" onclick="schedView('rep')">🔁 Repeats</button>
   </div>
+  <button type="button" class="pback" style="background:none;border:0;cursor:pointer;font:inherit" onclick="hkOpen()" title="Keyboard shortcuts – change them to suit you">⌨ Hotkeys</button>
   <a class="pback manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" title="User manual">📖 Manual</a>
   <span class="fsz" role="group" aria-label="Text size"><button type="button" data-fs="s" onclick="fsSet('s')" title="Small text">A</button><button type="button" data-fs="m" onclick="fsSet('m')" title="Medium text">A</button><button type="button" data-fs="l" onclick="fsSet('l')" title="Large text">A</button></span>
   <a class="pback" href="index.html" id="pBack">← Portal</a>
@@ -916,14 +943,14 @@
   <div class="xrbody">
     <div class="xrimg">
       <div class="xrtools">
-        <button onclick="xvTool('fit')" title="Fit (F)">Fit</button><button onclick="xvTool('one')" title="Actual size">1:1</button>
-        <button onclick="xvTool('in')" title="Zoom in (+)">＋</button><button onclick="xvTool('out')" title="Zoom out (−)">−</button>
-        <button id="xvWl" onclick="xvTool('wl')" title="Drag to adjust brightness / contrast (or right-drag any time)">☀ W/L</button>
-        <button id="xvInv" onclick="xvTool('inv')" title="Invert (I)">Invert</button><button onclick="xvTool('rot')" title="Rotate (R)">⟳</button><button onclick="xvTool('flip')" title="Flip">⇋</button>
-        <button id="xvCtrBtn" onclick="xvTool('ctr')" title="Cardiothoracic ratio (C): tap the 2 heart borders, then the 2 inner chest walls">📏 CTR</button>
-        <button id="xvAngBtn" onclick="xvTool('angle')" title="Angle (A): tap a point on one arm, the vertex, then a point on the other arm">∠ Angle</button>
-        <button id="xvCobbBtn" onclick="xvTool('cobb')" title="Cobb angle (B): tap both ends of the upper endplate, then both ends of the lower endplate">⦣ Cobb</button>
-        <button onclick="xvTool('reset')" title="Reset">Reset</button><button type="button" class="phonly" id="xvFull" onclick="phFull()" title="Image full screen (tap again to go back to the report)">⛶</button><span id="xrZoom"></span><span id="xrWL"></span>
+        <button onclick="xvTool('fit')" data-hk="fit" title="Fit">Fit</button><button onclick="xvTool('one')" data-hk="actual" title="Actual size">1:1</button>
+        <button onclick="xvTool('in')" data-hk="zoomIn" title="Zoom in">＋</button><button onclick="xvTool('out')" data-hk="zoomOut" title="Zoom out">−</button>
+        <button id="xvWl" onclick="xvTool('wl')" data-hk="wl" title="Drag to adjust brightness / contrast (or right-drag any time)">☀ W/L</button>
+        <button id="xvInv" onclick="xvTool('inv')" data-hk="invert" title="Invert">Invert</button><button onclick="xvTool('rot')" data-hk="rotate" title="Rotate">⟳</button><button onclick="xvTool('flip')" data-hk="flip" title="Flip">⇋</button>
+        <button id="xvCtrBtn" onclick="xvTool('ctr')" data-hk="ctr" title="Cardiothoracic ratio: tap the 2 heart borders, then the 2 inner chest walls">📏 CTR</button>
+        <button id="xvAngBtn" onclick="xvTool('angle')" data-hk="angle" title="Angle: tap a point on one arm, the vertex, then a point on the other arm">∠ Angle</button>
+        <button id="xvCobbBtn" onclick="xvTool('cobb')" data-hk="cobb" title="Cobb angle: tap both ends of the upper endplate, then both ends of the lower endplate">⦣ Cobb</button>
+        <button onclick="xvTool('reset')" data-hk="reset" title="Reset">Reset</button><button type="button" class="phonly" id="xvFull" onclick="phFull()" title="Image full screen (tap again to go back to the report)">⛶</button><span id="xrZoom"></span><span id="xrWL"></span>
         <span class="xrstrip" id="xrStrip"></span>
       </div>
       <div class="xrcmprow"><div class="xrstage" id="xrStage"><canvas id="xrCanvas"></canvas><canvas id="xrOver"></canvas><div id="xrStageMsg" class="xrsmsg hidden"></div>
@@ -945,6 +972,8 @@
     <div class="xrside" id="xrSide"></div>
   </div>
 </div>
+<div id="popv" class="hidden"><div class="poptop" id="popHead"></div><div class="popbody" id="popBody"></div></div>
+<div id="hkOv" class="rrov hidden" role="dialog" aria-modal="true" aria-label="Hotkeys" onclick="if (event.target === this) hkClose()"><div class="rrcard" id="hkCard"></div></div>
 <div id="xrToast" class="xrtoast"></div>
 <!-- photo crop / rotate (tech) -->
 <div id="xrEd" class="hidden">
@@ -1371,7 +1400,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 69;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 70;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2532,7 +2561,7 @@
       XS = r.study; XS.dirty = false; XS.savedAt = 0; if (typeof r.left === 'number') XS.left = r.left;
       xrDrawStudy();
       xrShowImage(0);
-      XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });   // fetch the other views in the background
+      if (!POP.on) XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });   // fetch the other views in the background
       if (XS.canEdit && !XTPL) run('xrTemplates', token).then(function (t) { if (t.ok) { XTPL = t.items; xrFillTpl(); } });
     }).catch(function (e) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">Could not open: ' + esc((e && e.message) || e) + '</span>'; });
   }
@@ -2542,7 +2571,7 @@
       '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age) + ' ' + esc(o.sex) + ' · ' + esc(o.exam) + ' · ' + esc(o.acc) + '</span></div>' + xrPri(o.priority) + xrPill(o.status, o) +
       (typeof o.left === 'number' ? '<span class="xrleft">' + (o.left ? o.left + ' more to read' : 'last one') + '</span>' : '') +
       (o.imageIds && o.imageIds.length ? '<button class="xrskip" onclick="dlStudy(\'xr\', XS.acc)" title="Download the images">⬇ Download</button>' : '') +
-      (ed && !em && o.status === 'Reading' ? '<button class="xrskip" onclick="xrSkip()" title="Leave this one for later and open the next">Skip ▶</button>' : '');
+      (ed && !em && o.status === 'Reading' ? '<button class="xrskip" onclick="xrSkip()" title="Leave this one for later and open the next">Skip ▶</button>' : '') + popBtn() + hkBtn();
     var rf = xrRepeatFrom(o);
     $('xrStrip').innerHTML = o.imageIds.length > 1 ? o.imageIds.map(function (id, i) { return '<button type="button" data-i="' + i + '" onclick="xrShowImage(' + i + ')"' + (rf > -1 && i >= rf ? ' title="Repeat image"' : '') + '>' + (i + 1) + (rf > -1 && i >= rf ? ' 🔁' : '') + '</button>'; }).join('') : '';
     var kv = function (k, v) { return v ? '<div><span>' + esc(k) + '</span>' + esc(v) + '</div>' : ''; };
@@ -2599,6 +2628,7 @@
     var rp = o.report || {}; $('xrF').value = rtJoin(rp.findings, rp.impression); $('xrCrit').checked = !!o.critical; if (!em) critToggle('xr');
     edWire(o, 'XR');
     xpClose(true); xrPriorsLoad(o);
+    popSync();
     if (ed) {
       var mark = function () { XS.dirty = true; $('xrSaved').textContent = 'Unsaved changes'; clearTimeout(XS.t); XS.t = setTimeout(function () { if (XS && XS.dirty) xrDraft(true); }, 15000); };
       $('xrF').addEventListener('input', mark); $('xrCrit').addEventListener('change', mark);
@@ -2643,6 +2673,7 @@
     }).catch(function () {});
   }
   function xpOpen(k) {
+    if (POP.on && !POP.isPop) { popSend({ t: 'prior', k: k }); Array.prototype.forEach.call(document.querySelectorAll('#xrPriors .pr button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-k') === k); }); return; }
     var p = XP.list[k]; if (!p) return;
     XP.cur = p; XP.i = 0;
     Array.prototype.forEach.call(document.querySelectorAll('#xrPriors .pr button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-k') === k); });
@@ -2681,7 +2712,11 @@
   function xpReport() { var p = XP.cur; if (p) openFile({ id: p.acc, name: p.reportName }, { fn: 'xrReportFile' }); }
   /** Adds "Comparison: <prior> dated <date>." as the first line of the report (or adds this prior to an existing comparison line). */
   function xpInsert() {
-    var p = XP.cur; if (!p || !XS || !XS.canEdit) return xrToast(XS && XS.canEdit ? 'Open a prior first.' : 'This report cannot be edited.');
+    if (POP.isPop) { if (!XP.cur) return xrToast('Open a prior first.'); popSend({ t: 'cmp', p: { exam: XP.cur.exam, dateLabel: XP.cur.dateLabel } }); return xrToast('Sent to the report window.'); }
+    xpInsertP(XP.cur);
+  }
+  function xpInsertP(p) {
+    if (!p || !XS || !XS.canEdit) return xrToast(XS && XS.canEdit ? 'Open a prior first.' : 'This report cannot be edited.');
     var f = $('xrF'), cur = xrCmpOf(f.value), rich = XR_META && XR_META.rich, item = p.exam + ' dated ' + p.dateLabel;
     if (cur && cur.indexOf(item) !== -1) return xrToast('That prior is already in the comparison line.');
     var line = cur ? rtPlainLines(cur).join(' ').replace(/\.\s*$/, '') + '; ' + item + '.' : 'Comparison: ' + item + '.';
@@ -2798,7 +2833,7 @@
       XS = r.study; XS.dirty = false; XS.left = r.left;
       if (XS.canEdit && !XTPL) run('xrTemplates', token).then(function (t) { if (t.ok) { XTPL = t.items; xrFillTpl(); } });
       xrDrawStudy(); xrShowImage(0);
-      XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });
+      if (!POP.on) XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });
     }).catch(function (e) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">Could not open the next X-ray: ' + esc((e && e.message) || e) + '</span>'; });
   }
   /** Leave this study for later (draft kept, back in the worklist) and open the next one. */
@@ -2812,7 +2847,7 @@
     var s = XS;
     var finish = function () {
       if (s && s.canEdit && !s.edMode) run('xrRelease', token, s.acc).catch(function () {});
-      XS = null; $('xrv').classList.add('hidden'); document.body.classList.remove('xrlock', 'rdlock'); phLeave();
+      XS = null; $('xrv').classList.add('hidden'); document.body.classList.remove('xrlock', 'rdlock'); phLeave(); popSync();
       if (curView === 'xrread') xrLoadWork(true);
       if (curView === 'ed') edLoad();
     };
@@ -2840,6 +2875,8 @@
   }
   function xrShowImage(i) {
     if (!XS || !XS.imageIds.length) return xvClear('No images.');
+    XS.cur = i;
+    if (POP.on) return xvClear('The images are in the other window.');
     Array.prototype.forEach.call(document.querySelectorAll('#xrStrip button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-i') === i); });
     xvClear('Loading image ' + (i + 1) + ' of ' + XS.imageIds.length + '…');
     var acc = XS.acc;
@@ -2878,15 +2915,6 @@
       if (XV.wl || p.btn === 2) {   // window / level: left-right = contrast, up-down = brightness
         XV.c = Math.max(10, Math.min(400, XV.c + dx * 0.6)); XV.b = Math.max(10, Math.min(300, XV.b - dy * 0.4)); xvFilter();
       } else { var dpr = window.devicePixelRatio || 1; XV.x += dx * dpr; XV.y += dy * dpr; xvDraw(); }
-    });
-    document.addEventListener('keydown', function (e) {
-      if ($('xrv').classList.contains('hidden')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); xrDraft(false); return; }
-      if (isTyping(e.target)) return;
-      if (e.key === 'c') { xvTool('ctr'); return; } if (e.key === 'a') { xvTool('angle'); return; } if (e.key === 'b') { xvTool('cobb'); return; }
-      if (e.key === 'i') xvTool('inv'); else if (e.key === 'r') xvTool('rot'); else if (e.key === '0' || e.key === 'f') xvReset(); else if (e.key === '+' || e.key === '=') xvTool('in'); else if (e.key === '-') xvTool('out');
-      else if (e.key === 'Escape') { if (XV.m) xvMeasOff(); else xrClose(); }
-      else if (/^[1-9]$/.test(e.key) && XS && XS.imageIds.length > 1 && +e.key <= XS.imageIds.length) xrShowImage(+e.key - 1);
     });
     setTimeout(resize, 0);
   }
@@ -3034,9 +3062,14 @@
   }
   /** adds the result to the report (at the cursor if the report is being typed in, else at the end) */
   function xvMeasInsert() {
-    var c = xvMeasCalc(), f = $('xrF'); if (!c || !f) return;
-    if (f.readOnly) return xrToast('This report is finalized.');
+    var c = xvMeasCalc(); if (!c) return;
     var line = c.ctr ? 'Cardiothoracic ratio: ' + c.ratio.toFixed(2) + '.' : XV.m.kind === 'angle' ? 'Measured angle: ' + c.deg.toFixed(1) + '°.' : 'Cobb angle: ' + Math.round(c.deg) + '°.';
+    if (POP.isPop) { popSend({ t: 'line', text: line }); return xrToast('Sent to the report: ' + line); }
+    popInsertLine(line);
+  }
+  function popInsertLine(line) {
+    var f = $('xrF'); if (!f || !XS) return xrToast('Open the X-ray report first.');
+    if (f.readOnly || !XS.canEdit) return xrToast('This report cannot be edited.');
     var sel = window.getSelection(), inBox = sel && sel.rangeCount && f.contains(sel.anchorNode);
     if (inBox && f.isContentEditable) { f.focus(); document.execCommand('insertText', false, line); }
     else { f.value = rtCat(f.value, line); f.focus(); rteCaretEnd(f); }
@@ -4315,7 +4348,7 @@
       (r.final ? '<span class="pill ' + (r.amending ? 'xrAmending' : 'xrFinal') + '">' + (r.amending ? 'Amending' : 'Finalized') + ' · ' + esc(r.modality) + '</span>' : em ? '<span class="pill ' + (r.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(r.modality) + '</span>' : '<select id="rptDest" title="Finalized folder"><option value="Ultrasound">Ultrasound</option><option value="CT">CT scan</option></select>') +
       (r.uploadId ? '<button class="xrskip" onclick="dlStudy(\'ct\', RPT.cur.uploadId)" title="Download the CT images (DICOM) as one .zip">⬇ Download CT</button>' : '') +
       (r.imagesUrl ? '<a class="xrskip" target="_blank" rel="noopener" href="' + esc(r.imagesUrl) + '">📂 CT images</a>' : '') +
-      (em ? '' : '<button class="xrskip" onclick="rptEditDoc()">✏️ Open in Google Docs</button>');
+      (em ? '' : '<button class="xrskip" onclick="rptEditDoc()">✏️ Open in Google Docs</button>') + popBtn() + hkBtn();
     if ($('rptDest')) $('rptDest').value = r.modality;
     var h = '<div class="rptmeta" id="rptMeta">' + rptSumHtml(r);
     if (r.header && r.header.length) h += '<table class="rpthdr">' + r.header.map(function (row) { return '<tr>' + row.map(function (c, i) { return '<td' + (/:\s*$|^(id no|name|age|sex|address|exam|requesting|indication|date|patient location|civil)/i.test(c) ? ' class="k"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
@@ -4356,6 +4389,7 @@
     h += '</div>';
     $('rptBody').innerHTML = h;
     if ($('rptMedia')) rptMediaLoad(r); else rptMediaOff();
+    popSync();
     r.rich = r.findingsRich !== undefined;   // older server: plain lines only
     if (r.parsed) {
       rteInit('rptF', { plain: !r.rich }); rteInit('rptI', { plain: !r.rich });
@@ -4551,14 +4585,9 @@
   function rptClose(skipSave) {
     var r = RPT.cur;
     if (!skipSave && r && r.amending && r.dirty && !confirm('Discard the amendment you started?')) return;
-    var finish = function () { RPT.cur = null; rptMediaOff(); $('rptv').classList.add('hidden'); document.body.classList.remove('xrlock', 'rdlock'); phLeave(); if (curView === 'xrread') wkLoad(true); if (curView === 'ed') edLoad(); };
+    var finish = function () { RPT.cur = null; rptMediaOff(); $('rptv').classList.add('hidden'); popSync(); document.body.classList.remove('xrlock', 'rdlock'); phLeave(); if (curView === 'xrread') wkLoad(true); if (curView === 'ed') edLoad(); };
     if (!skipSave && r && r.canEdit && r.dirty) rptSaveDraft(true).then(finish, finish); else finish();
   }
-  document.addEventListener('keydown', function (e) {
-    if ($('rptv').classList.contains('hidden')) return;
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); rptSaveDraft(false); }
-    else if (e.key === 'Escape' && !isTyping(e.target)) rptClose();
-  });
 
   /* 🔔 radiologist email summary switch (v61) */
   function dgShow(d) {
@@ -4924,6 +4953,7 @@
   function rptMediaLoad(r) {
     var el = $('rptMedia'), pane = $('rptMediaPane'); if (!el) return;
     rptMediaOff();
+    if (POP.on) { el.innerHTML = '<p class="sub" style="margin:4px 0">⧉ The images and clips are shown in the other window.</p>'; return; }
     el.innerHTML = '<p class="sub" style="margin:4px 0">Loading images…</p>';
     usmLoad().then(function (U) {
       return U.inline(pane, r.id).then(function (x) {
@@ -5017,6 +5047,274 @@
   }
   /* ================= /OPD QUEUE · PRINT · TAT · US ================= */
 
+  /* ================= ⧉ SECOND-MONITOR IMAGE WINDOW (v72) =================
+   * The main window keeps the report; ⧉ Pop out images opens pacs.html?pop=1 – drag it to the second monitor.
+   * The two windows talk over a BroadcastChannel (same browser, same computer): the main window says which study is open,
+   * the image window shows it (X-ray with priors and measurements, ultrasound images & clips, CT links). Nothing is stored. */
+  var POP = { ch: null, win: null, on: false, isPop: /[?&]pop=1\b/.test(location.search), usV: null, seq: 0 };
+  function popCh() {
+    if (!POP.ch && window.BroadcastChannel) { POP.ch = new BroadcastChannel('simc_pacs_pop'); POP.ch.onmessage = function (e) { try { (POP.isPop ? popIn : popMain)(e.data || {}); } catch (x) { console.error(x); } }; }
+    return POP.ch;
+  }
+  function popSend(m) { var c = popCh(); if (c) c.postMessage(m); }
+  function popOk() { return !!window.BroadcastChannel && !POP.isPop && window.innerWidth > 820; }
+  function popBtn() { return popOk() ? '<button class="xrskip popb' + (POP.on ? ' on' : '') + '" type="button" onclick="popToggle()" title="Show the images in their own window – drag it to your second monitor (' + esc(hkLabel('popout')) + ')">' + (POP.on ? '⧉ Images: other window ✓' : '⧉ Pop out images') + '</button>' : ''; }
+  function popToggle() {
+    if (POP.isPop) return;
+    if (POP.on) { popSend({ t: 'close' }); popSet(false); return; }
+    var w = window.open('pacs.html?pop=1', 'simc_pacs_images', 'popup=yes,width=' + Math.min(1400, screen.availWidth || 1400) + ',height=' + Math.min(1000, screen.availHeight || 1000));
+    if (!w) return xrToast('The browser blocked the new window. Allow pop-ups for this site, then try again.');
+    POP.win = w; popSet(true); try { w.focus(); } catch (e) {}
+  }
+  function popSet(on) {
+    var was = POP.on; POP.on = on; lsSet('pop_on', on ? '1' : '0'); popCh();
+    document.body.classList.toggle('popped', on);
+    Array.prototype.forEach.call(document.querySelectorAll('.popb'), function (b) { b.classList.toggle('on', on); b.textContent = on ? '⧉ Images: other window ✓' : '⧉ Pop out images'; });
+    if (on) popSync();
+    else if (was) {   // the images come back into this window
+      if (XS && !$('xrv').classList.contains('hidden')) setTimeout(function () { window.dispatchEvent(new Event('resize')); xrShowImage(XS.cur || 0); }, 30);
+      if (RPT.cur && !$('rptv').classList.contains('hidden') && $('rptMedia')) rptMediaLoad(RPT.cur);
+    }
+  }
+  function popState() {
+    if (XS && !$('xrv').classList.contains('hidden')) return { t: 'xr', study: { acc: XS.acc, name: XS.name, age: XS.age, sex: XS.sex, exam: XS.exam, priority: XS.priority, status: XS.status, imageIds: XS.imageIds || [], repeat: XS.repeat || [], location: XS.location } };
+    var r = RPT.cur;
+    if (r && !$('rptv').classList.contains('hidden')) return r.modality === 'CT' ? { t: 'ct', id: r.id, name: r.name, imagesUrl: r.imagesUrl || '', uploadId: r.uploadId || '' } : { t: 'us', id: r.id, name: r.name };
+    return { t: 'idle' };
+  }
+  function popSync() { if (POP.on && !POP.isPop) popSend(popState()); }
+  /** main window: messages from the image window */
+  function popMain(m) {
+    if (m.t === 'ready') { if (POP.on) popSync(); else if (lsGet('pop_on') === '1') popSet(true); }
+    else if (m.t === 'bye') { if (POP.on) popSet(false); }
+    else if (m.t === 'line') popInsertLine(m.text);
+    else if (m.t === 'cmp') xpInsertP(m.p);
+    else if (m.t === 'hk') hkRun(m.id);
+    else if (m.t === 'hkLoad') hkLoad(m.over);
+  }
+  /** image window */
+  function popStart() {
+    document.body.classList.add('popwin'); document.title = 'SIMC PACS – Images';
+    token = getTok(); popCh();
+    window.addEventListener('pagehide', function () { popSend({ t: 'bye' }); });
+    if (!token) { popIn({ t: 'msg', html: 'Log in to the portal first, then open the PACS.' }); return; }
+    run('xrMeta', token).then(function (m) {
+      if (m && m.ok) { XR_META = m; XR_ROLE = m.role; hkLoad(m.hotkeys); }
+      popIn({ t: 'idle' }); popSend({ t: 'ready' });
+    }).catch(function () { popIn({ t: 'idle' }); popSend({ t: 'ready' }); });
+  }
+  function popShowXr(on) { $('xrv').classList.toggle('hidden', !on); $('popv').classList.toggle('hidden', on); if (!on) { XS = null; try { xpClose(true); } catch (e) {} } }
+  function popUsStop() { if (POP.usV) { try { POP.usV.stop(); } catch (e) {} POP.usV = null; } }
+  function popIn(m) {
+    var seq = ++POP.seq;
+    if (m.t === 'close') { window.close(); return; }
+    if (m.t === 'tool') { hkImg(m.id); return; }
+    if (m.t === 'prior') { xpOpen(m.k); return; }
+    if (m.t === 'hello') { popSend({ t: 'ready' }); return; }
+    if (m.t === 'hkLoad') { hkLoad(m.over); return; }
+    var top = '<b style="flex:1">⧉ SIMC PACS – images</b>' + hkBtn();
+    if (m.t === 'xr') {
+      popUsStop(); popShowXr(true);
+      var o = m.study; XS = Object.assign({}, o, { canEdit: false, cur: 0 });
+      $('xrHead').innerHTML = '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age || '') + ' ' + esc(o.sex || '') + ' · ' + esc(o.exam) + ' · ' + esc(o.acc) + '</span></div>' + xrPri(o.priority) + '<span class="poppri" id="popPri"></span>' + hkBtn();
+      var rf = xrRepeatFrom(o);
+      $('xrStrip').innerHTML = o.imageIds.length > 1 ? o.imageIds.map(function (id, i) { return '<button type="button" data-i="' + i + '" onclick="xrShowImage(' + i + ')">' + (i + 1) + (rf > -1 && i >= rf ? ' 🔁' : '') + '</button>'; }).join('') : '';
+      xvInit(); xpClose(true); xrShowImage(0);
+      XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });
+      XP.list = [];
+      run('xrPriors', token, o.acc).then(function (r) {
+        if (!XS || XS.acc !== o.acc || !r.ok || !r.items.length) return;
+        XP.list = r.items;
+        $('popPri').innerHTML = '🕘 Priors:' + r.items.map(function (p, k) { return '<button type="button" data-k="' + k + '" onclick="popPrior(' + k + ')">' + esc(p.exam) + ' · ' + esc(p.dateLabel) + '</button>'; }).join('');
+      }).catch(function () {});
+      return;
+    }
+    popShowXr(false); popUsStop();
+    if (m.t === 'us') {
+      $('popHead').innerHTML = '<b style="flex:1">' + esc(m.name) + ' · Ultrasound images &amp; clips</b>' + hkBtn();
+      $('popBody').innerHTML = '<div id="popUs"><p class="popmsg">Loading the images…</p></div>';
+      usmLoad().then(function (U) {
+        return U.inline($('popUs'), m.id).then(function (x) {
+          if (seq !== POP.seq) { if (x && x.viewer) x.viewer.stop(); return; }
+          if (!x || !x.ok) { $('popUs').innerHTML = '<p class="popmsg">' + esc((x && x.msg) || 'Could not load the images.') + '</p>'; return; }
+          if (x.removed) { $('popUs').innerHTML = '<p class="popmsg">' + U.removedHtml(x) + '</p>'; return; }
+          if (!x.items.length) { $('popUs').innerHTML = '<p class="popmsg">No images or clips for this ultrasound.</p>'; return; }
+          POP.usV = x.viewer;
+        });
+      }).catch(function (e) { $('popUs').innerHTML = '<p class="popmsg">' + esc(e.message) + '</p>'; });
+      return;
+    }
+    $('popHead').innerHTML = top;
+    if (m.t === 'ct') $('popBody').innerHTML = '<div class="popmsg"><b>' + esc(m.name) + ' · CT</b><br>CT images are read in your DICOM viewer – put it on this monitor.<br>' +
+      (m.imagesUrl ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(m.imagesUrl) + '" style="width:auto">📂 Open the CT images folder</a>' : '') +
+      (m.uploadId ? '<button class="btn alt" type="button" style="width:auto" onclick="dlStudy(\'ct\', \'' + esc(m.uploadId) + '\')">⬇ Download CT</button>' : '') + '</div>';
+    else if (m.t === 'msg') $('popBody').innerHTML = '<p class="popmsg">' + m.html + '</p>';
+    else $('popBody').innerHTML = '<p class="popmsg">⧉ This is the image window.<br>Drag it to your second monitor. When you open a study in the main PACS window, its images show here.<br><br>Close this window, or tap “⧉ Images: other window ✓” in the main window, to bring the images back.</p>';
+  }
+  function popPrior(k) { Array.prototype.forEach.call(document.querySelectorAll('#popPri button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-k') === k); }); xpOpen(k); }
+
+  /* ================= ⌨ HOTKEYS (v72): every action has a key; each person can change them (saved with the account) ================= */
+  // [id, group, label, default key, where: img = image tools · rd = X-ray reader or US / CT report editor]
+  var HK_DEF = [
+    ['fit', 'Image tools', 'Fit to window', 'F', 'img'], ['actual', 'Image tools', 'Actual size (1:1)', 'Z', 'img'],
+    ['zoomIn', 'Image tools', 'Zoom in', '+', 'img'], ['zoomOut', 'Image tools', 'Zoom out', '-', 'img'],
+    ['wl', 'Image tools', 'Brightness / contrast (drag)', 'W', 'img'], ['invert', 'Image tools', 'Invert', 'I', 'img'],
+    ['rotate', 'Image tools', 'Rotate 90°', 'R', 'img'], ['flip', 'Image tools', 'Flip', 'H', 'img'],
+    ['ctr', 'Image tools', '📏 Cardiothoracic ratio', 'C', 'img'], ['angle', 'Image tools', '∠ Angle', 'A', 'img'],
+    ['cobb', 'Image tools', '⦣ Cobb angle', 'B', 'img'], ['reset', 'Image tools', 'Reset the image', '0', 'img'],
+    ['nextImg', 'Image extras', 'Next image', ']', 'img'], ['prevImg', 'Image extras', 'Previous image', '[', 'img'],
+    ['wl1', 'Image extras', 'Brightness / contrast: standard', 'Shift+1', 'img'], ['wl2', 'Image extras', 'Brightness / contrast: more contrast', 'Shift+2', 'img'],
+    ['wl3', 'Image extras', 'Brightness / contrast: softer', 'Shift+3', 'img'], ['prior', 'Image extras', 'Compare with the latest prior (again: close)', 'P', 'img'],
+    ['popout', 'Image extras', '⧉ Pop out images / bring back', 'M', 'rd'],
+    ['save', 'Reading', 'Save draft', 'Ctrl+S', 'rd'], ['preview', 'Reading', '👁 Preview', 'Ctrl+Alt+P', 'rd'],
+    ['finalize', 'Reading', 'Finalize & sign', 'Ctrl+Shift+Enter', 'rd'], ['next', 'Reading', 'Next study (skip this one)', 'Ctrl+Alt+N', 'rd'],
+    ['close', 'Reading', 'Close the study', 'Escape', 'rd'],
+    ['tpl', 'Report text', '📋 Insert template', 'Ctrl+Alt+T', 'rd'], ['findings', 'Report text', 'Go to the findings', 'Ctrl+Alt+1', 'rd'],
+    ['impression', 'Report text', 'Go to the impression', 'Ctrl+Alt+2', 'rd'], ['critical', 'Report text', '⚠ Critical finding box', 'Ctrl+Alt+K', 'rd'],
+    ['repeat', 'Send back', '🔁 Request repeat', 'Ctrl+Alt+R', 'rd'], ['incomplete', 'Send back', '📭 Incomplete', 'Ctrl+Alt+I', 'rd'],
+    ['history', 'Send back', '❓ Return for history', 'Ctrl+Alt+H', 'rd']];
+  var HK_IMG = HK_DEF.filter(function (a) { return a[4] === 'img'; }).map(function (a) { return a[0]; });
+  var HK_BLOCK = ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Shift+N', 'Ctrl+Shift+T', 'Ctrl+Q', 'Ctrl+R', 'Ctrl+L', 'Ctrl+Tab', 'Ctrl+Shift+Tab', 'F5', 'Ctrl+F5', 'F11', 'F12', 'Ctrl+P', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+B', 'Ctrl+U', 'Tab', 'Shift+Tab', 'Enter', 'Space'];
+  var HK = { keys: {}, map: {}, over: {}, rec: '' };
+  function hkLoad(over) {
+    try { if (!over) over = JSON.parse(lsGet('hk_over') || '{}'); } catch (e) { over = {}; }
+    HK.over = over || {}; lsSet('hk_over', JSON.stringify(HK.over));
+    HK.keys = {}; HK.map = {};
+    HK_DEF.forEach(function (a) { var k = Object.prototype.hasOwnProperty.call(HK.over, a[0]) ? HK.over[a[0]] : a[3]; HK.keys[a[0]] = k; if (k) HK.map[k] = a[0]; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hk]'), function (b) { var base = b.getAttribute('data-ttl') || b.title || ''; b.setAttribute('data-ttl', base); var k = HK.keys[b.getAttribute('data-hk')]; b.title = base + (k ? ' (' + k + ')' : ''); });
+  }
+  function hkLabel(id) { return HK.keys[id] || 'no key'; }
+  function hkBtn() { return '<button class="xrskip" type="button" onclick="hkOpen()" title="Keyboard shortcuts">⌨</button>'; }
+  /** "Ctrl+Alt+F" from a key press (Cmd counts as Ctrl on a Mac; letters and digits by their key position, so Alt / Shift give the same name) */
+  function hkCombo(e) {
+    var k = e.key || '', c = e.code || '';
+    if (/^(Control|Alt|Shift|Meta|AltGraph|OS|CapsLock|Dead|Unidentified)$/.test(k)) return '';
+    if (/^Key[A-Z]$/.test(c)) k = c.slice(3);
+    else if (/^(Digit|Numpad)\d$/.test(c)) k = c.slice(-1);
+    else if (c === 'Equal' || c === 'NumpadAdd' || k === '+') k = '+';
+    else if (c === 'Minus' || c === 'NumpadSubtract') k = '-';
+    else if (c === 'BracketLeft') k = '['; else if (c === 'BracketRight') k = ']';
+    else if (k === ' ') k = 'Space'; else if (k.length === 1) k = k.toUpperCase();
+    var m = (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey && k !== '+' ? 'Shift+' : '');
+    return m + k;
+  }
+  function hkView() { return { xr: !$('xrv').classList.contains('hidden'), rp: !$('rptv').classList.contains('hidden') }; }
+  document.addEventListener('keydown', function (e) {
+    if (HK.rec) { e.preventDefault(); e.stopPropagation(); hkRecKey(e); return; }
+    var v = hkView(); if (!v.xr && !v.rp) return;
+    if (!$('hkOv').classList.contains('hidden') || !$('rrOv').classList.contains('hidden')) return;   // a dialog is open
+    if (document.querySelector('.usmfull')) return;   // the full-screen ultrasound viewer has its own keys
+    var c = hkCombo(e); if (!c) return;
+    var typing = isTyping(e.target), mod = /(^|\+)(Ctrl|Alt)\+/.test(c);
+    var id = HK.map[c];
+    if (!id) {
+      if (!typing && !mod && v.xr && /^[1-9]$/.test(c) && XS && XS.imageIds && +c <= XS.imageIds.length) { e.preventDefault(); if (POP.on && !POP.isPop) popSend({ t: 'tool', id: 'img' + c }); else hkImg('img' + c); }
+      return;
+    }
+    if (typing && (!mod || c === 'Escape')) { if (c !== 'Escape') return; if (!POP.isPop) { e.target.blur && e.target.blur(); } return; }
+    e.preventDefault(); e.stopPropagation();
+    hkRun(id);
+  }, true);
+  function hkRun(id) {
+    if (HK_IMG.indexOf(id) !== -1) {
+      if (POP.isPop) return hkImg(id);
+      if (POP.on) return popSend({ t: 'tool', id: id });
+      return hkImg(id);
+    }
+    if (POP.isPop) { if (id === 'close') { if (XV && XV.m) xvMeasOff(); return; } return popSend({ t: 'hk', id: id }); }   // report actions belong to the main window
+    var v = hkView(), xr = v.xr && XS, r = v.rp && RPT.cur, click = function (el) { if (el && !el.disabled && el.offsetParent !== null) el.click(); else xrToast('Not available here.'); };
+    if (!xr && !r) return;
+    switch (id) {
+      case 'popout': return popToggle();
+      case 'save': return xr ? (XS.canEdit ? xrDraft(false) : null) : (r.canEdit || r.amending ? rptSaveDraft(false) : null);
+      case 'preview': return xr ? xrPreview() : rptPreview();
+      case 'finalize': return click($(xr ? 'xrFin' : 'rptFin'));
+      case 'next':
+        if (xr) return XS.canEdit && XS.status === 'Reading' ? xrSkip() : xrNext();
+        var L = RPT.list || [], i = L.map(function (x) { return x.id; }).indexOf(r.id);
+        if (i === -1 || !L[i + 1]) return xrToast('No more drafts after this one.');
+        var go = function () { rptOpenDoc(L[i + 1].id); }; return r.dirty ? rptSaveDraft(true).then(go, go) : go();
+      case 'close': if (xr) { if (XV && XV.m) return xvMeasOff(); return xrClose(); } return rptClose();
+      case 'tpl': var t = $(xr ? 'xrTpl' : 'rptTpl'); if (!t) return xrToast('Templates are not available here.'); t.focus(); try { t.showPicker(); } catch (x) {} return;
+      case 'findings': return hkFocus(xr ? 'xrF' : 'rptF', false);
+      case 'impression': return xr ? hkImpression() : hkFocus('rptI', true);
+      case 'critical': var cb = $(xr ? 'xrCrit' : 'rptCrit'); if (!cb || cb.disabled || cb.classList.contains('hidden')) return xrToast('Not available here.'); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); if (cb.checked) { var to = $((xr ? 'xr' : 'rpt') + 'CritTo'); if (to) to.focus(); } return;
+      case 'repeat': return xr ? (XS.canRepeat ? xrRepeatAsk() : xrToast('A repeat can’t be requested now.')) : (r.ctRepeat && r.ctRepeat.canRequest ? ctRepeatAsk() : xrToast('A repeat can’t be requested now.'));
+      case 'incomplete': return xr ? (XS.canIncomplete ? xrIncAsk() : xrToast('Not available now.')) : rptIncAsk();
+      case 'history': return xr ? (XS.canClarify ? xrInfoAsk() : xrToast('Not available now.')) : (r.ctInfo && r.ctInfo.canRequest ? ctInfoAsk() : xrToast('Not available now.'));
+    }
+  }
+  function hkFocus(id, end) { var f = $(id); if (!f) return xrToast('The report box is not open.'); f.focus(); if (end) rteCaretEnd(f); else { try { var rg = document.createRange(); rg.selectNodeContents(f); rg.collapse(true); var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (e) {} } }
+  function hkImpression() {
+    var f = $('xrF'); if (!f) return;
+    f.focus();
+    try {
+      var w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT, null, false), n;
+      while ((n = w.nextNode())) { var k = n.nodeValue.search(/IMPRESSION/i); if (k !== -1) { var rg = document.createRange(), nx = n.parentNode.closest('p,div,li') || n.parentNode; rg.selectNodeContents(nx); rg.collapse(false); var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); return; } }
+    } catch (e) {}
+    rteCaretEnd(f);
+  }
+  /** image tools (X-ray canvas, or the ultrasound viewer) */
+  function hkImg(id) {
+    var us = POP.isPop ? POP.usV : (!$('rptv').classList.contains('hidden') ? RPT.usmV : null);
+    if (us && (!POP.isPop || $('xrv').classList.contains('hidden'))) {
+      var q = function (a) { var b = us.q && us.q(a); if (b) b.click(); };
+      if (id === 'fit' || id === 'reset') q('z0'); else if (id === 'zoomIn') q('zp'); else if (id === 'zoomOut') q('zm'); else if (id === 'wl') q('bc');
+      else if (id === 'nextImg') us.go(1); else if (id === 'prevImg') us.go(-1);
+      return;
+    }
+    if (!XV || !XS) return;
+    var T = { fit: 'fit', actual: 'one', zoomIn: 'in', zoomOut: 'out', wl: 'wl', invert: 'inv', rotate: 'rot', flip: 'flip', ctr: 'ctr', angle: 'angle', cobb: 'cobb', reset: 'reset' };
+    if (T[id]) return xvTool(T[id]);
+    var n = (XS.imageIds || []).length, cur = XS.cur || 0;
+    if (id === 'nextImg' && n > 1) return xrShowImage((cur + 1) % n);
+    if (id === 'prevImg' && n > 1) return xrShowImage((cur - 1 + n) % n);
+    if (/^img\d$/.test(id)) { var i = +id.slice(3) - 1; if (i < n) xrShowImage(i); return; }
+    var WL = { wl1: [100, 100], wl2: [160, 100], wl3: [70, 110] };
+    if (WL[id]) { XV.c = WL[id][0]; XV.b = WL[id][1]; xvFilter(); return xrToast(id === 'wl1' ? 'Standard' : id === 'wl2' ? 'More contrast' : 'Softer'); }
+    if (id === 'prior') { if (XP.cur) return xpClose(); if (XP.list && XP.list.length) return POP.isPop ? popPrior(0) : xpOpen(0); return xrToast('No prior X-ray of this patient.'); }
+  }
+  /* the ⌨ panel */
+  function hkOpen() {
+    var grp = '', h = '<div class="rrhead"><b>⌨ Hotkeys</b><button class="link" type="button" onclick="hkClose()">✕ Close</button></div>' +
+      '<p class="sub" style="margin:4px 0 6px">Tap <b>Change</b>, then press the new key (with Ctrl / Alt / Shift if you like). Keys without Ctrl or Alt don’t work while you type in the report, so your typing is never disturbed. Your keys are saved with your account and follow you to any computer.</p>';
+    HK_DEF.forEach(function (a) {
+      if (a[1] !== grp) { grp = a[1]; h += '<div class="hkgrp">' + esc(grp) + '</div>'; }
+      var k = HK.keys[a[0]];
+      h += '<div class="hkrow"><span>' + esc(a[2]) + '</span><span class="hkkey' + (k ? '' : ' none') + (HK.rec === a[0] ? ' rec' : '') + '" id="hkk_' + a[0] + '">' + (HK.rec === a[0] ? 'press a key…' : esc(k || 'no key')) + '</span>' +
+        '<button class="btn alt" type="button" onclick="hkRecStart(\'' + a[0] + '\')">Change</button><button class="link" type="button" onclick="hkSet(\'' + a[0] + '\', \'\')" title="No key for this">✕</button></div>';
+    });
+    h += '<div class="hkgrp">Fixed</div><div class="hkrow"><span>Show image 1–9 (X-ray)</span><span class="hkkey">1 … 9</span></div>' +
+      '<div class="xrbtns" style="margin-top:12px"><button class="btn alt" type="button" onclick="hkResetAll()">Reset all to the defaults</button></div><div class="msg" id="hkMsg"></div>';
+    $('hkCard').innerHTML = h; $('hkOv').classList.remove('hidden');
+  }
+  function hkClose() { HK.rec = ''; $('hkOv').classList.add('hidden'); }
+  function hkRecStart(id) { HK.rec = id; hkOpen(); var el = $('hkk_' + id); if (el) el.scrollIntoView({ block: 'center' }); }
+  function hkRecKey(e) {
+    var id = HK.rec, c = hkCombo(e); if (!c) return;
+    HK.rec = '';
+    if (c === 'Escape' && id !== 'close') { hkOpen(); return; }
+    if (HK_BLOCK.indexOf(c) !== -1) { hkOpen(); return setMsg('hkMsg', c + ' is kept for the browser or for typing – choose another key.'); }
+    hkSet(id, c);
+  }
+  function hkSet(id, c) {
+    var over = Object.assign({}, HK.over), moved = '';
+    if (c) HK_DEF.forEach(function (a) { if (a[0] !== id && HK.keys[a[0]] === c) { over[a[0]] = ''; moved = a[2]; } });   // the key moves here
+    var def = HK_DEF.filter(function (a) { return a[0] === id; })[0];
+    if (def && def[3] === c) delete over[id]; else over[id] = c;
+    HK_DEF.forEach(function (a) { if (over[a[0]] === a[3]) delete over[a[0]]; });
+    hkLoad(over); hkOpen();
+    if (moved) setMsg('hkMsg', c + ' was used for “' + moved + '” – that one now has no key.');
+    hkSave();
+  }
+  function hkResetAll() { hkLoad({}); hkOpen(); hkSave(); }
+  function hkSave() {
+    if (!token) return;
+    run('hkSave', token, HK.over).then(function (r) { if (r && r.ok) { popSend({ t: 'hkLoad', over: HK.over }); setMsg('hkMsg', 'Saved.', true); } else if (r && !r.ok) setMsg('hkMsg', r.msg || 'Could not save.'); })
+      .catch(function () { setMsg('hkMsg', 'Saved on this computer; could not reach the server.'); });
+  }
+  hkLoad();
+
   /* ---------- page start: same login as the portal ---------- */
   function gate(text, showBtn) {
     $('gate').classList.remove('hidden'); $('gateMsg').textContent = text; $('gateBtn').style.display = showBtn ? '' : 'none';
@@ -5043,6 +5341,7 @@
     if (v === 'ed') edLoad();
   }
   (function start() {
+    if (POP.isPop) return popStart();
     token = getTok();
     if (!token) return gate('Please log in to the portal first, then open the X-ray PACS from there.', true);
     Promise.all([run('getPublicConfig').catch(function () { return null; }), run('xrMeta', token)]).then(function (res) {
@@ -5050,7 +5349,7 @@
       if (CONF.manualUrl !== undefined) Array.prototype.forEach.call(document.querySelectorAll('.manLink'), function (a) { if (/^https:\/\//.test(CONF.manualUrl)) a.href = CONF.manualUrl; a.classList.toggle('hidden', !CONF.manualUrl); });
       if (m.expired) return expired();
       if (!m.ok) return gate(m.msg, true);
-      XR_META = m; XR_ROLE = m.role; dgShow(m.digest);
+      XR_META = m; XR_ROLE = m.role; dgShow(m.digest); hkLoad(m.hotkeys); popCh(); popSend({ t: 'hello' });
       $('gate').classList.add('hidden');
       $('pWho').textContent = m.me.name + (m.role.rad ? ' · Radiologist' : m.role.tech ? ' · X-ray technologist' : m.role.ed && m.role.ed.length ? ' · Report editor' : '') + (m.site ? ' · ' + m.site.name : '') + (m.onDuty ? ' · On duty for X-ray: ' + m.onDuty.name : '') + ' · v' + PACS_VER + (m.me.demo ? ' · DEMO account (not in TAT)' : '');
       document.body.classList.toggle('siteuser', !!m.site);
