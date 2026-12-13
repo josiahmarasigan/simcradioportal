@@ -385,6 +385,25 @@
   .hkkey.none { color:var(--muted); background:none; }
   .hkkey.rec { border-color:#d97706; background:color-mix(in srgb,#d97706 15%,transparent); }
   .hkrow button { width:auto; margin:0; padding:3px 8px; font-size:12px; }
+  /* worklist bar with menus (v73) */
+  .wkbar { gap:8px 10px; }
+  .wkmenu { position:relative; }
+  .wkmh { width:auto; margin:0; padding:7px 12px; border:1px solid var(--line); border-radius:9px; background:var(--card); color:inherit; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; }
+  .wkmenu.open > .wkmh { border-color:var(--brand); }
+  .wkpanel { display:none; position:absolute; top:100%; left:0; z-index:60; min-width:240px; max-width:calc(100vw - 24px); margin-top:4px; padding:6px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  .wkmenu::after { content:''; position:absolute; left:0; right:0; top:100%; height:6px; }   /* keeps the hover alive over the gap */
+  .wkmenu.open > .wkpanel { display:block; }
+  @media (hover:hover) and (pointer:fine) { .wkmenu:not(.shut):hover > .wkpanel { display:block; } .wkmenu:hover > .wkmh { border-color:var(--brand); } }
+  .wkright > .wkpanel { left:auto; right:0; }
+  .wkpanel > button, .wkpanel > div > button, .wkpanel > a { display:block; width:100%; margin:0; padding:8px 10px; border:0; border-radius:8px; background:none; color:inherit; font:inherit; font-size:14px; text-align:left; cursor:pointer; white-space:nowrap; text-decoration:none; }
+  .wkpanel > button:hover, .wkpanel > div > button:hover, .wkpanel > a:hover { background:color-mix(in srgb,var(--brand) 12%,transparent); }
+  .wkpanel button.on { font-weight:700; color:var(--brand); }
+  .wkpanel .crit { padding:8px 10px; margin:2px 0 0 !important; border-top:1px solid var(--line); font-size:14px; }
+  .wkpt, .wkplab { display:block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); padding:6px 10px 2px; }
+  .wkpanel select { width:100%; }
+  .wkauto { font-size:14px; } .wkref { font-size:18px; padding:4px 6px; margin:0; }
+  .wkcount:empty, .wkcount > .sub:empty { display:none; } .wkcount { margin:0 0 6px; font-size:13px; }
+  @media (max-width:820px) { .wkbar { gap:6px; } #wkMod button { padding:6px 9px; font-size:13px; } .wkmh { padding:6px 9px; font-size:13px; } .wkauto { font-size:13px; flex-basis:100%; order:9; } .wkpanel, .wkright > .wkpanel { position:fixed; left:12px; right:12px; top:auto; max-width:none; } .pbt { display:none; } }
   .rrov { position:fixed; inset:0; z-index:9500; background:rgba(0,0,0,.5); display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:16px; }
   .rrov.hidden { display:none; }
   .rrcard { background:var(--card); color:inherit; border-radius:14px; max-width:640px; width:100%; padding:14px 16px; box-shadow:0 10px 40px rgba(0,0,0,.35); box-sizing:border-box; }
@@ -733,7 +752,7 @@
     <button id="tabEd" class="hidden" onclick="schedView('ed')">📝 Edit reports <span id="edBadge" class="badge hidden"></span></button>
     <button id="tabRep" class="hidden" onclick="schedView('rep')">🔁 Repeats</button>
   </div>
-  <button type="button" class="pback" style="background:none;border:0;cursor:pointer;font:inherit" onclick="hkOpen()" title="Keyboard shortcuts – change them to suit you">⌨ Hotkeys</button>
+  <button type="button" class="pback" style="background:none;border:0;cursor:pointer;font:inherit" onclick="hkOpen()" title="Keyboard shortcuts – change them to suit you">⌨<span class="pbt"> Hotkeys</span></button>
   <a class="pback manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" title="User manual">📖 Manual</a>
   <span class="fsz" role="group" aria-label="Text size"><button type="button" data-fs="s" onclick="fsSet('s')" title="Small text">A</button><button type="button" data-fs="m" onclick="fsSet('m')" title="Medium text">A</button><button type="button" data-fs="l" onclick="fsSet('l')" title="Large text">A</button></span>
   <a class="pback" href="index.html" id="pBack">← Portal</a>
@@ -883,15 +902,17 @@
       <div id="vXrRead" class="hidden pcard">
         <div class="wkbar">
           <div class="seg" id="wkMod" style="margin:0"><button type="button" class="on" data-v="" onclick="wkMod('')">All</button><button type="button" data-v="XR" onclick="wkMod('XR')">🩻 X-ray</button><button type="button" data-v="CT" onclick="wkMod('CT')">CT</button><button type="button" data-v="Ultrasound" onclick="wkMod('Ultrasound')">Ultrasound</button></div>
-          <select id="wkScope" onchange="wkLoad()" aria-label="Show" style="width:auto;margin:0"><option value="mine">To read – mine</option><option value="all">To read – everyone</option><option value="queue">OPD X-ray queue (later days)</option><option value="myfinal">Finalized – mine (7 days)</option><option value="final">Finalized – everyone (7 days)</option><option value="ctimg">CT images (uploads)</option></select>
-          <select id="rptWho" class="hidden" onchange="wkLoad()" aria-label="Radiologist (US / CT)" style="width:auto;margin:0"></select>
-          <button class="link" onclick="wkLoad()">↻ Refresh</button>
+          <select id="wkScope" class="hidden" onchange="wkLoad()" aria-label="Show" style="width:auto;margin:0"><option value="mine">To read – mine</option><option value="all">To read – everyone</option><option value="queue">OPD X-ray queue (later days)</option><option value="myfinal">Finalized – mine (7 days)</option><option value="final">Finalized – everyone (7 days)</option><option value="ctimg">CT images (uploads)</option></select>
+          <div class="wkmenu" id="wmShow"><button type="button" class="wkmh" onclick="wmTap(this)" aria-haspopup="true"><span id="wmShowL">📋 To read – mine</span> ▾</button>
+            <div class="wkpanel"><div id="wmShowList"></div><label class="wkplab hidden" id="rptWhoLab" for="rptWho">Radiologist (US / CT)</label><select id="rptWho" class="hidden" onchange="wkLoad()" aria-label="Radiologist (US / CT)" style="margin:0"></select></div></div>
+          <div class="wkmenu" id="wmFold"><button type="button" class="wkmh" onclick="wmTap(this)" aria-haspopup="true">📂 Folders ▾</button><div class="wkpanel" id="wkFold"></div></div>
+          <div class="wkmenu wkright" id="wmTools"><button type="button" class="wkmh" onclick="wmTap(this)" aria-haspopup="true">⚙ My tools ▾</button>
+            <div class="wkpanel"><button type="button" onclick="wmClose(); xrSigToggle()">✍ My report signature</button><button type="button" onclick="wmClose(); tplOpen('X-ray')">📝 Templates</button><button type="button" id="rptNewUsBtn" onclick="wmClose(); rptNewUs()">＋ New US report</button><button type="button" onclick="wmClose(); hkOpen()">⌨ Hotkeys</button>
+              <label class="crit hidden" id="dgWrap" style="margin:0" title="An email every few hours with your new, near-TAT and for-finalization studies. Nothing pending = no email."><input type="checkbox" id="dgOn" onchange="dgSet(this.checked)"><span id="dgTxt">🔔 Email me a summary of my pending studies</span></label></div></div>
+          <label class="crit wkauto" style="margin:0"><input type="checkbox" id="xrAuto" onchange="xrAutoSet(this.checked)"><span>Open the next case after I finalize</span></label>
+          <button type="button" class="link wkref" onclick="wkLoad()" title="Refresh">↻</button>
         </div>
-        <div class="wkfold" id="wkFold"></div>
-        <div class="xrnext"><button class="btn" id="xrStart" onclick="wkStart()">▶ Start reading</button>
-          <label class="crit" style="margin:0"><input type="checkbox" id="xrAuto" onchange="xrAutoSet(this.checked)"><span>Open the next case automatically after I finalize</span></label>
-          <label class="crit hidden" id="dgWrap" style="margin:0" title="An email every few hours with your new, near-TAT and for-finalization studies. Nothing pending = no email."><input type="checkbox" id="dgOn" onchange="dgSet(this.checked)"><span id="dgTxt">🔔 Email me a summary of my pending studies</span></label></div>
-        <div class="meta"><span id="xrAllCount" class="sub" style="margin:0"></span><button class="link" onclick="xrSigToggle()">✍ My report signature</button><button class="link" onclick="tplOpen('X-ray')">📝 Templates</button><button class="link" id="rptNewUsBtn" onclick="rptNewUs()">＋ New US report</button></div>
+        <div class="wkcount"><span id="xrAllCount" class="sub" style="margin:0"></span><span class="hidden"><button id="xrStart" type="button" class="hidden" onclick="wkStart()"></button></span></div>
         <div id="rptNewUs" class="ctbox hidden"></div>
         <div id="xrSigBox" class="ctbox hidden">
           <b>My report signature</b>
@@ -1400,7 +1421,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 70;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 71;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2461,9 +2482,27 @@
     var h = (mod === '' || mod === 'XR' ? a(f.xr, 'X-ray results') + (f.sites || []).map(function (x) { return a(x.url, x.name + ' (' + x.code + ')'); }).join('') : '') +
       (mod === '' || mod === 'Ultrasound' ? a(us, (who ? 'Ultrasound' : 'My ultrasound') + whoName) : '') +
       (mod === '' || mod === 'CT' ? a(ct, (who ? 'CT' : 'My CT') + whoName) + a(m.dicomUrl, 'CT DICOM uploads') : '');
-    $('wkFold').innerHTML = h ? '<b>Finalized folders:</b>' + h : '';
+    $('wkFold').innerHTML = h ? '<div class="wkpt">Finalized folders</div>' + h : '';
+    $('wmFold').classList.toggle('hidden', !h);
   }
   function xrLoadWork(quiet) { return wkLoad(quiet); }
+  /* worklist menus (v73): hover on a computer, tap on a phone */
+  function wmShowDraw() {
+    var sel = $('wkScope'), cur = sel.value;
+    $('wmShowList').innerHTML = Array.prototype.map.call(sel.options, function (o) { return '<button type="button" class="' + (o.value === cur ? 'on' : '') + '" onclick="wmScope(\'' + o.value + '\')">' + (o.value === cur ? '✓ ' : '') + esc(o.text) + '</button>'; }).join('');
+    $('wmShowL').textContent = '📋 ' + (sel.options[sel.selectedIndex] || {}).text;
+    $('rptWhoLab').classList.toggle('hidden', $('rptWho').classList.contains('hidden'));
+  }
+  function wmScope(v) { $('wkScope').value = v; wmClose(); wkLoad(); }
+  function wmTap(b) { var m = b.parentNode, on = !m.classList.contains('open'); wmClose(); if (on) m.classList.add('open'); }
+  function wmClose() {
+    Array.prototype.forEach.call(document.querySelectorAll('.wkmenu'), function (m) {
+      m.classList.remove('open');
+      if (m.matches(':hover')) { m.classList.add('shut'); if (!m.dataset.sh) { m.dataset.sh = '1'; m.addEventListener('mouseleave', function () { m.classList.remove('shut'); }); } }   // picked: stay shut until the mouse leaves
+    });
+  }
+  document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.wkmenu')) wmClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.querySelector('.wkmenu.open')) { wmClose(); e.stopPropagation(); } }, true);
   /** ▶ Start reading: the top case of the list as filtered – X-rays through the server's next-case picker (it claims the case), US / CT drafts in list order. */
   function wkStart() {
     var top = (WK.rows || [])[0];
@@ -2477,6 +2516,7 @@
     if (quiet !== true) XR_SKIP = [];
     var seq = ++WK.seq, list = $('xrWork'), sc = $('wkScope').value, mod = WK.mod, who = $('rptWho').classList.contains('hidden') ? '' : $('rptWho').value;
     wkFolders();
+    setTimeout(wmShowDraw, 0);
     var wantXr = (mod === '' || mod === 'XR') && sc !== 'ctimg', wantRpt = mod !== 'XR' && sc !== 'queue' && sc !== 'ctimg', wantCtd = sc === 'ctimg' && (mod === '' || mod === 'CT');
     $('xrStart').parentNode.classList.toggle('hidden', !(sc === 'mine' || sc === 'all'));
     $('rptNewUsBtn').classList.toggle('hidden', mod === 'XR' || mod === 'CT');
