@@ -1421,7 +1421,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 71;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 74;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2450,7 +2450,7 @@
     }).catch(function (e) { b.disabled = false; setMsg('xrSigMsg', 'Could not save: ' + ((e && e.message) || e)); });
   }
   /* ---------- 🗂 one worklist: X-ray studies + US / CT report drafts, filtered by modality ---------- */
-  var WK = { mod: '', seq: 0, nXr: 0, nRpt: 0 };
+  var WK = { mod: '', seq: 0, nXr: 0, nRpt: 0, done: {}, me: '' };
   function wkToRead() { var v = $('wkScope').value; return v === 'mine' || v === 'all'; }
   function wkMod(m) {
     WK.mod = m; try { localStorage.setItem('wk_mod', m); } catch (e) {}
@@ -2503,9 +2503,20 @@
   }
   document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.wkmenu')) wmClose(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.querySelector('.wkmenu.open')) { wmClose(); e.stopPropagation(); } }, true);
-  /** ▶ Start reading: the top case of the list as filtered – X-rays through the server's next-case picker (it claims the case), US / CT drafts in list order. */
+  /* ---- next case = closest to its TAT (v74) ---- */
+  function wkWaitRow(x) { var o = x.o; return x.kind === 'xr' ? (o.status === 'Repeat requested' || o.status === 'Info requested') : !!(o.missWait || o.repeatWait || o.infoWait); }
+  /** The first case in the list I can read now (the list is sorted by due time). kind 'xr' / 'rpt' / '' = either. */
+  function wkNextOf(kind) {
+    return (WK.rows || []).filter(function (x) {
+      var o = x.o;
+      if ((kind && x.kind !== kind) || WK.done[x.kind === 'xr' ? o.acc : o.id] || wkWaitRow(x)) return false;
+      if (x.kind === 'xr') return (o.status === 'To read' && (!o.assignedTo || o.assignedTo === WK.me)) || ((o.status === 'Reading' || o.status === 'Amending') && o.readingBy === WK.me);
+      return true;
+    })[0] || null;
+  }
+  /** Start / continue reading: the readable case closest to its TAT – X-rays through the server's next-case picker (it claims the case), US / CT drafts directly. */
   function wkStart() {
-    var top = (WK.rows || [])[0];
+    var top = wkNextOf('');
     if (top && top.kind === 'rpt') return rptOpenDoc(top.o.id);
     if (WK.mod !== 'CT' && WK.mod !== 'Ultrasound') return xrNext();
     xrToast('Nothing to read. 🎉');
@@ -2537,7 +2548,8 @@
         else {
           xrSetBadge(xr.counts.toRead);
           $('xrAllCount').textContent = (xr.counts.forFinal ? '📨 ' + xr.counts.forFinal + ' X-ray for finalization · ' : '') + (xr.counts.toReadAll > xr.counts.toRead ? 'X-ray: ' + (xr.counts.toReadAll - xr.counts.toRead) + ' assigned to others ' : '') + (xr.counts.queued && sc !== 'queue' ? '· ' + xr.counts.queued + ' OPD queued for later days' : '');
-          xr.items.forEach(function (o) { rows.push({ kind: 'xr', t: o.finalAt || o.created, pri: o.priority, o: o }); });
+          WK.me = xr.me || '';
+          xr.items.forEach(function (o) { rows.push({ kind: 'xr', t: o.finalAt || o.created, pri: o.priority, due: o.due || 0, o: o }); });
         }
       } else $('xrAllCount').textContent = '';
       RPT.list = [];
@@ -2545,11 +2557,13 @@
         if (!rp.ok) { if (mod !== '' || !/No folders yet/.test(rp.msg || '')) errs.push('US / CT: ' + rp.msg); }
         else {
           if (rpSc === 'pending' && !who) { WK.nRpt = rp.mine ? (rp.count || 0) : 0; wkBadge(); }
-          rp.items.filter(function (x) { return !mod || x.modality === mod; }).forEach(function (x) { rows.push({ kind: 'rpt', t: x.created || x.modified, pri: '', o: x }); });
+          rp.items.filter(function (x) { return !mod || x.modality === mod; }).forEach(function (x) { rows.push({ kind: 'rpt', t: x.created || x.modified, pri: x.priority || '', due: x.due || 0, o: x }); });
         }
       }
       var fin = sc === 'myfinal' || sc === 'final', rank = function (p) { return p === 'STAT' ? 0 : p === 'Urgent' ? 1 : 2; };
-      rows.sort(function (a, b) { return fin ? b.t - a.t : (rank(a.pri) - rank(b.pri)) || (a.t - b.t); });
+      // v74: to read = closest to its TAT (or overdue) first, cases waiting on the tech last; finalized = newest first
+      rows.sort(function (a, b) { return fin ? b.t - a.t : ((wkWaitRow(a) ? 1 : 0) - (wkWaitRow(b) ? 1 : 0)) || ((a.due || a.t) - (b.due || b.t)) || (rank(a.pri) - rank(b.pri)) || (a.t - b.t); });
+      WK.done = {};
       RPT.list = rows.filter(function (x) { return x.kind === 'rpt'; }).map(function (x) { return x.o; });
       WK.rows = rows; WK.xrOpen = xr && xr.ok ? xr.counts.toRead : 0;
       var nStart = WK.xrOpen + RPT.list.length; $('xrStart').textContent = nStart ? '▶ Start reading (' + nStart + ')' : '▶ Start reading';
@@ -2581,7 +2595,7 @@
   }
   function rptRowEl(x, scope) {
     var el = document.createElement('button'); el.type = 'button'; el.className = 'xrrow xrclick';
-    el.innerHTML = '<div class="xrl"><b>' + esc(x.name) + '</b><div class="d">' + esc(xrTime(x.created || x.modified)) + (x.modified && x.created && x.modified - x.created > 60000 ? ' · edited ' + esc(xrTime(x.modified)) : '') + (x.doc ? '' : ' · not a Google Doc') + (x.repeatWait ? ' · <span class="pill xrRepeatrequested">🔁 waiting for repeat</span>' : '') + (x.infoWait ? ' · <span class="pill xrInforequested">❓ back with the tech</span>' : '') + (x.missWait ? ' · <span class="pill xrInc">📭 waiting for missing images</span>' : '') + (scope === 'pending' && x.created ? tatOf({ created: x.created }, x.modality === 'CT' ? 'CT' : 'US') : '') + '</div></div>' +
+    el.innerHTML = '<div class="xrl"><b>' + esc(x.name) + '</b><div class="d">' + esc(xrTime(x.created || x.modified)) + (x.modified && x.created && x.modified - x.created > 60000 ? ' · edited ' + esc(xrTime(x.modified)) : '') + (x.doc ? '' : ' · not a Google Doc') + (x.repeatWait ? ' · <span class="pill xrRepeatrequested">🔁 waiting for repeat</span>' : '') + (x.infoWait ? ' · <span class="pill xrInforequested">❓ back with the tech</span>' : '') + (x.missWait ? ' · <span class="pill xrInc">📭 waiting for missing images</span>' : '') + (scope === 'pending' && (x.clockAt || x.created) ? tatOf({ created: x.clockAt || x.created, priority: x.priority, location: x.location, initialAt: x.initialAt }, x.modality === 'CT' ? 'CT' : 'US') : '') + '</div></div>' +
       '<span class="pill ' + (x.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(x.modality) + '</span>' + (scope === 'final' ? '<span class="pill xrFinal">Final</span>' : edPill(x.ed)) +
       (x.upload ? '<span class="xrdl" role="button" tabindex="0" title="Download the CT images (DICOM)">⬇ Download</span>' : '');
     el.onclick = function () { rptOpenDoc(x.id); };
@@ -2842,7 +2856,7 @@
     run('xrFinalize', token, XS.acc, rep).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { b.disabled = false; b.textContent = 'Finalize & sign report'; return setMsg('xrMsg2', r.msg); }
-      XS.dirty = false; XS.canEdit = false;
+      XS.dirty = false; XS.canEdit = false; WK.done[XS.acc] = 1;
       xrToast(r.msg);
       if (xrAutoOn()) xrNext(true); else xrClose(true);
     }).catch(function (e) { b.disabled = false; b.textContent = 'Finalize & sign report'; setMsg('xrMsg2', 'Could not finalize: ' + ((e && e.message) || e) + '. Your text is still here – try again.'); });
@@ -2861,13 +2875,15 @@
     var ov = $('xrv'); ov.classList.remove('hidden'); document.body.classList.add('xrlock', 'rdlock');
     $('xrHead').innerHTML = '<b>' + (afterFinal ? 'Opening the next X-ray…' : 'Finding the next X-ray…') + '</b>'; $('xrSide').innerHTML = ''; $('xrStrip').innerHTML = '';
     XS = null; xvInit(); xvClear('Loading…');
-    run('xrOpenNext', token, XR_SKIP).then(function (r) {
+    var nr = WK.mod === '' && wkToRead() ? wkNextOf('rpt') : null;   // a US / CT draft due sooner than the best X-ray opens first
+    run('xrOpenNext', token, XR_SKIP, nr ? nr.due || 0 : 0).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">' + esc(r.msg) + '</span>'; return; }
+      if (r.later && nr) { if (afterFinal) xrToast('✓ Report finalized. Next: the ' + (nr.o.modality === 'CT' ? 'CT' : 'ultrasound') + ' closest to its TAT.'); xrClose(true); rptOpenDoc(nr.o.id); return; }
       if (r.done) {
         xrToast((afterFinal ? '✓ Report finalized. ' : '') + (XR_SKIP.length ? 'No more new X-rays. ' + XR_SKIP.length + ' skipped – they are still in the worklist.' : r.msg));
         XR_SKIP = [];
-        if (afterFinal && WK.mod === '' && wkToRead() && RPT.list && RPT.list.length) { xrClose(true); rptOpenDoc(RPT.list[0].id); return; }
+        if (afterFinal && nr) { xrClose(true); rptOpenDoc(nr.o.id); return; }
         xrClose(true); return;
       }
       XS = r.study; XS.dirty = false; XS.left = r.left;
@@ -4588,9 +4604,10 @@
       if (!x.ok) { b.disabled = false; b.textContent = 'Finalize & move to the ' + r.modality + ' folder'; return setMsg('rptMsg', x.msg); }
       xrToast('✓ ' + x.msg);
       var i = RPT.list.map(function (y) { return y.id; }).indexOf(r.id); if (i !== -1) RPT.list.splice(i, 1);
-      if (rptAutoOn() && wkToRead() && RPT.list[i] ) { r.dirty = false; rptOpenDoc(RPT.list[i].id); }
-      else if (rptAutoOn() && wkToRead() && RPT.list.length) { rptOpenDoc(RPT.list[0].id); }
-      else if (rptAutoOn() && wkToRead() && WK.mod === '' && WK.xrOpen) { r.dirty = false; rptClose(true); xrNext(true); }
+      WK.done[r.id] = 1;
+      var nx = rptAutoOn() && wkToRead() ? wkNextOf('') : null;   // v74: whichever case is closest to its TAT
+      if (nx && nx.kind === 'rpt') { r.dirty = false; rptOpenDoc(nx.o.id); }
+      else if (nx || (rptAutoOn() && wkToRead() && WK.mod === '' && WK.xrOpen)) { r.dirty = false; rptClose(true); xrNext(true); }
       else { if (rptAutoOn() && wkToRead()) xrToast('✓ ' + x.msg + ' All caught up.'); rptClose(true); }
     }).catch(function (e2) { b.disabled = false; b.textContent = 'Finalize & move to the ' + r.modality + ' folder'; setMsg('rptMsg', 'Could not finalize: ' + ((e2 && e2.message) || e2) + '. Your text is still here – try again.'); });
   }
