@@ -268,7 +268,7 @@
   .seg button { flex:1; border:0; background:transparent; padding:10px 6px; font:inherit; font-size:14px; cursor:pointer; color:var(--ink); width:auto; margin:0; border-radius:0; }
   .seg button + button { border-left:1px solid var(--line); }
   .seg button.on { background:var(--brand); color:#fff; font-weight:600; }
-  #xrPriBar button[data-v="STAT"].on { background:#dc2626; } #xrPriBar button[data-v="Urgent"].on { background:#d97706; }
+  #xrPriBar button[data-v="STAT"].on, #ctPriBar button[data-v="STAT"].on { background:#dc2626; } #xrPriBar button[data-v="Urgent"].on, #ctPriBar button[data-v="Urgent"].on { background:#d97706; }
   .xrdrop { display:flex; align-items:center; justify-content:center; text-align:center; min-height:84px; margin-top:12px; border:2px dashed var(--line); border-radius:12px; color:var(--muted); cursor:pointer; padding:12px; font-size:14px; }
   .xrdrop.over { border-color:var(--brand); background:color-mix(in srgb,var(--brand) 8%,transparent); }
   .xrthumbs { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
@@ -460,6 +460,7 @@
   .xrside textarea { font-size:15px; line-height:1.45; }
   .xrinfo { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-size:13.5px; }
   .xrinfo span { display:block; font-size:11.5px; color:var(--muted); } .xrinfo .wide { grid-column:1/-1; }
+  .rptmeta .ctdet { font-size:14px; margin:0 0 6px; } .rptmeta .xrinfo { margin:0 0 8px; }
   .xrtpl { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; margin-top:10px; }
   .xrtpl select { flex:1 1 240px; min-width:200px; min-height:40px; margin:0; font-weight:600; color:var(--ink); border:1.5px solid var(--brand); border-radius:10px; padding:6px 10px; background:var(--card); }
   .xrtpl .link { white-space:nowrap; }
@@ -640,11 +641,11 @@
     .xrside, .rptscroll, .rptbody { display:contents; }
     .xrmeta, .rptmeta { order:0; flex:none; max-height:24%; overflow:auto; padding:4px 12px 6px; background:var(--card); border-bottom:1px solid var(--line); }
     .xrmeta.open, .rptmeta.open { max-height:48%; }
-    .xrmeta > *:not(.xrsum):not(.xrinfo), .rptmeta > *:not(.xrsum):not(.rpthdr) { margin-top:6px; }
+    .xrmeta > *:not(.xrsum):not(.xrinfo), .rptmeta > *:not(.xrsum):not(.rpthdr):not(.xrinfo):not(.ctdet) { margin-top:6px; }
     .xrsum { display:flex; width:100%; align-items:center; gap:8px; margin:0; padding:5px 0; border:0; background:none; color:var(--ink); font:inherit; font-size:13.5px; text-align:left; cursor:pointer; min-height:0; }
     .xrsum span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .xrsum b { flex:none; font-size:12px; color:var(--brand); font-weight:700; }
     .open > .xrsum span { white-space:normal; } .open > .xrsum b { font-size:0; } .open > .xrsum b::after { content:'hide ▴'; font-size:12px; }
-    .xrmeta:not(.open) .xrinfo, .xrmeta:not(.open) .xrasgrow, .xrmeta:not(.open) #xrSplitHost, .rptmeta:not(.open) .rpthdr { display:none; }
+    .xrmeta:not(.open) .xrinfo, .xrmeta:not(.open) .xrasgrow, .xrmeta:not(.open) #xrSplitHost, .rptmeta:not(.open) .rpthdr, .rptmeta:not(.open) .xrinfo { display:none; }
     .xrimg { order:1; flex:none; height:calc(var(--imgf,.6) * var(--vvh,100vh)); flex-direction:row-reverse; }
     .rptmedia { order:1; flex:none !important; height:calc(var(--imgf,.6) * var(--vvh,100vh)) !important; }
     #rptv.media .rptscroll { width:auto; border-left:0; }
@@ -829,7 +830,7 @@
               <div><label>Sex *</label><div class="seg" id="ctSexBar" data-v=""><button type="button" data-v="M" onclick="ctdSex('M')">M</button><button type="button" data-v="F" onclick="ctdSex('F')">F</button></div></div>
               <div><label>ID no. (hospital no.)</label><input type="text" id="ctHosp" maxlength="40" autocomplete="off"></div>
               <div><label>Civil status</label><select id="ctCivil"><option value=""></option><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option></select></div>
-              <div><label>Patient location</label><input type="text" id="ctLoc" maxlength="40" placeholder="e.g. ER, OPD, S1"></div>
+              <div><label>Patient location</label><input type="text" id="ctLoc" maxlength="40" placeholder="e.g. ER, OPD, S1" list="ctLocList" onfocus="ctdLocList()"><datalist id="ctLocList"></datalist></div>
               <div class="xrw2"><label>Address</label><input type="text" id="ctAddr" maxlength="200" placeholder="e.g. Pilar, SDN"></div>
               <div class="xrw2"><label>CT examination *</label><select id="ctExamSel" onchange="ctdExamSel()"></select><input type="hidden" id="ctExam">
                 <input type="text" id="ctStudy" class="hidden" maxlength="120" placeholder="What is the study? e.g. Neck soft tissues · CT angiography of the lower extremities" style="margin-top:6px">
@@ -837,6 +838,7 @@
                 <div id="ctExtra"></div>
                 <button class="link" type="button" id="ctAddEx" onclick="ctdExtraAdd()">+ Add another CT exam (same patient, separate report)</button></div>
               <div><label>Contrast *</label><div class="seg" id="ctConBar" data-v="plain"><button type="button" data-v="plain" class="on" onclick="ctdCon('plain')">Plain</button><button type="button" data-v="contrast" onclick="ctdCon('contrast')">Contrast</button><button type="button" data-v="both" onclick="ctdCon('both')">Plain + contrast</button></div></div>
+              <div><label>Priority</label><div class="seg" id="ctPriBar" data-v="Routine"><button type="button" class="on" data-v="Routine" onclick="ctdPri('Routine')">Routine</button><button type="button" data-v="Urgent" onclick="ctdPri('Urgent')">Urgent</button><button type="button" data-v="STAT" onclick="ctdPri('STAT')">STAT</button></div></div>
               <div><label>Requesting physician</label><input type="text" id="ctPhys" maxlength="100" placeholder="e.g. Dr. Aguirre"></div>
               <div class="xrw2"><label>Indication / clinical history *</label><input type="text" id="ctInd" maxlength="300" placeholder="e.g. Abdominal pain"></div>
               <div class="xrw2"><label>Note for the radiologist</label><input type="text" id="ctNotes" maxlength="500" placeholder="e.g. with contrast, plain + post-contrast series"></div>
@@ -1421,7 +1423,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 74;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 75;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2596,7 +2598,7 @@
   function rptRowEl(x, scope) {
     var el = document.createElement('button'); el.type = 'button'; el.className = 'xrrow xrclick';
     el.innerHTML = '<div class="xrl"><b>' + esc(x.name) + '</b><div class="d">' + esc(xrTime(x.created || x.modified)) + (x.modified && x.created && x.modified - x.created > 60000 ? ' · edited ' + esc(xrTime(x.modified)) : '') + (x.doc ? '' : ' · not a Google Doc') + (x.repeatWait ? ' · <span class="pill xrRepeatrequested">🔁 waiting for repeat</span>' : '') + (x.infoWait ? ' · <span class="pill xrInforequested">❓ back with the tech</span>' : '') + (x.missWait ? ' · <span class="pill xrInc">📭 waiting for missing images</span>' : '') + (scope === 'pending' && (x.clockAt || x.created) ? tatOf({ created: x.clockAt || x.created, priority: x.priority, location: x.location, initialAt: x.initialAt }, x.modality === 'CT' ? 'CT' : 'US') : '') + '</div></div>' +
-      '<span class="pill ' + (x.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(x.modality) + '</span>' + (scope === 'final' ? '<span class="pill xrFinal">Final</span>' : edPill(x.ed)) +
+      (scope === 'pending' ? xrPri(x.priority) : '') + '<span class="pill ' + (x.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(x.modality) + '</span>' + (scope === 'final' ? '<span class="pill xrFinal">Final</span>' : edPill(x.ed)) +
       (x.upload ? '<span class="xrdl" role="button" tabindex="0" title="Download the CT images (DICOM)">⬇ Download</span>' : '');
     el.onclick = function () { rptOpenDoc(x.id); };
     if (el.querySelector('.xrdl')) el.querySelector('.xrdl').onclick = function (e) { dlStudy('ct', x.upload, e); };
@@ -3913,6 +3915,8 @@
   }
   function ctdSex(v) { Array.prototype.forEach.call(document.querySelectorAll('#ctSexBar button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); $('ctSexBar').setAttribute('data-v', v); ctdFormSave(); }
   function ctdCon(v) { Array.prototype.forEach.call(document.querySelectorAll('#ctConBar button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); $('ctConBar').setAttribute('data-v', v); ctdFormSave(); }
+  function ctdPri(v) { Array.prototype.forEach.call(document.querySelectorAll('#ctPriBar button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); $('ctPriBar').setAttribute('data-v', v); ctdFormSave(); }
+  function ctdLocList() { var d = $('ctLocList'); if (d && !d.options.length) d.innerHTML = ((xrConf() || {}).locations || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join(''); }
   function ctdForm() {
     if (!CTD.extras) CTD.extras = [];
     $('ctExam').value = ctdExamName($('ctExamSel').value, $('ctStudy').value);
@@ -3920,7 +3924,7 @@
       sex: $('ctSexBar').getAttribute('data-v'), hospNo: $('ctHosp').value.trim(), examSel: $('ctExamSel').value, study: $('ctExamSel').value === 'Others' ? $('ctStudy').value.trim() : '',
       exam: ctdExamName($('ctExamSel').value, $('ctStudy').value), extras: CTD.extras.map(function (x) { return { examSel: x.examSel, study: x.examSel === 'Others' ? x.study : '', contrast: x.contrast, exam: ctdExamName(x.examSel, x.study) }; }), phys: $('ctPhys').value.trim(),
       notes: $('ctNotes').value.trim(), assignTo: $('ctAssign').value, civil: $('ctCivil').value, location: $('ctLoc').value.trim(), address: $('ctAddr').value.trim(),
-      indication: $('ctInd').value.trim(), contrast: $('ctConBar').getAttribute('data-v') || 'plain' };
+      indication: $('ctInd').value.trim(), contrast: $('ctConBar').getAttribute('data-v') || 'plain', priority: $('ctPriBar').getAttribute('data-v') || 'Routine' };
   }
   function ctdFormSave() {
     if (CTD.multiLoading) return;
@@ -3932,7 +3936,7 @@
     $('ctHosp').value = f.hospNo || ''; ctdExamSet(f); $('ctPhys').value = f.phys || ''; $('ctNotes').value = f.notes || '';
     $('ctCivil').value = f.civil || ''; $('ctLoc').value = f.location || ''; $('ctAddr').value = f.address || ''; $('ctInd').value = f.indication || '';
     if (f.assignTo !== undefined) $('ctAssign').value = f.assignTo;
-    ctdSex(f.sex || ''); ctdCon(f.contrast || 'plain');
+    ctdSex(f.sex || ''); ctdCon(f.contrast || 'plain'); ctdPri(f.priority || 'Routine');
   }
   function ctdFormRestore() {
     var f = null, j = null; try { f = JSON.parse(localStorage.getItem('ctd_form') || 'null'); j = JSON.parse(localStorage.getItem('ctd_job') || 'null'); } catch (e) {}
@@ -4304,7 +4308,7 @@
   function ctdRow(x) {
     var st = x.status === 'Complete' ? '<span class="pill Approved">' + (x.repeatOf ? 'Repeat in' : 'Complete') + '</span>' : x.status === 'Repeat requested' ? (incCur(x.repeat) ? '<span class="pill xrInc">📭 Missing images</span>' : '<span class="pill xrRepeatrequested">Repeat requested</span>') : x.status === 'Info requested' ? '<span class="pill xrInforequested">❓ History needed</span>' : '<span class="pill Pending">' + esc(x.status) + '</span>';
     return '<div class="xrrow"><div class="xrl"><b>' + esc(x.name) + '</b> · ' + esc(x.exam) + (x.sex || x.age ? ' · ' + esc([x.age, x.sex].filter(Boolean).join(' ')) : '') +
-      '<div class="d">' + esc(xrTime(x.created)) + ' · ' + x.files + (x.expected && x.files < x.expected ? ' of ' + x.expected : '') + ' files' + (x.bytes ? ' · ' + esc(ctdMB(x.bytes)) : '') +
+      '<div class="d">' + xrPri(x.priority) + esc(xrTime(x.created)) + ' · ' + x.files + (x.expected && x.files < x.expected ? ' of ' + x.expected : '') + ' files' + (x.bytes ? ' · ' + esc(ctdMB(x.bytes)) : '') +
       ' · by ' + esc(x.tech) + (x.assignedName ? ' · for ' + esc(x.assignedName) : '') + (x.notes ? ' · ' + esc(x.notes) : '') +
       (x.sibs && x.sibs.length ? ' <span class="chipsib" title="One upload, separate reports – the images are shared">📑 ' + (x.sibs.length + 1) + ' reports · also ' + esc(x.sibs.join(', ')) + '</span>' : '') +
       '<br>' + (x.reportId ? (x.reportFinal ? '✓ Report finalized' : '📝 Report draft with ' + esc(x.assignedName || '—')) : x.status === 'Complete' && !x.repeatOf ? '<span class="err">No report draft' + (x.reportErr ? ': ' + esc(x.reportErr) : '') + '</span>' : '') +
@@ -4406,8 +4410,8 @@
       (r.imagesUrl ? '<a class="xrskip" target="_blank" rel="noopener" href="' + esc(r.imagesUrl) + '">📂 CT images</a>' : '') +
       (em ? '' : '<button class="xrskip" onclick="rptEditDoc()">✏️ Open in Google Docs</button>') + popBtn() + hkBtn();
     if ($('rptDest')) $('rptDest').value = r.modality;
-    var h = '<div class="rptmeta" id="rptMeta">' + rptSumHtml(r);
-    if (r.header && r.header.length) h += '<table class="rpthdr">' + r.header.map(function (row) { return '<tr>' + row.map(function (c, i) { return '<td' + (/:\s*$|^(id no|name|age|sex|address|exam|requesting|indication|date|patient location|civil)/i.test(c) ? ' class="k"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+    var h = '<div class="rptmeta" id="rptMeta">' + (r.details ? ctDetailsHtml(r.details) : rptSumHtml(r));
+    if (!r.details && r.header && r.header.length) h += '<table class="rpthdr">' + r.header.map(function (row) { return '<tr>' + row.map(function (c, i) { return '<td' + (/:\s*$|^(id no|name|age|sex|address|exam|requesting|indication|date|patient location|civil)/i.test(c) ? ' class="k"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     var usm = usmOn() && (r.modality === 'Ultrasound' || /ultrasound|sonograph/i.test(r.name || ''));
     if (usm) h += '<div class="usmpanel"><div class="usmh">🎞 Images &amp; clips' + (r.final || (em && !XR_ROLE.tech) ? '' : ' <button class="link" type="button" onclick="usmAddOpen(RPT.cur.id, RPT.cur.name, true)">＋ Add</button>') + '</div><div id="rptMedia"></div></div>';
     if (r.edNote || r.note) h += '<div class="ctwarn">' + esc(r.edNote || r.note) + '</div>';
@@ -4466,6 +4470,16 @@
       var go = function () { run('rptAssign', token, r.id, to, why).then(function (x) { xrToast(x.msg); if (x.ok) { rptClose(true); } else $('rptSend').disabled = false; }); };
       if (r.dirty) rptSaveDraft(true).then(go, go); else go();
     };
+  }
+  /** CT drafts made through the portal (v75): the patient details and clinical data from the upload form, as the X-ray reader shows them */
+  function ctDetailsHtml(d) {
+    var kv = function (k, v) { return v ? '<div><span>' + esc(k) + '</span>' + esc(v) + '</div>' : ''; }, wide = function (k, v) { return v ? '<div class="wide"><span>' + esc(k) + '</span>' + esc(v) + '</div>' : ''; };
+    var sm = [d.location, d.physician, d.indication].filter(Boolean).map(esc).join(' · ');
+    return '<button type="button" class="xrsum" onclick="phMeta(\'rptMeta\')"><span>' + (sm || 'Patient details') + '</span><b>details ▾</b></button>' +
+      '<div class="ctdet">' + xrPri(d.priority) + '<b>' + esc(d.exam) + '</b>' + (d.study ? ' · ' + esc(d.study) : '') + (d.contrast ? ' · ' + esc(d.contrast) : '') + (d.age || d.sex ? ' · ' + esc([d.age, d.sex].filter(Boolean).join(' ')) : '') + '</div>' +
+      '<div class="xrinfo">' + kv('ID no.', d.hospNo) + kv('Date of birth', d.dob) + kv('Civil status', d.civil) + kv('Location', d.location) +
+      kv('Requesting physician', d.physician) + kv('Technologist', d.tech) + kv('Uploaded', d.created ? when(d.created) : '') + kv('Upload no.', d.ref) +
+      wide('Address', d.address) + wide('Clinical data / indication', d.indication) + wide('Comparison', d.comparison) + wide('Note for the radiologist', d.notes) + '</div>';
   }
   /** 📱 one-line summary of the report header (exam · requesting doctor · indication) – tap for the full details */
   function rptSumHtml(r) {
