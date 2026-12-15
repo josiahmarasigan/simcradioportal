@@ -348,7 +348,7 @@
   .usmpanel { margin:6px 0 10px; } .usmpanel .usmh { display:flex; align-items:center; gap:10px; font-weight:700; font-size:14px; }
   .critlab span { font-weight:600; } .critbox input[type=time] { width:auto; flex:0 0 auto; }
   .inirow { display:flex; gap:6px; flex-wrap:wrap; align-items:center; } .inirow input { flex:2 1 200px; margin:0; } .inirow select { flex:1 1 140px; width:auto; margin:0; } .inirow .btn { width:auto; margin:0; }
-  body.siteuser #upMode, body.siteuser #xrLocWrap { display:none !important; }
+  body.siteuser #upMode { display:none !important; }
   /* ❓ Return for history (v66) */
   .clbox { border:1px solid #d97706; background:color-mix(in srgb,#d97706 9%,transparent); border-radius:10px; padding:8px 10px; margin:8px 0; font-size:13px; line-height:1.45; }
   .clbox.done { border-color:var(--line); background:transparent; }
@@ -1427,7 +1427,7 @@
     $('xrPriv').addEventListener('change', function () { $('xrPrivRow').classList.toggle('ok', this.checked); });
     var c = xrConf();
     $('xrExam').innerHTML = '<option value="">Select exam…</option>' + (c.exams || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
-    $('xrLoc').innerHTML = XR_META && XR_META.site ? '<option selected>' + esc(XR_META.site.name) + '</option>' : '<option value="">—</option>' + (c.locations || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+    $('xrLoc').innerHTML = XR_META && XR_META.site ? '<option value="OPD">OPD (reads only unused slots)</option><option value="ER">ER</option>' : '<option value="">—</option>' + (c.locations || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
     $('xrCivil').innerHTML = '<option value="">—</option>' + (c.civil || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
     try { var l = localStorage.getItem('xr_loc'); if (l) $('xrLoc').value = l; } catch (e) {}
     $('xrDob').max = ymdLocal(new Date());
@@ -1457,7 +1457,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 78;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 79;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -4867,7 +4867,7 @@
   }
   function xrLocChanged() {
     xrFormSave();
-    var opd = opdIs($('xrLoc').value) && opdOn();
+    var opd = opdIs($('xrLoc').value) && opdOn() && !document.body.classList.contains('siteuser');   // outside sites never see SIMC slot counts
     if (!opd) { $('xrOpdBar').classList.add('hidden'); $('xrOpdQ').classList.add('hidden'); return; }
     opdShow();
     opdLoad().then(function () { opdShow(); });
