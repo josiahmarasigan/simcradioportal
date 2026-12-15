@@ -604,6 +604,7 @@
         </div></div>
         <div class="tgroup" data-g="res"><div class="tgt" id="tg_res">Resources</div><div class="schedbar">
           <button class="chip" id="stGuide" onclick="schedView('guide')"><span class="cl">📘 Radiology guidelines</span></button>
+          <button class="chip" id="stForms" onclick="schedView('forms')"><span class="cl">🖨 Blank SQMO forms</span></button>
         </div></div>
         <div class="tgroup" data-g="adm"><div class="tgt" id="tg_adm">Admin &amp; radiology</div><div class="schedbar">
           <button class="chip hidden" id="stDuty" onclick="schedView('duty')"><span class="cl">🗓 Duty schedule</span></button>
@@ -855,6 +856,12 @@
           <button class="link" onclick="loadCapa()">↻ Refresh</button>
         </div>
         <div id="cxList"></div>
+      </div>
+
+      <!-- BLANK SQMO FORMS (all staff): PDFs in the forms/ folder, printed from the browser -->
+      <div id="vForms" class="hidden">
+        <p class="sub" style="margin:12px 0 6px">Open a form and print it from the browser. Each is the approved blank, controlled by the SQMO.</p>
+        <div id="fList"></div>
       </div>
 
       <!-- RADIOLOGY GUIDELINES (all staff) -->
@@ -1410,7 +1417,7 @@
   }
 
   var PRM = null, PR_SEL = null, PR_SRC = 'listed', UID = 0, QSEQ = 0, ASEQ = 0;
-  var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Docs', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ'];
+  var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Forms', 'Docs', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ'];
 
   function schedInit() {
     var sOn = CONF.schedulerEnabled === true, pOn = CONF.peerReviewEnabled === true, rOn = !!(CONF.reprint && CONF.reprint.enabled), cOn = !!(CONF.capa && CONF.capa.enabled), dOn = !!(CONF.docs && CONF.docs.enabled), yOn = !!(CONF.duty && CONF.duty.enabled), xOn = !!(CONF.expedite && CONF.expedite.enabled), tOn = !!CONF.downtimeEnabled, ctOn = !!(CONF.ctReferral && CONF.ctReferral.enabled), xrOn = !!(CONF.pacs && CONF.pacs.enabled);
@@ -1534,6 +1541,7 @@
     if (v === 'incmine') loadIncMine();
     if (v === 'capa') loadCapa();
     if (v === 'guide') loadGuide();
+    if (v === 'forms') renderForms();
     if (v === 'docs') loadDocs();
     if (v === 'duty') { if (DME) dyLoadMonth(); else dyLoadMe(); }
     if (v === 'prnew') loadPrMeta();
@@ -2598,6 +2606,38 @@
 
   /* ================= GUIDELINES & DOCUMENT CONTROL ================= */
   var GUIDE = [], DOCS = [], DOCMETA = {};
+
+  // ---------- staff: blank SQMO forms ----------
+  var SQMO_FORMS = [
+    ['SQMO-F01', 'Quality Objectives Monitoring Template', 'SQMO-F01_Quality_Objectives_Monitoring_Template.pdf'],
+    ['SQMO-F02', 'Change Review Form', 'SQMO-F02_Change_Review_Form.pdf'],
+    ['SQMO-F03', 'Master List of Documents', 'SQMO-F03_Master_List_of_Documents.pdf'],
+    ['SQMO-F04', 'List of External Documents', 'SQMO-F04_List_of_External_Documents.pdf'],
+    ['SQMO-F05', 'Records Retention List', 'SQMO-F05_Records_Retention_List.pdf'],
+    ['SQMO-F06', 'Meeting and Orientation Record', 'SQMO-F06_Meeting_and_Orientation_Record.pdf'],
+    ['SQMO-F07', 'Strategy Review Tool', 'SQMO-F07_Strategy_Review_Tool.pdf'],
+    ['SQMO-F08', 'Division Report for the Management Review', 'SQMO-F08_Division_Report_for_the_Management_Review.pdf'],
+    ['SQMO-F09', 'Management Review Agenda and Minutes', 'SQMO-F09_Management_Review_Agenda_and_Minutes.pdf'],
+    ['SQMO-F10', 'Audit Program', 'SQMO-F10_Audit_Program.pdf'],
+    ['SQMO-F11', 'Audit Plan', 'SQMO-F11_Audit_Plan.pdf'],
+    ['SQMO-F12', 'Audit Checklist', 'SQMO-F12_Audit_Checklist.pdf'],
+    ['SQMO-F13', 'Audit Report', 'SQMO-F13_Audit_Report.pdf'],
+    ['SQMO-F14', 'Client Feedback and Complaints Log', 'SQMO-F14_Client_Feedback_and_Complaints_Log.pdf'],
+    ['SQMO-F15', 'Quarterly Client Feedback Report', 'SQMO-F15_Quarterly_Client_Feedback_Report.pdf'],
+    ['SQMO-F16', 'Incident Report Form', 'SQMO-F16_Incident_Report_Form.pdf'],
+    ['SQMO-F17', 'Hospital Incident and Nonconformity Log', 'SQMO-F17_Hospital_Incident_and_Nonconformity_Log.pdf'],
+    ['SQMO-F18', 'Nonconformity and Corrective Action Record (NCAR)', 'SQMO-F18_Nonconformity_and_Corrective_Action_Record_NCAR.pdf'],
+    ['SQMO-F19', 'CQI Register', 'SQMO-F19_CQI_Register.pdf'],
+    ['SQMO-F20', 'CQI Project Form', 'SQMO-F20_CQI_Project_Form.pdf'],
+    ['SQMO-F21', 'Nonconforming Output Record', 'SQMO-F21_Nonconforming_Output_Record.pdf']
+  ];
+  function renderForms() {
+    $('fList').innerHTML = SQMO_FORMS.map(function (f) {
+      return '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;padding:10px 12px">' +
+        '<div><b>' + esc(f[0]) + '</b> · ' + esc(f[1]) + '</div>' +
+        '<a class="btn alt" target="_blank" rel="noopener" href="forms/' + encodeURI(f[2]) + '">Open / print</a></div>';
+    }).join('');
+  }
 
   // ---------- staff: radiology guidelines ----------
   function loadGuide() {
