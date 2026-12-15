@@ -778,21 +778,24 @@
         </div>
         <details class="info"><summary>Which type should I choose?</summary>
           <ul>
-            <li><b>Adverse event</b>: something happened that harmed, or could have harmed, a patient, visitor or staff member.</li>
-            <li><b>Near miss</b>: an error was caught before it reached the patient.</li>
-            <li><b>Nonconformity</b>: a procedure, policy or requirement was not followed or not met (e.g. QC not done, form missing).</li>
-            <li><b>Complaint</b>: a patient, relative or staff member is unhappy with the service.</li>
-            <li><b>Improvement opportunity</b>: no event, but something could be done better or more safely.</li>
+            <li><b>Patient care</b>: an event involving a patient during imaging or reporting.</li>
+            <li><b>Staff or visitor</b>: an event involving a staff member or visitor.</li>
+            <li><b>Facility or equipment</b>: a problem with the building, a machine or a utility.</li>
+            <li><b>Records, property or money</b>: a problem with a record, a result, property or money.</li>
+            <li><b>P&amp;P not followed</b>: a policy or procedure was not followed.</li>
+            <li><b>Other</b>: anything else.</li>
           </ul>
         </details>
+
+        <label>If there was harm, describe it</label>
+        <textarea id="icHarm" rows="2" maxlength="1000" placeholder="Only if the outcome is Harm."></textarea>
 
         <div class="sec">3. Patient</div>
         <label>Was a patient involved? *</label>
         <select id="icPat" onchange="icPatToggle()"><option value="">Select…</option><option>Yes</option><option>No</option></select>
         <div id="icPatBox" class="hidden">
           <div class="grid2">
-            <div><label>Patient name</label><input type="text" id="icPName" maxlength="120"></div>
-            <div><label>Hospital / case number</label><input type="text" id="icPId" maxlength="60"></div>
+            <div><label>Hospital / case number</label><input type="text" id="icPId" maxlength="60" placeholder="Hospital number only, no name"></div>
           </div>
           <label>Related result (optional)</label>
           <div class="sbox" id="icPick">
@@ -809,7 +812,25 @@
         <textarea id="icImm" rows="3" maxlength="2000" placeholder="What was done right away to make it safe or contain it? Write &quot;None&quot; if nothing."></textarea>
         <div class="grid2">
           <div><label>Other persons involved / witnesses</label><input type="text" id="icPersons" maxlength="300" placeholder="Roles or names"></div>
-          <div><label>Supervisor informed? *</label><select id="icSup"><option value="">Select…</option><option>Yes</option><option>No</option></select></div>
+          <div></div>
+        </div>
+        <label>Who was involved? * (tick all that apply)</label>
+        <div class="grid2">
+          <label class="crit"><input type="checkbox" id="icInvPatient"><span>Patient</span></label>
+          <label class="crit"><input type="checkbox" id="icInvStaff"><span>Staff</span></label>
+          <label class="crit"><input type="checkbox" id="icInvVisitor"><span>Visitor</span></label>
+          <label class="crit"><input type="checkbox" id="icInvOther"><span>Other</span></label>
+        </div>
+        <label>Who was informed? (tick all that apply)</label>
+        <div class="grid2">
+          <label class="crit"><input type="checkbox" id="icInfSection"><span>Section head</span></label>
+          <label class="crit"><input type="checkbox" id="icInfOfficer"><span>Officer of the day</span></label>
+          <label class="crit"><input type="checkbox" id="icInfAttending"><span>Attending physician</span></label>
+          <label class="crit"><input type="checkbox" id="icInfOthers"><span>Others</span></label>
+        </div>
+        <label>If others, who?</label>
+        <input type="text" id="icInfOther" maxlength="120" placeholder="Name or position">
+        <div class="hidden">
         </div>
         <label class="crit"><input type="checkbox" id="icConfirm"><span>I confirm this report is factual and accurate to the best of my knowledge.</span></label>
         <button class="btn" id="icBtn" onclick="submitInc()">Submit report</button>
@@ -2221,25 +2242,30 @@
     var b = $('icBtn'); setMsg('icMsg', '');
     var need = [['icPos', 'your position'], ['icUnit', 'your unit'], ['icDate', 'the date'], ['icLoc', 'the location'], ['icType', 'the type'],
       ['icCat', 'the category'], ['icSev', 'the outcome / severity'], ['icPat', 'whether a patient was involved'], ['icDesc', 'the description'],
-      ['icImm', 'the immediate action'], ['icSup', 'whether your supervisor was informed']];
+      ['icImm', 'the immediate action']];
     for (var i = 0; i < need.length; i++) if (!$(need[i][0]).value.trim()) { $(need[i][0]).focus(); return setMsg('icMsg', 'Please fill in ' + need[i][1] + '.'); }
     if ($('icDesc').value.trim().length < 20) return setMsg('icMsg', 'Please describe what happened in a bit more detail.');
+    var involved = [['icInvPatient', 'Patient'], ['icInvStaff', 'Staff'], ['icInvVisitor', 'Visitor'], ['icInvOther', 'Other']].filter(function (x) { return $(x[0]).checked; }).map(function (x) { return x[1]; });
+    if (!involved.length) return setMsg('icMsg', 'Tick who was involved.');
+    var informed = [['icInfSection', 'Section head'], ['icInfOfficer', 'Officer of the day'], ['icInfAttending', 'Attending physician'], ['icInfOthers', 'Others']].filter(function (x) { return $(x[0]).checked; }).map(function (x) { return x[1]; });
     if (!$('icConfirm').checked) return setMsg('icMsg', 'Tick the confirmation box.');
     b.disabled = true;
     var pat = $('icPat').value === 'Yes';
     run('submitIncident', token, {
       position: $('icPos').value, unit: $('icUnit').value, eventDate: $('icDate').value, eventTime: $('icTime').value,
       location: $('icLoc').value, type: $('icType').value, category: $('icCat').value, severity: $('icSev').value,
-      patientInvolved: $('icPat').value, patientName: pat ? $('icPName').value : '', patientId: pat ? $('icPId').value : '',
+      patientInvolved: $('icPat').value, patientId: pat ? $('icPId').value : '', harmDetail: $('icHarm').value,
+      whoInvolved: involved, whoInformed: informed, whoInformedOther: $('icInfOther').value,
       fileId: pat && IC_SEL ? IC_SEL.id : '', description: $('icDesc').value, immediateAction: $('icImm').value,
-      persons: $('icPersons').value, supervisor: $('icSup').value, confirm: $('icConfirm').checked
+      persons: $('icPersons').value, confirm: $('icConfirm').checked
     }).then(function (r) {
       b.disabled = false;
       if (r.expired) return expired();
       setMsg('icMsg', r.msg, r.ok);
       if (r.ok) {   // keep position and unit for the next report
-        ['icDate', 'icTime', 'icPName', 'icPId', 'icDesc', 'icImm', 'icPersons'].forEach(function (id) { $(id).value = ''; });
-        ['icLoc', 'icType', 'icCat', 'icSev', 'icPat', 'icSup'].forEach(function (id) { $(id).selectedIndex = 0; });
+        ['icDate', 'icTime', 'icPId', 'icDesc', 'icImm', 'icPersons', 'icHarm', 'icInfOther'].forEach(function (id) { $(id).value = ''; });
+        ['icLoc', 'icType', 'icCat', 'icSev', 'icPat'].forEach(function (id) { $(id).selectedIndex = 0; });
+        ['icInvPatient', 'icInvStaff', 'icInvVisitor', 'icInvOther', 'icInfSection', 'icInfOfficer', 'icInfAttending', 'icInfOthers'].forEach(function (id) { $(id).checked = false; });
         $('icConfirm').checked = false; IC_SEL = null; $('icSel').classList.add('hidden'); $('icPick').classList.remove('hidden'); icPatToggle();
         if (IS_ADMIN) loadCapa(true);
       }
@@ -2321,7 +2347,7 @@
       kv('Date / time of event', it.eventDate + (it.eventTime ? ' ' + it.eventTime : '')) +
       kv('Type · category · reported outcome', it.type + ' · ' + it.category + ' · ' + it.reportedSeverity) +
       kv('Location', it.location) +
-      kv('Patient', it.patientInvolved === 'Yes' ? ((it.patientName || '(name not given)') + (it.patientId ? ' · ' + it.patientId : '')) : 'No patient involved') +
+      kv('Patient', it.patientInvolved === 'Yes' ? (it.patientId ? 'Hosp. no. ' + it.patientId : 'Patient involved') : 'No patient involved') + kv('Who was involved', it.whoInvolved || '—') + kv('Who was informed', it.whoInformed || '—') +
       kv('Related result', it.fileName) +
       kv('What happened', it.description) + kv('Immediate action', it.immediateAction) +
       kv('Persons involved / witnesses', it.persons) + kv('Supervisor informed', it.supervisor) +
@@ -2479,7 +2505,8 @@
         row('Reported by', o.rname + ' (' + o.position + ', ' + o.unit + ')') + row('Date submitted', when(o.submitted)) +
         row('Date / time of event', o.eventDate + (o.eventTime ? ' ' + o.eventTime : '')) + row('Location', o.location) +
         row('Type', o.type) + row('Category', o.category) + row('Reported outcome', o.reportedSeverity) +
-        row('Patient', o.patientInvolved === 'Yes' ? (o.patientName || '') + (o.patientId ? ' · ' + o.patientId : '') : 'None') +
+        row('Patient', o.patientInvolved === 'Yes' ? (o.patientId ? 'Hosp. no. ' + o.patientId : 'Patient involved') : 'None') +
+        row('Who was involved', o.whoInvolved || '—') + row('Who was informed', o.whoInformed || '—') + (o.harmDetail ? row('Harm', o.harmDetail) : '') +
         (o.fileName ? row('Related result', o.fileName) : '') +
         row('What happened', o.description) + row('Immediate action', o.immediateAction) +
         row('Persons involved / witnesses', o.persons) + row('Supervisor informed', o.supervisor)) +
