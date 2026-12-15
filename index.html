@@ -834,6 +834,7 @@
         </div>
         <label class="crit"><input type="checkbox" id="icConfirm"><span>I confirm this report is factual and accurate to the best of my knowledge.</span></label>
         <button class="btn" id="icBtn" onclick="submitInc()">Submit report</button>
+        <button class="btn alt" onclick="capaPrintF16({}, {})">🖨 Print blank form</button>
         <div id="icMsg" class="msg"></div>
       </div>
 
@@ -2401,7 +2402,7 @@
           '<div class="row2"><button class="btn alt" data-act="reopen">Reopen record</button></div>'
         : '<div class="row2"><select data-status>' + optHtml(M.statuses, it.status) + '</select>' +
           '<button class="btn" data-act="save">Save</button></div><div class="d" data-next></div>') +
-      '<div class="row2"><button class="btn alt" data-act="print">🖨 Print record</button><button class="btn alt" data-act="hist">History</button></div>' +
+      '<div class="row2"><button class="btn alt" data-act="print">🖨 Print F16</button><button class="btn alt" data-act="printcapa">🖨 Print full CAPA record</button><button class="btn alt" data-act="hist">History</button></div>' +
       '<div class="msg" data-msg></div><div class="hist hidden" data-hist></div>';
     el.appendChild(box);
 
@@ -2449,7 +2450,8 @@
       var b = e.target.closest('[data-act]'); if (!b) return;
       var act = b.getAttribute('data-act');
       if (act === 'file') return openFile({ id: it.fileId, name: it.fileName });
-      if (act === 'print') return capaPrint(it, collect());
+      if (act === 'print') return capaPrintF16(it, collect());
+      if (act === 'printcapa') return capaPrint(it, collect());
       if (act === 'hist') {
         var h = q('[data-hist]');
         if (!h.classList.contains('hidden')) { h.classList.add('hidden'); return; }
@@ -2487,6 +2489,59 @@
   }
 
   // ---------- printable record ----------
+  /* SQMO-F16 Incident Report Form, filled from a record (or blank when it is called with {}). */
+  function capaPrintF16(it, d) {
+    var M = CAPAM || {}, o = {}; for (var k in (it || {})) o[k] = it[k]; for (var j in (d || {})) o[j] = d[j];
+    var c = capaConf(), code = c.formRef ? c.formRef : (c.formCode || 'SQMO-F16');
+    var box = function (on, label) { return '<span class="cb">' + (on ? '☒' : '☐') + '</span> ' + esc(label); };
+    var list = function (items, on) { return items.map(function (x) { return box(on === x, x); }).join('<br>'); };
+    var types = (M.types && M.types.length) ? M.types : ['Patient care', 'Staff or visitor', 'Facility or equipment', 'Records, property or money', 'P&P not followed', 'Other'];
+    var sevs = (M.severities && M.severities.length) ? M.severities : ['Near miss', 'Reached the person (no harm)', 'Harm'];
+    var inv = (o.whoInvolved || '').split(', '), inf = (o.whoInformed || '');
+    var yesNo = function (v) { return v === 'Yes' ? '☒ Yes &nbsp; ☐ No' : v === 'No' ? '☐ Yes &nbsp; ☒ No' : '☐ Yes &nbsp; ☐ No'; };
+    var row = function (a, b) { return '<tr><th>' + esc(a) + '</th><td>' + (b || '') + '</td></tr>'; };
+    var tbl = function (rows) { return '<table>' + rows + '</table>'; };
+    var html =
+      '<div class="printbar noprint"><button class="btn" onclick="window.print()">🖨 Print</button></div>' +
+      '<div class="printdoc f16"><div class="ph"><div><h2>' + esc(c.title || 'Incident Report Form') + '</h2>' +
+        '<div>' + esc(CONF.appName || '') + '</div></div>' +
+        '<div style="text-align:right"><b>' + esc(code) + '</b>' + (c.rev ? ' Rev. ' + esc(c.rev) : '') +
+        (o.ref ? '<br>Ref. ' + esc(o.ref) : '') + '</div></div>' +
+      '<p class="conf">Confidential: do not file in the patient\'s chart. Send to the SQMO within the shift. Reporting in good faith is never a ground for disciplinary action.</p>' +
+      '<h3>Part 1. The incident (filled out by the person reporting)</h3>' + tbl(
+        row('Date of the incident', esc(o.eventDate || '') ) + row('Time', esc(o.eventTime || '')) +
+        row('Section', esc(o.unit || '')) + row('Exact place', esc(o.location || '')) +
+        row('Type of incident', types.map(function (x) { return box(o.type === x, x); }).join('<br>')) +
+        row('Who was involved', ['Patient', 'Staff', 'Visitor', 'Other'].map(function (x) { return box(inv.indexOf(x) !== -1, x); }).join(' &nbsp; ')) +
+        row("Patient's hospital number (no names)", esc(o.patientId || '')) +
+        row('What happened (facts only)', esc(o.description || '')) +
+        row('Harm', sevs.map(function (x) { return box(o.reportedSeverity === x, x); }).join('<br>')) +
+        row('If there was harm, describe it', esc(o.harmDetail || '')) +
+        row('What was done right away', esc(o.immediateAction || '')) +
+        row('Who was informed', ['Section head', 'Officer of the day', 'Attending physician', 'Others'].map(function (x) { return box(inf.indexOf(x) !== -1, x); }).join(' &nbsp; ') + (o.whoInformed && inf.indexOf('Others') !== -1 ? ' — ' + esc(o.whoInformed.replace(/^.*Others/, '').replace(/^ \(|\)$/g, '')) : '')) +
+        row('Other persons involved / witnesses', esc(o.persons || '')) +
+        row('Reported by (name and position)', esc((o.rname || '') + (o.position ? ' — ' + o.position : ''))) +
+        row('Date reported', esc(o.submitted ? when(o.submitted) : ''))) +
+      '<h3>Part 2. For the SQMO and the validating office</h3>' + tbl(
+        row('Reference no.', esc(o.ref || '')) + row('Date logged', esc(o.logged || '')) +
+        row('Requirement not met?', '☐ No: not a nonconformity &nbsp; ☐ Yes: a nonconformity') +
+        row('NCAR no., if a nonconformity', esc(o.ncarNo || '')) +
+        row('Serious incident?', yesNo(o.serious) + ' &nbsp; (Yes: root cause analysis under the CQI order)') +
+        row('Outside report needed', '☐ None &nbsp; ☐ FDA (adverse drug reaction) &nbsp; ☐ NPC (personal data breach) &nbsp; ☐ Other: ' + esc(o.outsideReport || '')) +
+        row('Validated by (Patient Safety, IPC or the QMR)', '<br><br>Name and signature &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Date')) +
+      '<p style="margin-top:14px;font-size:11px;color:#555">Printed ' + esc(new Date().toLocaleString()) + ' from ' + esc(CONF.appName || 'the portal') +
+        '. The electronic record in the portal is the controlled copy.</p></div>';
+    var body = $('vBody');
+    if (!o.ref) {   // blank form from the report page
+      $('vTitle').textContent = 'Incident Report Form';
+    } else {
+      $('vTitle').textContent = o.ref;
+    }
+    $('dl').classList.add('hidden');
+    body.className = 'body pdf'; body.innerHTML = html;
+    $('viewer').style.display = 'block';
+  }
+
   function capaPrint(it, d) {
     var M = CAPAM, o = {}; for (var k in it) o[k] = it[k]; for (var j in d) o[j] = d[j];
     var lab = function (list, n) { return n ? n + ' – ' + list[n - 1] : ''; };
