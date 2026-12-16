@@ -428,6 +428,10 @@
   .hubnav::-webkit-scrollbar { display:none; }
   .hubnav button { width:auto; margin:0 0 -1px; padding:9px 14px; border:0; border-bottom:3px solid transparent; background:none; color:var(--muted, #666); font:inherit; font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap; flex:0 0 auto; }
   .hubnav button.on { color:var(--brand); border-bottom-color:var(--brand); }
+  .hubnav .hubalias, .hubnav .hubsrc { display:none !important; }   /* v89: Leaves + Grievances live under HR, Client feedback under QMS */
+  .hrsw { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 12px; padding-bottom:10px; border-bottom:1px dashed var(--line); }
+  .hrsw button { width:auto; margin:0; padding:7px 14px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14.5px; font-weight:700; cursor:pointer; }
+  .hrsw button.on { border-color:var(--brand); box-shadow:inset 0 -3px 0 var(--brand); }
   /* v87: on computers the Staff Hub tabs wrap onto a second line instead of hiding off the edge (a mouse cannot swipe) */
   @media (min-width:641px) { .hubnav { flex-wrap:wrap; overflow-x:visible; } .ptabs2 { flex-wrap:wrap; overflow-x:visible; } }
   .hubnav.dragging, .ptabs2.dragging { cursor:grabbing; user-select:none; }
@@ -607,11 +611,12 @@
     <nav id="hubNav" class="hubnav hidden" role="tablist" aria-label="Staff Hub sections">
       <button type="button" role="tab" data-tab="dash" class="hidden" onclick="tabGo('dash')">📊 TAT</button>
       <button type="button" role="tab" data-tab="ar" class="hidden" onclick="tabGo('ar')">📄 Accomplishment</button>
-      <button type="button" role="tab" data-tab="leave" class="hidden" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
-      <button type="button" role="tab" data-tab="grv" class="hidden" onclick="tabGo('grv')">📝 Grievances<span id="grBadge" class="badge hidden"></span></button>
+      <button type="button" role="tab" data-tab="hr" data-alias="leave grv" class="hidden" onclick="tabGo('hr')">🧑‍💼 HR<span id="hrBadge" class="badge hidden"></span></button>
+      <button type="button" data-tab="leave" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
+      <button type="button" data-tab="grv" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('grv')">📝 Grievances<span id="grBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="cal" class="hidden" onclick="tabGo('cal')">📅 Radio Calendar</button>
-      <button type="button" role="tab" data-tab="fb" class="hidden" onclick="tabGo('fb')">💬 Client feedback<span id="fbBadge" class="badge hidden"></span></button>
-      <button type="button" role="tab" data-tab="qms" class="hidden" onclick="tabGo('qms')">🗂 QMS<span id="qmsBadge" class="badge hidden"></span></button>
+      <button type="button" data-tab="fb" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('fb')">💬 Client feedback<span id="fbBadge" class="badge hidden"></span></button>
+      <button type="button" role="tab" data-tab="qms" data-alias="qms fb" class="hidden" onclick="tabGo('qms')">🗂 QMS<span id="qmsAllBadge" class="badge hidden"></span><span id="qmsBadge" class="badge hidden hubsrc"></span></button>
     </nav>
     <div id="tabPolicy" class="policy hidden"></div>
     <div id="panels" class="panels">
@@ -1145,15 +1150,13 @@
       <div class="lvnav" id="qmsNav" role="tablist" aria-label="QMS sections"></div>
       <div id="qmsBody"><p class="sub">Loading…</p></div>
     </div>
-    <div id="fbCard" class="card panel pnl toff" data-panel="fb" data-tabs="fb" data-title="💬 Client feedback">
-      <div class="lvnav" id="fbNav" role="tablist" aria-label="Client feedback sections"></div>
-      <div id="fbBody"><p class="sub">Loading…</p></div>
-    </div>
     <div id="grCard" class="card panel pnl toff" data-panel="grv" data-tabs="grv" data-title="📝 Grievances">
+      <div class="hrsw hidden" data-hrsw></div>
       <div class="lvnav" id="grNav" role="tablist" aria-label="Grievance sections"></div>
       <div id="grBody"><p class="sub">Loading…</p></div>
     </div>
     <div id="lvCard" class="card panel pnl toff" data-panel="leave" data-tabs="leave" data-title="🗓 Leaves">
+      <div class="hrsw hidden" data-hrsw></div>
       <div class="lvnav" id="lvNav" role="tablist" aria-label="Leave sections"></div>
       <div id="lvBody"><p class="sub">Loading…</p></div>
     </div>
@@ -1600,7 +1603,7 @@
     if (v === 'ctq') loadCtQ();
   }
 
-  function setMsg(id, text, ok) { var m = $(id); m.textContent = text || ''; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+  function setMsg(id, text, ok) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg ' + (ok ? 'ok' : 'err'); }   // the screen may have changed while waiting
 
   function submitReq() {
     var b = $('nBtn'); b.disabled = true; setMsg('nMsg', '');
@@ -2783,6 +2786,8 @@
       '<label>Retention period</label>' + inp('retention', d.retention) +
       '<label>Disposition</label>' + inp('disposition', d.disposition) +
       '<label>Remarks</label>' + inp('remarks', d.remarks) +
+      '<label>Holders of controlled copies <span class="hint">(SQMO-F03)</span></label>' + inp('holders', d.holders) +
+      '<div class="grid2"><div><label>Under revision</label>' + sel('underRev', ['No', 'Yes'], d.underRevTxt || 'No') + '<span class="hint">Shown as “Under revision” on the master list; cleared when the new revision is issued</span></div><div></div></div>' +
       (d.flag ? '<label class="crit"><input type="checkbox" data-clear><span>Clear the flag "' + esc(d.flag) + '" (checked, no new revision needed)</span></label>' : '') +
       (active ? '<div class="row2"><button class="btn" data-act="save">Save details</button></div>' : '') +
       (active && d.flag.indexOf('Source updated') !== -1
@@ -3545,7 +3550,7 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], admin: ['adm'] }, SITE = null;   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['dash', 'ar', 'leave', 'grv', 'cal', 'fb', 'qms'];   // 👥 Staff Hub sub-tabs (v63)
+  var HUB = ['dash', 'ar', 'leave', 'grv', 'cal', 'qms'];   // 👥 Staff Hub sub-tabs (v63)
   /* v87: narrow window with a mouse: the wheel and click-and-drag also scroll the tab strips sideways */
   function hScrollable(el) {
     if (!el || el._hs) return; el._hs = 1;
@@ -3564,6 +3569,17 @@
   function hubBadge() {
     var n = ['lvBadge', 'grBadge', 'fbBadge', 'qmsBadge'].reduce(function (a, id) { var e = $(id); return a + (e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0); }, 0), b = $('hubBadge');
     if (b) { b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+    var num = function (id) { var e = $(id); return e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0; }, put = function (id, v) { var e = $(id); if (e) { e.textContent = v || ''; e.classList.toggle('hidden', !v); } };
+    put('hrBadge', num('lvBadge') + num('grBadge')); put('qmsAllBadge', num('qmsBadge') + num('fbBadge'));
+  }
+  /** v89: Leaves and Grievances share the HR tab – a switch at the top of each */
+  function hrSwDraw(cur) {
+    var both = hubOk('leave') && hubOk('grv'), num = function (id) { var e = $(id); return e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0; };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hrsw]'), function (el) {
+      el.classList.toggle('hidden', !both);
+      el.innerHTML = [['leave', '🗓 Leaves', num('lvBadge')], ['grv', '📝 Grievances', num('grBadge')]].map(function (x) {
+        return '<button type="button" class="' + (x[0] === cur ? 'on' : '') + '" onclick="tabGo(\'' + x[0] + '\')">' + x[1] + (x[2] ? ' <span class="badge">' + x[2] + '</span>' : '') + '</button>'; }).join('');
+    });
   }
   function tabHasChips(g) { return Array.prototype.some.call(document.querySelectorAll('#schedCard .tgroup[data-g="' + g + '"] .chip'), function (c) { return !c.classList.contains('hidden'); }); }
   /** Which tabs this person gets (called at login and again when the startup info arrives). */
@@ -3577,7 +3593,8 @@
     tabVis('grv', !SITE && !!(GRB && GRB.on));
     tabVis('cal', !SITE && !!CAL_URL);
     tabVis('fb', !SITE && !!FBB);
-    tabVis('qms', !SITE && !!QMB);
+    tabVis('qms', !SITE && (!!QMB || !!FBB));
+    tabVis('hr', !SITE && (!!(LVB && LVB.on) || !!(GRB && GRB.on)));
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
     tabVis('admin', !SITE && (IS_ADMIN || ACC_ON || tabHasChips('adm')));
@@ -3601,12 +3618,16 @@
       var last = ''; try { last = sessionStorage.getItem('hub_sub') || ''; } catch (e) {}
       t = hubOk(last) ? last : (HUB.filter(hubOk)[0] || 'viewer');
     }
+    if (t === 'hr') { var hl = ''; try { hl = sessionStorage.getItem('hr_sub') || ''; } catch (e) {} t = (hl && hubOk(hl)) ? hl : (hubOk('leave') ? 'leave' : 'grv'); }
+    if (t === 'fb') { QMV = 'fb'; t = 'qms'; }   // client feedback is a section of QMS
+    if (t === 'leave' || t === 'grv') { try { sessionStorage.setItem('hr_sub', t); } catch (e) {} }
     var btn = tabBtn(t);
     if (!btn || btn.classList.contains('hidden')) t = 'viewer';
     var inHub = HUB.indexOf(t) !== -1;
     if (inHub) { try { sessionStorage.setItem('hub_sub', t); } catch (e) {} }
     $('hubNav').classList.toggle('hidden', !inHub);
-    Array.prototype.forEach.call(document.querySelectorAll('#hubNav button'), function (b) { var on = b.getAttribute('data-tab') === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    Array.prototype.forEach.call(document.querySelectorAll('#hubNav button'), function (b) { var on = b.getAttribute('data-tab') === t || (b.getAttribute('data-alias') || '').split(' ').indexOf(t) !== -1; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    if (t === 'leave' || t === 'grv') hrSwDraw(t);
     var changed = TAB !== t; TAB = t;
     try { sessionStorage.setItem('portal_tab', t); } catch (e) {}
     document.body.setAttribute('data-tab', t);
@@ -3632,7 +3653,6 @@
     if (t === 'admin' && IS_ADMIN) $('cfgCard').classList.remove('hidden');
     if (t === 'admin' && ACC_ON) accOpen();
     if (t === 'cal') calOpen();
-    if (t === 'fb') fbOpenTab();
     if (t === 'qms') qmsOpen();
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
@@ -3653,12 +3673,14 @@
     run('qmsMeta', token).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      QMM = r; var nav = [['tasks', 'My tasks']];
+      QMM = r; var nav = r.role.outside ? [] : [['tasks', 'My tasks']];
       if (r.role.view) nav.push(['f01', '📋 F01 monitoring']);
-      nav.push(['f06', '🗓 F06 meetings']);
+      if (!r.role.outside) { nav.push(['f06', '🗓 F06 meetings']); nav.push(['f02', '🔁 F02 changes']); }
+      if (r.role.view) nav.push(['f03', '📚 F03 master list']);
       if (r.role.view) nav.push(['qo', '🎯 Objectives']);
+      if (FBB) nav.push(['fb', '💬 Client feedback']);
       $('qmsNav').innerHTML = nav.map(function (x) { return '<button type="button" data-v="' + x[0] + '" onclick="qmsShow(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
-      qmsShow(nav.some(function (x) { return x[0] === QMV; }) ? QMV : 'tasks');
+      qmsShow(nav.some(function (x) { return x[0] === QMV; }) ? QMV : nav[0][0]);
     }).catch(function (e) { $('qmsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
   /** refresh the people / task lists in the background, without redrawing the screen */
@@ -3670,6 +3692,9 @@
     if (v === 'f01') return qmF01(QMF && QMF.sub ? QMF.sub.month : (QMM.lastMonth < QMM.start ? QMM.start : QMM.lastMonth));
     if (v === 'f06') return qmF06List();
     if (v === 'qo') return qmQo();
+    if (v === 'f02') return qmF02List();
+    if (v === 'f03') return qmF03();
+    if (v === 'fb') { $('qmsBody').innerHTML = '<div class="lvnav" id="fbNav" role="tablist" aria-label="Client feedback sections"></div><div id="fbBody"><p class="sub">Loading…</p></div>'; FBH = null; return fbOpenTab(); }
     qmTasks();
   }
   function qmPrint(id) {
@@ -3694,6 +3719,8 @@
     }
     if (r.toReview && r.toReview.length) h += '<h3 class="qmgt">For your review (Division Head)</h3>' + r.toReview.map(function (x) {
       return '<div class="req"><div class="rh"><b>F01 – ' + esc(x.label) + '</b></div><button type="button" class="btn" style="width:auto" onclick="qmF01(\'' + esc(x.month) + '\', true)">Open and review</button></div>'; }).join('');
+    var f2 = (r.f02 || []).filter(function (x) { return (x.mine && x.status === 'Returned') || (r.role.sign && x.status === 'Submitted'); });
+    if (f2.length) h += '<h3 class="qmgt">Change proposals</h3>' + f2.map(function (x) { return '<div class="req"><div class="rh"><b>' + esc(x.title) + '</b><span class="pill">' + esc(QM2_ST[x.status]) + '</span></div><button type="button" class="btn alt" style="width:auto" onclick="QMV=\'f02\';qmF02Open(\'' + esc(x.id) + '\')">Open</button></div>'; }).join('');
     h += '<h3 class="qmgt">Meetings to confirm</h3>' + (r.attend.length ? r.attend.map(function (x) {
       return '<div class="req"><div class="rh"><b>' + (x.type === 'orientation' ? 'Orientation: ' + esc(x.title) : 'Monthly section meeting') + '</b><span class="d">' + esc(x.date) + '</span></div>' +
         '<div class="d">You are listed as present. Confirming here takes the place of your signature on SQMO-F06.</div><button type="button" class="btn" style="width:auto" onclick="qmAttend(\'' + esc(x.id) + '\', this)">✓ I attended</button></div>'; }).join('') : '<p class="sub">Nothing to confirm.</p>');
@@ -3921,6 +3948,126 @@
         box.value = 'In ' + r.label + ': ' + (f.inc ? f.inc.value + ' incident(s) reported' : 'incidents: not available') + '; ' + (f.crit ? f.crit.value + ' critical finding(s) recorded' : '') + (f.cmp ? '; ' + f.cmp.n + ' client complaint(s), ' + (f.cmp.value === null ? '–' : f.cmp.value + '%') + ' replied on time' : '') + '. (Counts only – no names.)';
       }
     });
+  }
+
+
+  /* ---- F02 change review ---- */
+  var QM2 = null, QM2_ST = { Draft: 'Draft', Submitted: 'With the Head', Returned: 'Returned to you', Endorsed: 'With the QMS Core Team', Decided: 'Approved – follow-up', Closed: 'Closed', Disapproved: 'Disapproved', Withdrawn: 'Withdrawn' };
+  function qmF02List() {
+    var r = QMM, list = r.f02 || [];
+    var h = '<div class="qmsbar"><button type="button" class="btn" onclick="qmF02Edit(null)">＋ Propose a change</button></div><p class="sub" style="margin:0 0 8px">SQMO-F02 (HO 01). Anyone in the section can propose a change; the Head of Radiology endorses it to the QMS Core Team.</p>';
+    h += list.length ? list.map(function (x) {
+      return '<button type="button" class="req" style="display:block;width:100%;text-align:left;cursor:pointer" onclick="qmF02Open(\'' + esc(x.id) + '\')"><div class="rh"><b>' + esc(x.title || '(no description)') + '</b><span class="pill">' + esc(QM2_ST[x.status] || x.status) + '</span></div>' +
+        '<div class="d">' + esc(x.by) + (x.mine ? ' (you)' : '') + ' · ' + esc(new Date(x.at).toLocaleDateString()) + '</div></button>'; }).join('') : '<p class="sub">No change proposals yet.</p>';
+    $('qmsBody').innerHTML = h;
+  }
+  function qmF02Open(id) {
+    $('qmsBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('qmsGet', token, id).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      QM2 = r; var o = r.sub;
+      if ((o.mine && ['Draft', 'Returned'].indexOf(o.status) !== -1)) qmF02Edit(o); else qmF02View();
+    });
+  }
+  var QM2_AFF = ['Services', 'P&Ps and other documents', 'Information systems', 'Facilities and equipment', 'Staff, roles and responsibilities', 'Organizational structure', 'Others'];
+  function qmF02Edit(o) {
+    var p = o ? o.data.p1 : { affects: [] }, id = o ? o.id : '';
+    $('qmsBody').innerHTML = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF02List()">← Changes</button></div>' +
+      (o && o.data.returned ? '<p class="msg err">Returned by ' + esc(o.data.returned.by) + ': ' + esc(o.data.returned.note) + '</p>' : '') +
+      '<h3 style="margin:0 0 4px">Part 1 – Proposal</h3><p class="sub">Do not write patient names or details.</p>' +
+      '<label>Description of the change *</label><textarea id="q2Desc" rows="3" maxlength="2000">' + esc(p.description || '') + '</textarea>' +
+      '<label>Purpose of the change *</label><textarea id="q2Purp" rows="2" maxlength="1500">' + esc(p.purpose || '') + '</textarea>' +
+      '<label>What it will affect *</label><div class="qmatt">' + QM2_AFF.map(function (x) { return '<label><input type="checkbox" data-aff="' + esc(x) + '"' + ((p.affects || []).indexOf(x) !== -1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
+      '<input type="text" id="q2Oth" maxlength="200" placeholder="If Others: what?" value="' + esc(p.affectsOther || '') + '">' +
+      '<div class="grid2"><div><label>Target date</label><input type="date" id="q2Tgt" value="' + esc(p.target || '') + '"></div><div><label>Supporting documents attached</label><input type="text" id="q2Sup" maxlength="600" value="' + esc(p.supporting || '') + '" placeholder="e.g. draft P&P, quotation"></div></div>' +
+      '<div class="qmsbar" style="margin-top:12px"><button type="button" class="btn alt" onclick="qmF02Save(\'' + esc(id) + '\', false)">💾 Save draft</button><button type="button" class="btn" onclick="qmF02Save(\'' + esc(id) + '\', true)">📨 Submit to the Head</button>' +
+      (id ? '<button type="button" class="btn alt" onclick="qmF02Do(\'withdraw\')">Withdraw</button>' : '') + '</div><div class="msg" id="qmMsg"></div>';
+    if (o) QM2 = { sub: o };
+  }
+  function qmF02Save(id, submit) {
+    var d = { description: $('q2Desc').value, purpose: $('q2Purp').value, affects: Array.prototype.filter.call(document.querySelectorAll('[data-aff]'), function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-aff'); }),
+      affectsOther: $('q2Oth').value, target: $('q2Tgt').value, supporting: $('q2Sup').value };
+    setMsg('qmMsg', 'Saving…', true);
+    run('qmsF02Save', token, id, d).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) return setMsg('qmMsg', r.msg);
+      QM2 = { sub: r.sub };
+      if (!submit) { setMsg('qmMsg', r.msg, true); qmsMetaBg(); return qmF02Edit(r.sub); }
+      return run('qmsF02Act', token, r.sub.id, 'submit').then(function (x) { if (!x.ok) return setMsg('qmMsg', x.msg); qmsOpen(true); setTimeout(function () { qmsShow('f02'); }, 700); });
+    }).catch(function (e) { setMsg('qmMsg', 'Not saved: ' + ((e && e.message) || e)); });
+  }
+  function qmF02View() {
+    var o = QM2.sub, d = o.data, p1 = d.p1 || {}, p2 = d.p2, p3 = d.p3, p4 = d.p4, R = QMM.role, kv = function (k, v) { return '<div><label>' + esc(k) + '</label><div class="fbsum">' + esc(v || '—') + '</div></div>'; };
+    var h = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF02List()">← Changes</button><button type="button" class="btn alt" onclick="qmPrint(\'' + esc(o.id) + '\')">🖨 Print F02</button></div>' +
+      '<h3 style="margin:0">' + esc((p1.description || '').split('\n')[0]) + '</h3><p class="sub">Proposed by ' + esc(o.preparedName) + ' · ' + esc(new Date(o.preparedAt).toLocaleDateString()) + ' · <b>' + esc(QM2_ST[o.status] || o.status) + '</b>' + (o.signedName ? ' · endorsed by ' + esc(o.signedName) : '') + '</p>' +
+      '<div class="qmrow"><b>Part 1 – Proposal</b><div class="g2">' + kv('Description', p1.description) + kv('Purpose', p1.purpose) + kv('Affects', (p1.affects || []).join(', ') + (p1.affectsOther ? ' (' + p1.affectsOther + ')' : '')) + kv('Target date', p1.target) + kv('Supporting documents', p1.supporting) + '</div></div>';
+    if (p2) h += '<div class="qmrow"><b>Part 2 – QMS Core Team review</b><div class="g2">' + kv('Risks and opportunities', p2.risks) + kv('Resources needed', p2.resources) + kv('Recommendation', p2.recommendation) + kv('Reviewed by (QMR)', (p2.qmr || '') + ' ' + (p2.date || '')) + '</div>' + (p2.actions || []).map(function (a) { return '<div class="d">• ' + esc(a.action) + ' – ' + esc(a.resp) + (a.target ? ' by ' + esc(a.target) : '') + '</div>'; }).join('') + '</div>';
+    if (p3) h += '<div class="qmrow"><b>Part 3 – Decision</b><div class="g2">' + kv('Decision', p3.decision) + kv('Medical Center Chief', (p3.mcc || '') + ' ' + (p3.date || '')) + kv('Conditions or remarks', p3.conditions) + '</div></div>';
+    if (p4) h += '<div class="qmrow"><b>Part 4 – Follow-up</b><div class="g2">' + kv('Actions completed?', p4.completed + (p4.open ? ' – open: ' + p4.open : '')) + kv('Verified by (Deputy QMR)', (p4.verifiedBy || '') + ' ' + (p4.date || '')) + '</div></div>';
+    var b = '';
+    if (o.status === 'Submitted' && R.sign) b += '<button type="button" class="btn" onclick="qmF02Do(\'endorse\')">✍ Endorse and send to the Deputy QMR</button><button type="button" class="btn alt" onclick="qmF02Box(\'return\')">Return to the proposer…</button><button type="button" class="btn alt" onclick="qmF02Edit(QM2.sub)">Edit Part 1</button>';
+    if (o.status === 'Submitted' && o.mine) b += '<button type="button" class="btn alt" onclick="qmF02Do(\'withdraw\')">Withdraw</button>';
+    if (['Endorsed', 'Decided'].indexOf(o.status) !== -1 && R.prepare) b += '<button type="button" class="btn alt" onclick="qmF02Box(\'review\')">' + (p2 ? 'Edit' : 'Record') + ' Part 2 – review…</button>';
+    if (o.status === 'Endorsed' && R.prepare && p2) b += '<button type="button" class="btn alt" onclick="qmF02Box(\'decide\')">Record Part 3 – decision…</button>';
+    if (o.status === 'Decided' && R.prepare) b += '<button type="button" class="btn alt" onclick="qmF02Box(\'followup\')">Record Part 4 – follow-up…</button>';
+    h += '<div class="qmsbar" style="margin-top:10px">' + b + '</div><div id="qmBox"></div><div class="msg" id="qmMsg"></div>';
+    $('qmsBody').innerHTML = h;
+  }
+  function qmF02Box(k) {
+    var d = QM2.sub.data, p2 = d.p2 || {}, h = '<div class="fbedit">';
+    if (k === 'return') h += '<label>What needs to change? *</label><textarea id="q2N" rows="2" maxlength="600"></textarea>';
+    if (k === 'review') h += '<p class="sub">From the QMS Core Team\'s reply.</p><label>Risks and opportunities</label><textarea id="q2R" rows="2">' + esc(p2.risks || '') + '</textarea><label>Resources needed</label><textarea id="q2S" rows="2">' + esc(p2.resources || '') + '</textarea>' +
+      '<label>Actions needed (one per line: action | responsible | yyyy-mm-dd)</label><textarea id="q2A" rows="3">' + esc((p2.actions || []).map(function (a) { return [a.action, a.resp, a.target].join(' | '); }).join('\n')) + '</textarea>' +
+      '<div class="grid2"><div><label>Recommendation *</label><select id="q2C"><option value="">—</option>' + qmOpts(QM2.rec || ['Approve', 'Approve with conditions', 'Do not approve'], p2.recommendation || '') + '</select></div><div><label>Reviewed by (QMR)</label><input type="text" id="q2Q" maxlength="80" value="' + esc(p2.qmr || '') + '"></div><div><label>Date *</label><input type="date" id="q2D" value="' + esc(p2.date || '') + '"></div></div>';
+    if (k === 'decide') h += '<div class="grid2"><div><label>Decision of the Medical Center Chief *</label><select id="q2C"><option value="">—</option>' + qmOpts(QM2.dec || ['Approved', 'Approved with conditions', 'Disapproved'], '') + '</select></div><div><label>Medical Center Chief</label><input type="text" id="q2Q" maxlength="80"></div><div><label>Date *</label><input type="date" id="q2D"></div></div><label>Conditions or remarks</label><textarea id="q2R" rows="2"></textarea>';
+    if (k === 'followup') h += '<div class="grid2"><div><label>Actions completed?</label><select id="q2C"><option>No</option><option>Yes</option></select></div><div><label>Verified by (Deputy QMR)</label><input type="text" id="q2Q" maxlength="80"></div><div><label>Date</label><input type="date" id="q2D"></div></div><label>Open actions (if not yet completed)</label><textarea id="q2R" rows="2"></textarea>';
+    h += '<button type="button" class="btn" style="width:auto" onclick="qmF02Do(\'' + k + '\', true)">Save</button></div>';
+    $('qmBox').innerHTML = h;
+  }
+  function qmF02Do(k, fromBox) {
+    var p = {}, v = function (id) { return $(id) ? $(id).value : ''; };
+    if (k === 'return') p = { note: v('q2N') };
+    if (k === 'review') p = { risks: v('q2R'), resources: v('q2S'), recommendation: v('q2C'), qmr: v('q2Q'), date: v('q2D'), actions: v('q2A').split('\n').map(function (l) { var x = l.split('|'); return { action: (x[0] || '').trim(), resp: (x[1] || '').trim(), target: (x[2] || '').trim() }; }) };
+    if (k === 'decide') p = { decision: v('q2C'), mcc: v('q2Q'), date: v('q2D'), conditions: v('q2R') };
+    if (k === 'followup') p = { completed: v('q2C'), verifiedBy: v('q2Q'), date: v('q2D'), open: v('q2R') };
+    if (k === 'withdraw' && !confirm('Withdraw this proposal?')) return;
+    if (k === 'endorse' && !confirm('Endorse this change? It is emailed to the Deputy QMR for the QMS Core Team.')) return;
+    run('qmsF02Act', token, QM2.sub.id, k, p).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) return setMsg('qmMsg', r.msg);
+      if (k === 'withdraw') { qmsOpen(true); setTimeout(function () { qmsShow('f02'); }, 700); return; }
+      QM2.sub = Object.assign(r.sub, { mine: QM2.sub.mine }); qmF02View(); setMsg('qmMsg', r.msg, true); qmsMetaBg(); qmsBadgeRefresh();
+    });
+  }
+
+  /* ---- F03 master list ---- */
+  function qmF03() {
+    $('qmsBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('qmsF03', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      var h = '<p class="sub" style="margin:0 0 8px">SQMO-F03, built from the Document control register (Admin → Document control). To change a line, edit the document there – holders and “under revision” included.</p>' +
+        '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF03Print()">🖨 Print F03</button>' + (r.canSend ? '<button type="button" class="btn" onclick="qmF03Send(this)">📤 Send to Document Control</button>' : '') + '</div>' +
+        '<p class="sub">' + (r.lastSent ? 'Last sent ' + esc(new Date(r.lastSent).toLocaleString()) + (r.changed ? ' · <b>changed since then</b>' : ' · no change since then') : 'Not sent yet.') + ' Sent automatically on the 1st of the month when it changed.' + (r.docSet ? '' : ' <b class="err">Set the Document Control email (POST_DOCCTRL).</b>') + '</p>' +
+        '<div class="dscroll"><table class="fbtab"><tr><th>No.</th><th>Code</th><th>Title</th><th>Type</th><th>Owner</th><th>Rev.</th><th>Effective</th><th>Holders</th><th>Location</th><th>Status</th></tr>' +
+        (r.rows.length ? r.rows.map(function (x) { return '<tr><td>' + x.no + '</td><td>' + esc(x.code) + '</td><td>' + esc(x.title) + '</td><td>' + esc(x.type) + '</td><td>' + esc(x.owner) + '</td><td>' + esc(x.rev) + '</td><td>' + esc(x.effective) + '</td><td>' + esc(x.holders) + '</td><td>' + esc(x.location) + '</td><td>' + esc(x.status) + '</td></tr>'; }).join('') : '<tr><td colspan="10">No documents registered yet.</td></tr>') +
+        '</table></div><div class="msg" id="qmMsg"></div>';
+      QM3 = r; $('qmsBody').innerHTML = h;
+    });
+  }
+  var QM3 = null;
+  function qmF03Print() {
+    var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
+    var e = function (s) { return esc(s == null ? '' : String(s)); };
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>SQMO-F03</title><style>body{font-family:Arial,sans-serif;font-size:10px;margin:16px}h1{font-size:15px;text-align:center;margin:0 0 2px}p{text-align:center}table{border-collapse:collapse;width:100%}th,td{border:1px solid #444;padding:4px;text-align:left;vertical-align:top}th{background:#dcebf3}</style></head><body>' +
+      '<h1>MASTER LIST OF DOCUMENTS</h1><p>Status: Current; Under revision; Obsolete. · as of ' + e(new Date().toISOString().slice(0, 10)) + '</p><table><tr><th>No.</th><th>Document Code</th><th>Title</th><th>Type</th><th>Owner (Section or Office)</th><th>Revision No.</th><th>Effective Date</th><th>Holders of Controlled Copies</th><th>Location of the Approved Copy</th><th>Status</th></tr>' +
+      QM3.rows.map(function (x) { return '<tr><td>' + x.no + '</td><td>' + e(x.code) + '</td><td>' + e(x.title) + '</td><td>' + e(x.type) + '</td><td>' + e(x.owner) + '</td><td>' + e(x.rev) + '</td><td>' + e(x.effective) + '</td><td>' + e(x.holders) + '</td><td>' + e(x.location) + '</td><td>' + e(x.status) + '</td></tr>'; }).join('') + '</table></body></html>');
+    w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 400);
+  }
+  function qmF03Send(b) {
+    if (!confirm('Email the master list to Document Control now?')) return;
+    b.disabled = true; run('qmsF03Send', token).then(function (r) { b.disabled = false; if (r.expired) return expired(); setMsg('qmMsg', r.msg, r.ok); if (r.ok) setTimeout(qmF03, 900); });
   }
 
   /* ---- Objectives ---- */
