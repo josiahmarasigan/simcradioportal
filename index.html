@@ -3652,7 +3652,7 @@
     QMV = v;
     if (!QMM) return qmsOpen(true);
     Array.prototype.forEach.call(document.querySelectorAll('#qmsNav button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
-    if (v === 'f01') return qmF01(QMF && QMF.sub ? QMF.sub.month : QMM.lastMonth);
+    if (v === 'f01') return qmF01(QMF && QMF.sub ? QMF.sub.month : (QMM.lastMonth < QMM.start ? QMM.start : QMM.lastMonth));
     if (v === 'f06') return qmF06List();
     if (v === 'qo') return qmQo();
     qmTasks();
@@ -3670,7 +3670,8 @@
   /* ---- My tasks ---- */
   function qmTasks() {
     var r = QMM, h = '';
-    if (r.role.prepare) {
+    if (r.role.prepare && !r.lastF01) h += '<div class="req"><div class="rh"><b>Monitoring starts with ' + esc(r.startLabel) + '</b></div><div class="d">The first F01 (' + esc(r.startLabel) + ') is due to the SQMO by ' + esc(r.firstDue) + '. Set or check the objectives now.</div><button type="button" class="btn alt" style="width:auto" onclick="qmsShow(\'qo\')">🎯 Objectives</button></div>';
+    if (r.role.prepare && r.lastF01) {
       var f = r.lastF01, late = f.status !== 'Sent' && r.today > f.due;
       h += '<div class="req' + (late ? ' fbover' : '') + '"><div class="rh"><b>F01 for ' + esc(f.label) + '</b><span class="pill">' + esc(f.status) + '</span></div><div class="d">' + (f.status === 'Sent' ? 'Sent to the SQMO.' : (late ? '⚠ Overdue – ' : '') + 'Due to the SQMO by ' + esc(f.due) + ', reviewed by the Division Head and with the minutes of the monthly section meeting (HO 04).') + '</div>' +
         '<button type="button" class="btn alt" style="width:auto" onclick="QMF=null;qmsShow(\'f01\')">Open F01</button></div>';
@@ -3706,7 +3707,7 @@
     $('qmsBody').innerHTML = '<p class="sub">Loading…</p>';
     run('qmsF01Get', token, month).then(function (r) {
       if (r.expired) return expired();
-      if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      if (!r.ok) { $('qmsBody').innerHTML = (r.start ? '<div class="qmsbar"><div><label for="qmMonth">Month</label><input type="month" id="qmMonth" min="' + esc(r.start) + '" value="' + esc(r.start) + '"></div><button type="button" class="btn alt" onclick="qmF01($(\'qmMonth\').value)">Show</button></div>' : '') + '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
       QMF = r; qmF01Draw();
     }).catch(function (e) { $('qmsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
@@ -3721,9 +3722,10 @@
   }
   function qmF01Draw() {
     var r = QMF, o = r.sub, edit = r.role.prepare && ['New', 'Draft', 'Signed'].indexOf(o.status) !== -1, rows = o.data.rows || [];
-    var h = '<div class="qmsbar"><div><label for="qmMonth">Month</label><input type="month" id="qmMonth" value="' + esc(o.month) + '"></div><button type="button" class="btn alt" onclick="qmF01($(\'qmMonth\').value)">Show</button>' +
+    var h = '<div class="qmsbar"><div><label for="qmMonth">Month</label><input type="month" id="qmMonth" min="' + esc(r.start || '') + '" value="' + esc(o.month) + '"></div><button type="button" class="btn alt" onclick="qmF01($(\'qmMonth\').value)">Show</button>' +
       (o.id ? '<button type="button" class="btn alt" onclick="qmPrint(\'' + esc(o.id) + '\')">🖨 Print F01</button>' : '') + '</div>';
     h += '<p class="sub" style="margin:0">SQMO-F01 for <b>' + esc(r.label) + '</b> · due to the SQMO by <b>' + esc(o.due) + '</b> · objectives of ' + esc(r.period) + '</p>' + (o.status === 'New' ? '<div class="qmsteps"><span class="now">Not started</span></div>' : qmSteps(o));
+    if (o.status === 'New' && rows.length) h += '<p class="msg ok">' + (o.carried ? 'Risks, verification and next actions are carried over from ' + esc(o.carried) + '.' : 'Risks, verification and next actions are taken from the objectives.') + ' Set this month\'s status and edit what changed.</p>';
     if (o.status === 'Signed' && r.role.sign) h += '<p class="msg">Waiting for the Division Head. Editing now sends it back to draft and it must be signed again.</p>';
     if (!rows.length) h += '<p class="msg err">No objectives are set for ' + esc(r.period) + ' yet. ' + (r.role.prepare ? '<button type="button" class="link" onclick="qmsShow(\'qo\')">Set the objectives →</button>' : '') + '</p>';
     h += qmFigLine(r.figures);
@@ -3735,7 +3737,7 @@
         var x = z.x, i = z.i, fig = x.source && r.figures[x.source] && r.figures[x.source].value !== null && r.figures[x.source].value !== undefined ? r.figures[x.source] : null;
         if (!edit) return '<div class="qmrow ' + esc(x.status) + '"><b>' + esc(x.objective) + '</b><div class="d">' + esc(x.indicator) + ' · target ' + esc(x.target) + (x.completion ? ' by ' + esc(x.completion) : '') + '</div>' +
           '<div class="g2"><div><label>Status</label>' + esc(x.status || '—') + '</div><div><label>Actual</label>' + esc(x.actual || '—') + '</div><div class="w"><label>Risk / issue</label>' + esc(x.risk || '—') + '</div><div><label>Verification</label>' + esc(x.verification || '—') + '</div><div><label>Next action</label>' + esc(x.next || '—') + '</div></div></div>';
-        return '<div class="qmrow ' + esc(x.status) + '" data-i="' + i + '"><b>' + esc(x.objective) + '</b><div class="d">' + esc(x.indicator) + ' · target ' + esc(x.target) + (x.completion ? ' by ' + esc(x.completion) : '') + '</div><div class="g2">' +
+        return '<div class="qmrow ' + esc(x.status) + '" data-i="' + i + '"><b>' + esc(x.objective) + '</b><div class="d">' + esc(x.indicator) + ' · target ' + esc(x.target) + (x.completion ? ' · ' + esc(x.completion) : '') + (x.accountable ? ' · ' + esc(x.accountable) : '') + '</div><div class="g2">' +
           '<div><label>Status *</label><select data-k="status" onchange="this.closest(\'.qmrow\').className=\'qmrow \'+this.value"><option value="">—</option>' + qmOpts(r.rag, x.status) + '</select></div>' +
           '<div><label>Actual' + (fig ? ' <button type="button" class="link" onclick="this.closest(\'div\').querySelector(\'input\').value=\'' + esc(fig.value + (fig.unit || '')) + '\'">use ' + esc(fig.value + (fig.unit || '')) + '</button>' : '') + '</label><input type="text" data-k="actual" maxlength="80" value="' + esc(x.actual) + '"></div>' +
           '<div class="w"><label>Risk / issue identified</label><textarea data-k="risk" rows="2" maxlength="600">' + esc(x.risk) + '</textarea></div>' +
@@ -3908,22 +3910,44 @@
 
   /* ---- Objectives ---- */
   function qmSemesters() {
-    var y = +QMM.today.slice(0, 4), h = +QMM.today.slice(5, 7) <= 6 ? 1 : 2, out = [];
-    [[y, h - 1], [y, h], [y, h + 1]].forEach(function (p) { var yy = p[0], hh = p[1]; if (hh === 0) { yy--; hh = 2; } if (hh === 3) { yy++; hh = 1; } out.push(yy + '-H' + hh); });
+    var y0 = Math.min(+QMM.start.slice(0, 4), +QMM.today.slice(0, 4)) - 1, y1 = Math.max(+QMM.start.slice(0, 4), +QMM.today.slice(0, 4)) + 2, out = [];
+    for (var y = y0; y <= y1; y++) { out.push(y + '-H1'); out.push(y + '-H2'); }
     return out;
   }
+  function qmStartSemester() { return QMM.start.slice(0, 4) + '-H' + (+QMM.start.slice(5, 7) <= 6 ? 1 : 2); }
   function qmQo(period) {
-    var sem = qmSemesters(); period = period || (QMQ && QMQ.period) || (+QMM.today.slice(5, 7) === 12 ? sem[2] : sem[1]);
+    var sem = qmSemesters(), cur = QMM.today.slice(0, 4) + '-H' + (+QMM.today.slice(5, 7) <= 6 ? 1 : 2);
+    period = period || (QMQ && QMQ.period) || (cur < qmStartSemester() ? qmStartSemester() : cur);
     $('qmsBody').innerHTML = '<p class="sub">Loading…</p>';
     run('qmsQoList', token, period).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
       QMQ = r;
-      var h = '<div class="qmsbar"><div><label for="qmSem">Semester</label><select id="qmSem" onchange="qmQo(this.value)">' + qmOpts(sem.map(function (s) { return [s, s.replace('-H1', ' · January to June').replace('-H2', ' · July to December')]; }), period) + '</select></div></div>' +
-        '<p class="sub">The quality objectives from the section\'s SPCR. Each month\'s F01 starts from this list. ' + (r.canEdit ? 'Lines you remove stay in older F01s.' : '') + '</p><div id="qmQoRows"></div>' +
+      var h = '<div class="qmsbar"><div><label for="qmSem">Semester</label><select id="qmSem" onchange="qmQo(this.value)">' + qmOpts(sem.map(function (s) { return [s, s.replace('-H1', ' · January to June').replace('-H2', ' · July to December')]; }), period) + '</select></div>' +
+        (r.canStart ? '<div><label for="qmStart">Monitoring starts</label><input type="month" id="qmStart" value="' + esc(r.start) + '"></div><button type="button" class="btn alt" onclick="qmSetStart()">Set start</button>' : '<div class="sub">Monitoring starts: ' + esc(qmMonthLbl(r.start)) + '</div>') + '</div>' +
+        '<p class="sub">The quality objectives from the section\'s SPCR. Each month\'s F01 starts from this list, with the risks, verification and next actions below. ' + (r.canEdit ? 'Lines you remove stay in older F01s.' : '') + '</p>' +
+        (r.canEdit && r.baseline ? '<div class="req"><div class="rh"><b>Load the ' + esc(r.baseline.label) + '</b></div><div class="d">' + r.baseline.n + ' objectives with their targets, dates, risks, verification and next actions, as approved. You can edit them after loading.</div><button type="button" class="btn" style="width:auto" onclick="qmQoLoad(\'base\')">Load the approved SPCR</button></div>' : '') +
+        (r.canEdit && !r.items.length && r.prevCount ? '<div class="req"><div class="rh"><b>Start from the prior SPCR (' + esc(r.prev) + ')</b></div><div class="d">Copies its ' + r.prevCount + ' objectives here so you only change what is new – usually the targets and completion dates.</div><button type="button" class="btn alt" style="width:auto" onclick="qmQoLoad(\'copy\')">Copy ' + esc(r.prev) + '</button></div>' : '') +
+        '<div id="qmQoRows"></div>' +
         (r.canEdit ? '<button type="button" class="link" onclick="qmQoRow()">＋ Add objective</button><div class="qmsbar" style="margin-top:10px"><button type="button" class="btn" onclick="qmQoSave()">💾 Save objectives</button></div>' : '') + '<div class="msg" id="qmMsg"></div>';
       $('qmsBody').innerHTML = h;
       if (r.items.length) r.items.forEach(qmQoRow); else if (!r.canEdit) $('qmQoRows').innerHTML = '<p class="sub">No objectives set for ' + esc(period) + '.</p>';
+    });
+  }
+  function qmQoLoad(how) {
+    setMsg('qmMsg', 'Loading…', true);
+    (how === 'base' ? run('qmsQoBaseline', token) : run('qmsQoCopy', token, QMQ.period)).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) return setMsg('qmMsg', r.msg);
+      var m = r.msg; QMF = null; qmQo(QMQ.period); setTimeout(function () { setMsg('qmMsg', m, true); }, 900);
+    });
+  }
+  function qmSetStart() {
+    var v = $('qmStart').value; if (!v) return;
+    run('qmsSetStart', token, v).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) return setMsg('qmMsg', r.msg);
+      QMM.start = r.start; QMF = null; qmsMetaBg(); setMsg('qmMsg', r.msg, true);
     });
   }
   function qmQoRow(x) {
@@ -3932,7 +3956,11 @@
     el.innerHTML = '<div class="g2"><div><label>Function</label><select data-q="group"' + dis + '>' + qmOpts(QMQ.groups, x.group) + '</select></div><div><label>Filled from the portal</label><select data-q="source"' + dis + '>' + qmOpts(QMQ.sources, x.source || '') + '</select></div>' +
       '<div class="w"><label>Strategic goal / objective *</label><textarea data-q="objective" rows="2" maxlength="400"' + dis + '>' + esc(x.objective || '') + '</textarea></div>' +
       '<div class="w"><label>Success indicator *</label><input type="text" data-q="indicator" maxlength="300" value="' + esc(x.indicator || '') + '"' + dis + '></div>' +
-      '<div><label>Target *</label><input type="text" data-q="target" maxlength="80" value="' + esc(x.target || '') + '"' + dis + '></div><div><label>Completion date</label><input type="date" data-q="completion" value="' + esc(x.completion || '') + '"' + dis + '></div></div>' +
+      '<div><label>Target *</label><input type="text" data-q="target" maxlength="80" value="' + esc(x.target || '') + '"' + dis + '></div><div><label>Completion date</label><input type="text" data-q="completion" maxlength="80" placeholder="e.g. June 30, 2027" value="' + esc(x.completion || '') + '"' + dis + '></div>' +
+      '<div class="w"><label>Individual accountable</label><input type="text" data-q="accountable" maxlength="200" value="' + esc(x.accountable || '') + '"' + dis + '></div>' +
+      '<div class="w"><label>Risk / issue identified (starting point for each F01)</label><textarea data-q="risk" rows="2" maxlength="600"' + dis + '>' + esc(x.risk || '') + '</textarea></div>' +
+      '<div><label>Verification</label><textarea data-q="verification" rows="2" maxlength="300"' + dis + '>' + esc(x.verification || '') + '</textarea></div><div><label>Next action</label><textarea data-q="next" rows="2" maxlength="600"' + dis + '>' + esc(x.next || '') + '</textarea></div>' +
+      '<input type="hidden" data-q="origin" value="' + esc(x.origin || '') + '"></div>' +
       (ro ? '' : '<button type="button" class="link err" onclick="this.parentNode.remove()">Remove</button>');
     $('qmQoRows').appendChild(el);
   }
