@@ -900,6 +900,7 @@
               <div class="xrw2"><label>Ultrasound exam *</label><input type="text" id="usExam" list="usExams" maxlength="100" placeholder="e.g. Whole abdomen ultrasound"><datalist id="usExams"></datalist></div>
               <div><label>Requesting physician</label><input type="text" id="usPhys" maxlength="100" placeholder="e.g. Dr. Libres"></div>
               <div class="xrw2"><label>Indication *</label><input type="text" id="usInd" maxlength="300" placeholder="e.g. Flank pain"></div>
+              <div class="xrw2"><label>Note for the radiologist <span class="sub">(optional · radiologist only, never printed)</span></label><input type="text" id="usTechNote" maxlength="500" placeholder="e.g. Patient could not hold breath; bowel gas obscured the pancreas"></div>
               <div><label>Priority</label><div class="seg" id="usPriBar" data-v="Routine"><button type="button" class="on" data-v="Routine" onclick="usSeg('usPriBar','Routine')">Routine</button><button type="button" data-v="Urgent" onclick="usSeg('usPriBar','Urgent')">Urgent</button><button type="button" data-v="STAT" onclick="usSeg('usPriBar','STAT')">STAT</button></div></div>
               <div class="xrw2"><label>Radiologist <span class="hint" style="display:inline">(gets the report draft)</span></label><select id="usAssign"></select></div>
             </div>
@@ -1462,7 +1463,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 81;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 82;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -4372,11 +4373,12 @@
     var st = x.status === 'Complete' ? '<span class="pill Approved">' + (x.repeatOf ? 'Repeat in' : 'Complete') + '</span>' : x.status === 'Repeat requested' ? (incCur(x.repeat) ? '<span class="pill xrInc">📭 Missing images</span>' : '<span class="pill xrRepeatrequested">Repeat requested</span>') : x.status === 'Info requested' ? '<span class="pill xrInforequested">❓ History needed</span>' : '<span class="pill Pending">' + esc(x.status) + '</span>';
     return '<div class="xrrow"><div class="xrl"><b>' + esc(x.name) + '</b> · ' + esc(x.exam) + (x.sex || x.age ? ' · ' + esc([x.age, x.sex].filter(Boolean).join(' ')) : '') +
       '<div class="d">' + xrPri(x.priority) + esc(xrTime(x.created)) + ' · ' + x.files + (x.expected && x.files < x.expected ? ' of ' + x.expected : '') + ' files' + (x.bytes ? ' · ' + esc(ctdMB(x.bytes)) : '') +
-      ' · by ' + esc(x.tech) + (x.assignedName ? ' · for ' + esc(x.assignedName) : '') + (x.notes ? ' · ' + esc(x.notes) : '') +
+      ' · by ' + esc(x.tech) + (x.assignedName ? ' · for ' + esc(x.assignedName) : '') + (x.notes ? ' · ' + esc(x.notes) : '') + (x.techNoteCount ? ' · <span class="chipk" title="Notes for the radiologist">📝 ' + x.techNoteCount + ' note' + (x.techNoteCount === 1 ? '' : 's') + '</span>' : '') +
       (x.sibs && x.sibs.length ? ' <span class="chipsib" title="One upload, separate reports – the images are shared">📑 ' + (x.sibs.length + 1) + ' reports · also ' + esc(x.sibs.join(', ')) + '</span>' : '') +
       '<br>' + (x.reportId ? (x.reportFinal ? '✓ Report finalized' : '📝 Report draft with ' + esc(x.assignedName || '—')) : x.status === 'Complete' && !x.repeatOf ? '<span class="err">No report draft' + (x.reportErr ? ': ' + esc(x.reportErr) : '') + '</span>' : '') +
       '</div></div>' + st +
       (x.files ? '<button class="xrdl" onclick="dlStudy(\'ct\', \'' + esc(x.id) + '\', event)" title="Download the CT images (DICOM) as one .zip">⬇ Download</button>' : '') +
+      (!x.reportFinal && !x.linkOf && ['Removed', 'Uploading', 'Cancelled'].indexOf(x.status) === -1 && (XR_ROLE.tech || XR_ROLE.admin) ? '<button type="button" class="link" style="white-space:nowrap" title="A note only the radiologist sees" onclick="tnForm(this.closest(\'.xrrow\'), \'' + esc(x.id) + '\', \'CT\')">📝 Note</button>' : '') +
       '<a class="link" style="white-space:nowrap" target="_blank" rel="noopener" href="' + esc(x.folderUrl) + '">📂 Drive</a>' +
       (x.reportId && typeof rptOpenDoc === 'function' && (XR_ROLE.rad || XR_ROLE.admin) && curView === 'rpt' ? '<button class="link" style="white-space:nowrap" onclick="rptOpenDoc(\'' + esc(x.reportId) + '\')">📝 Report</button>' : '') +
       ((x.status === 'Complete' || x.status === 'Incomplete') && !x.reportId && !x.repeatOf ? '<button class="btn ctgen" onclick="ctdMake(\'' + esc(x.id) + '\', this, ' + (x.hasInd ? 1 : 0) + ', \'' + esc(x.contrast || '') + '\')">📝 Generate report</button>' : '') +
@@ -4475,7 +4477,7 @@
       (r.imagesUrl ? '<a class="xrskip" target="_blank" rel="noopener" href="' + esc(r.imagesUrl) + '">📂 CT images</a>' : '') +
       (em ? '' : '<button class="xrskip" onclick="rptEditDoc()">✏️ Open in Google Docs</button>') + tfBtn(r.modality === 'CT' ? 'CT' : 'US', r.id, r) + popBtn() + hkBtn();
     if ($('rptDest')) $('rptDest').value = r.modality;
-    var h = '<div class="rptmeta" id="rptMeta">' + (r.details ? ctDetailsHtml(r.details) : rptSumHtml(r));
+    var h = '<div class="rptmeta" id="rptMeta">' + (r.details ? ctDetailsHtml(r.details) : rptSumHtml(r)) + tnHtml(r.techNotes);
     if (!r.details && r.header && r.header.length) h += '<table class="rpthdr">' + r.header.map(function (row) { return '<tr>' + row.map(function (c, i) { return '<td' + (/:\s*$|^(id no|name|age|sex|address|exam|requesting|indication|date|patient location|civil)/i.test(c) ? ' class="k"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     var usm = usmOn() && (r.modality === 'Ultrasound' || /ultrasound|sonograph/i.test(r.name || ''));
     if (usm) h += '<div class="usmpanel"><div class="usmh">🎞 Images &amp; clips' + (r.final || (em && !XR_ROLE.tech) ? '' : ' <button class="link" type="button" onclick="usmAddOpen(RPT.cur.id, RPT.cur.name, true)">＋ Add</button>') + '</div><div id="rptMedia"></div></div>';
@@ -5122,7 +5124,7 @@
       indication: $('usInd').value, priority: $('usPriBar').getAttribute('data-v') || 'Routine', assignTo: $('usAssign').value };
   }
   function usGo() {
-    var f = usForm(), b = $('usBtn'); f.techFindings = $('usmNotes').value;
+    var f = usForm(), b = $('usBtn'); f.techFindings = $('usmNotes').value; f.techNote = $('usTechNote') ? $('usTechNote').value : '';
     if (!f.last || !f.first) return setMsg('usMsg', 'Enter the patient’s last and first name.');
     if (!f.dob && !f.hospNo) return setMsg('usMsg', 'Two identifiers are required: enter the date of birth or the hospital number.');
     if (!f.sex) return setMsg('usMsg', 'Choose the sex.');
@@ -5150,7 +5152,7 @@
     }).catch(function (e) { b.disabled = false; b.textContent = 'Make the report draft'; setMsg('usMsg', 'Could not make the draft: ' + ((e && e.message) || e)); });
   }
   function usClear(keepMsg) {
-    ['usLast', 'usFirst', 'usMid', 'usDob', 'usAge', 'usHosp', 'usCivil', 'usAddr', 'usExam', 'usPhys', 'usInd'].forEach(function (id) { $(id).value = ''; });
+    ['usLast', 'usFirst', 'usMid', 'usDob', 'usAge', 'usHosp', 'usCivil', 'usAddr', 'usExam', 'usPhys', 'usInd', 'usTechNote'].forEach(function (id) { $(id).value = ''; });
     $('usAge').disabled = false; usSeg('usSexBar', ''); usSeg('usPriBar', 'Routine');
     if (keepMsg !== true) setMsg('usMsg', '');
   }
@@ -5162,7 +5164,7 @@
       if (!r.items.length) { list.innerHTML = '<p class="sub">No ultrasound drafts made here yet.</p>'; return; }
       list.innerHTML = r.items.map(function (o) {
         return '<div class="xrrow"><div class="xrl"><b>' + esc(o.name) + '</b>' + (usmOn() || o.status !== 'Final' ? ' <button class="link" type="button" onclick="usmAddOpen(\'' + esc(o.id) + '\', \'' + esc(o.name).replace(/'/g, '') + '\')">' + (o.status === 'Final' ? '🎞 Images' : usmOn() ? '📝 Findings · 🎞 Images' : '📝 Add findings') + '</button>' : '') + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + esc(o.location || '—') + ' · ' + esc(xrTime(o.created)) + ' · → ' + esc(o.assignedName) +
-          tatOf({ created: o.clockAt || o.created, finalAt: o.finalAt, priority: o.priority, location: o.location, initialAt: o.initialAt }, 'US') + '</div>' + (o.status !== 'Final' && (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar" data-us="' + esc(o.id) + '">' + (o.status !== 'Cancelled' ? pdBtnHtml('US', o.id, 'usLoadList') : '') + pdViewBtnHtml('US', o.id) + '<button type="button" class="btn alt" onclick="usCancelAsk(this)">Cancel study</button></div>' : (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar">' + pdViewBtnHtml('US', o.id) + '</div>' : '') +
+          tatOf({ created: o.clockAt || o.created, finalAt: o.finalAt, priority: o.priority, location: o.location, initialAt: o.initialAt }, 'US') + '</div>' + (o.status !== 'Final' && (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar" data-us="' + esc(o.id) + '">' + (o.status !== 'Cancelled' ? pdBtnHtml('US', o.id, 'usLoadList') + '<button type="button" class="link" title="A note only the radiologist sees" onclick="tnForm(this.closest(\'.xrbar\'), \'' + esc(o.id) + '\', \'US\')">📝 Note for radiologist' + (o.techNoteCount ? ' (' + o.techNoteCount + ' sent)' : '') + '</button>' : '') + pdViewBtnHtml('US', o.id) + '<button type="button" class="btn alt" onclick="usCancelAsk(this)">Cancel study</button></div>' : (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar">' + pdViewBtnHtml('US', o.id) + '</div>' : '') +
           (o.status === 'Info requested' && o.clarify && (XR_ROLE.tech || XR_ROLE.admin) ? clTechHtml(o.clarify, o.id, 'US') : '') +
           usIncTechHtml(o) +
           '</div><span class="pill ' + (o.status === 'Final' ? 'xrFinal' : o.status === 'Info requested' ? 'xrInforequested' : o.status === 'Images requested' ? 'xrInc' : 'xrToread') + '">' + (o.status === 'Final' ? 'Final' : o.status === 'Info requested' ? '❓ History needed' : o.status === 'Images requested' ? '📭 Missing images' : 'To finalize') + '</span></div>';
@@ -5476,7 +5478,7 @@
     }).catch(function (e) { b.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
   /** v84: tech note for the radiologist (radiologist-only, never printed) */
-  function tnForm(host, acc) {
+  function tnForm(host, acc, mod) {
     var f = host.querySelector('.tnform'); if (f) { f.remove(); return; }
     f = document.createElement('div'); f.className = 'tnform';
     f.innerHTML = '<textarea maxlength="500" placeholder="e.g. Could not stand – AP supine; restless, motion on lateral; marker on left"></textarea><button type="button" class="btn">Send to radiologist</button><div class="msg" style="flex-basis:100%"></div>';
@@ -5484,11 +5486,11 @@
     go.onclick = function () {
       if (ta.value.trim().length < 3) { m.className = 'msg err'; m.textContent = 'Write the note.'; return; }
       go.disabled = true;
-      run('xrTechNote', token, acc, ta.value).then(function (r) {
+      run('techNote', token, mod || 'XR', acc, ta.value).then(function (r) {
         go.disabled = false;
         if (r.expired) return expired();
         m.className = 'msg ' + (r.ok ? 'ok' : 'err'); m.textContent = r.msg;
-        if (r.ok) setTimeout(xrLoadTech, 700);
+        if (r.ok) setTimeout(mod === 'CT' ? ctdLoadList : mod === 'US' ? usLoadList : xrLoadTech, 700);
       }).catch(function (e) { go.disabled = false; m.className = 'msg err'; m.textContent = (e && e.message) || 'Not sent.'; });
     };
   }

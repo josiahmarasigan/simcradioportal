@@ -3978,22 +3978,63 @@
       '<h3 style="margin:0 0 4px">Part 1 – Proposal</h3><p class="sub">Do not write patient names or details.</p>' +
       '<label>Description of the change *</label><textarea id="q2Desc" rows="3" maxlength="2000">' + esc(p.description || '') + '</textarea>' +
       '<label>Purpose of the change *</label><textarea id="q2Purp" rows="2" maxlength="1500">' + esc(p.purpose || '') + '</textarea>' +
-      '<label>What it will affect *</label><div class="qmatt">' + QM2_AFF.map(function (x) { return '<label><input type="checkbox" data-aff="' + esc(x) + '"' + ((p.affects || []).indexOf(x) !== -1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
+      '<label>What it will affect *</label><div class="qmatt">' + QM2_AFF.map(function (x) { return '<label><input type="checkbox" data-aff="' + esc(x) + '"' + ((p.affects || []).indexOf(x) !== -1 ? ' checked' : '') + (x === 'P&Ps and other documents' ? ' onchange="$(\'q2DocsBox\').classList.toggle(\'hidden\', !this.checked)"' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
       '<input type="text" id="q2Oth" maxlength="200" placeholder="If Others: what?" value="' + esc(p.affectsOther || '') + '">' +
-      '<div class="grid2"><div><label>Target date</label><input type="date" id="q2Tgt" value="' + esc(p.target || '') + '"></div><div><label>Supporting documents attached</label><input type="text" id="q2Sup" maxlength="600" value="' + esc(p.supporting || '') + '" placeholder="e.g. draft P&P, quotation"></div></div>' +
+      '<div id="q2DocsBox" class="' + ((p.affects || []).indexOf('P&Ps and other documents') !== -1 ? '' : 'hidden') + '"><label>Which documents? <span class="sub">(from the Master List – approved changes mark them “Under revision”)</span></label><div class="qmatt">' +
+        ((QMM.docs || []).length ? QMM.docs.map(function (dc) { return '<label><input type="checkbox" data-doc="' + esc(dc.code) + '"' + ((p.docs || []).indexOf(dc.code) !== -1 ? ' checked' : '') + '> ' + esc(dc.code) + ' – ' + esc(dc.title) + '</label>'; }).join('') : '<span class="sub">No documents in the register yet.</span>') + '</div></div>' +
+      '<div class="grid2"><div><label>Target date</label><input type="date" id="q2Tgt" value="' + esc(p.target || '') + '"></div><div><label>Supporting documents (description)</label><input type="text" id="q2Sup" maxlength="600" value="' + esc(p.supporting || '') + '" placeholder="e.g. draft P&P, quotation"></div></div>' +
+      '<label>Attached files <span class="sub">(PDF, JPG, PNG, Word, Excel, PowerPoint · up to 5 · 8 MB each · no patient data)</span></label><div id="q2Files">' + qmFilesHtml(o, true) + '</div>' +
+      (id ? '<input type="file" id="q2File" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onchange="qmF02Attach(this)">' : '<p class="sub">Save the draft first, then attach files.</p>') +
       '<div class="qmsbar" style="margin-top:12px"><button type="button" class="btn alt" onclick="qmF02Save(\'' + esc(id) + '\', false)">💾 Save draft</button><button type="button" class="btn" onclick="qmF02Save(\'' + esc(id) + '\', true)">📨 Submit to the Head</button>' +
       (id ? '<button type="button" class="btn alt" onclick="qmF02Do(\'withdraw\')">Withdraw</button>' : '') + '</div><div class="msg" id="qmMsg"></div>';
     if (o) QM2 = { sub: o };
   }
+  function qmFilesHtml(o, edit) {
+    var fs = o && o.data && o.data.files || [];
+    if (!fs.length) return edit ? '<p class="sub" style="margin:2px 0">No files attached.</p>' : '';
+    return fs.map(function (z) { return '<div class="d">📎 <button type="button" class="link" onclick="qmOpenFile(\'' + esc(o.id) + '\', \'' + esc(z.id) + '\')">' + esc(z.name) + '</button> <span class="sub" style="margin:0">' + Math.max(1, Math.round(z.size / 1024)) + ' KB · ' + esc(z.by) + '</span>' +
+      (edit ? ' <button type="button" class="link err" onclick="qmF02FileDel(\'' + esc(o.id) + '\', \'' + esc(z.id) + '\')">Remove</button>' : '') + '</div>'; }).join('');
+  }
+  function qmF02Attach(inp) {
+    var f = inp.files[0]; if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { setMsg('qmMsg', 'The file is larger than 8 MB.'); inp.value = ''; return; }
+    setMsg('qmMsg', 'Uploading ' + f.name + '…', true);
+    var rd = new FileReader();
+    rd.onload = function () {
+      run('qmsF02Upload', token, QM2.sub.id, { name: f.name, b64: String(rd.result).split(',')[1] || '' }).then(function (r) {
+        inp.value = ''; if (r.expired) return expired();
+        if (!r.ok) return setMsg('qmMsg', r.msg);
+        QM2.sub.data.files = r.sub.data.files; $('q2Files').innerHTML = qmFilesHtml(QM2.sub, true); setMsg('qmMsg', r.msg, true);
+      }).catch(function (e) { inp.value = ''; setMsg('qmMsg', 'Upload failed: ' + ((e && e.message) || e)); });
+    };
+    rd.readAsDataURL(f);
+  }
+  function qmF02FileDel(id, fid) {
+    if (!confirm('Remove this file?')) return;
+    run('qmsF02FileDel', token, id, fid).then(function (r) { if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg); QM2.sub.data.files = r.sub.data.files; $('q2Files').innerHTML = qmFilesHtml(QM2.sub, true); });
+  }
+  function qmOpenFile(id, fid) {
+    var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to open files.');
+    w.document.write('<p style="font-family:Arial">Opening…</p>');
+    run('qmsFile', token, id, fid).then(function (r) {
+      if (r.expired) { w.close(); return expired(); }
+      if (!r.ok) { w.document.body.innerHTML = '<p>' + esc(r.msg) + '</p>'; return; }
+      var bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([u8], { type: r.mime }));
+      if (/^(application\/pdf|image\/)/.test(r.mime)) w.location.href = url;
+      else { w.document.body.innerHTML = '<p style="font-family:Arial"><a download="' + esc(r.name) + '" href="' + url + '">⬇ Download ' + esc(r.name) + '</a></p>'; }
+    });
+  }
   function qmF02Save(id, submit) {
     var d = { description: $('q2Desc').value, purpose: $('q2Purp').value, affects: Array.prototype.filter.call(document.querySelectorAll('[data-aff]'), function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-aff'); }),
-      affectsOther: $('q2Oth').value, target: $('q2Tgt').value, supporting: $('q2Sup').value };
+      affectsOther: $('q2Oth').value, target: $('q2Tgt').value, supporting: $('q2Sup').value,
+      docs: Array.prototype.filter.call(document.querySelectorAll('[data-doc]'), function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-doc'); }) };
     setMsg('qmMsg', 'Saving…', true);
     run('qmsF02Save', token, id, d).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) return setMsg('qmMsg', r.msg);
       QM2 = { sub: r.sub };
-      if (!submit) { setMsg('qmMsg', r.msg, true); qmsMetaBg(); return qmF02Edit(r.sub); }
+      if (!submit) { qmsMetaBg(); qmF02Edit(r.sub); return setMsg('qmMsg', r.msg, true); }
       return run('qmsF02Act', token, r.sub.id, 'submit').then(function (x) { if (!x.ok) return setMsg('qmMsg', x.msg); qmsOpen(true); setTimeout(function () { qmsShow('f02'); }, 700); });
     }).catch(function (e) { setMsg('qmMsg', 'Not saved: ' + ((e && e.message) || e)); });
   }
@@ -4001,7 +4042,7 @@
     var o = QM2.sub, d = o.data, p1 = d.p1 || {}, p2 = d.p2, p3 = d.p3, p4 = d.p4, R = QMM.role, kv = function (k, v) { return '<div><label>' + esc(k) + '</label><div class="fbsum">' + esc(v || '—') + '</div></div>'; };
     var h = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF02List()">← Changes</button><button type="button" class="btn alt" onclick="qmPrint(\'' + esc(o.id) + '\')">🖨 Print F02</button></div>' +
       '<h3 style="margin:0">' + esc((p1.description || '').split('\n')[0]) + '</h3><p class="sub">Proposed by ' + esc(o.preparedName) + ' · ' + esc(new Date(o.preparedAt).toLocaleDateString()) + ' · <b>' + esc(QM2_ST[o.status] || o.status) + '</b>' + (o.signedName ? ' · endorsed by ' + esc(o.signedName) : '') + '</p>' +
-      '<div class="qmrow"><b>Part 1 – Proposal</b><div class="g2">' + kv('Description', p1.description) + kv('Purpose', p1.purpose) + kv('Affects', (p1.affects || []).join(', ') + (p1.affectsOther ? ' (' + p1.affectsOther + ')' : '')) + kv('Target date', p1.target) + kv('Supporting documents', p1.supporting) + '</div></div>';
+      '<div class="qmrow"><b>Part 1 – Proposal</b><div class="g2">' + kv('Description', p1.description) + kv('Purpose', p1.purpose) + kv('Affects', (p1.affects || []).join(', ') + (p1.affectsOther ? ' (' + p1.affectsOther + ')' : '')) + kv('Target date', p1.target) + kv('Supporting documents', p1.supporting) + ((p1.docs || []).length ? kv('Documents affected', p1.docs.join(', ')) : '') + '</div>' + ((d.files || []).length ? '<label>Attached files</label>' + qmFilesHtml(o, false) : '') + '</div>';
     if (p2) h += '<div class="qmrow"><b>Part 2 – QMS Core Team review</b><div class="g2">' + kv('Risks and opportunities', p2.risks) + kv('Resources needed', p2.resources) + kv('Recommendation', p2.recommendation) + kv('Reviewed by (QMR)', (p2.qmr || '') + ' ' + (p2.date || '')) + '</div>' + (p2.actions || []).map(function (a) { return '<div class="d">• ' + esc(a.action) + ' – ' + esc(a.resp) + (a.target ? ' by ' + esc(a.target) : '') + '</div>'; }).join('') + '</div>';
     if (p3) h += '<div class="qmrow"><b>Part 3 – Decision</b><div class="g2">' + kv('Decision', p3.decision) + kv('Medical Center Chief', (p3.mcc || '') + ' ' + (p3.date || '')) + kv('Conditions or remarks', p3.conditions) + '</div></div>';
     if (p4) h += '<div class="qmrow"><b>Part 4 – Follow-up</b><div class="g2">' + kv('Actions completed?', p4.completed + (p4.open ? ' – open: ' + p4.open : '')) + kv('Verified by (Deputy QMR)', (p4.verifiedBy || '') + ' ' + (p4.date || '')) + '</div></div>';
@@ -4239,7 +4280,7 @@
       if (!r.ok) { $('fbSumBox').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
       var obj = function (o) { return Object.keys(o).map(function (k) { return [k, o[k]]; }); };
       $('fbSumBox').innerHTML = '<p class="msg">' + esc(r.note) + '</p>' +
-        '<h3>Survey (HCES)</h3><p>Responses: <b>' + r.responses + '</b> · Overall average: <b>' + esc(r.overall === '' ? '–' : r.overall) + '</b> of 5 (' + esc(r.overallBand || 'not scored') + ') · Client experience rating: <b>' + esc(r.overallPct === '' ? '–' : r.overallPct + '%') + '</b></p>' +
+        '<h3>Survey (HCES)</h3><p>Responses: <b>' + r.responses + '</b> · Overall average: <b>' + esc(r.overall === '' ? '–' : r.overall) + '</b> of 5 (' + esc(r.overallBand || 'not scored') + ') · Client experience rating: <b>' + esc(r.overallPct === '' ? '–' : r.overallPct + '%') + '</b> <span class="sub">(' + esc(r.ratingMethod || '') + ')</span></p>' +
         fbTable(['Band', 'Responses'], obj(r.bands)) + fbTable(['Service availed', 'Responses'], obj(r.byService)) + fbTable(['Respondent', 'Responses'], obj(r.byRespondent)) +
         '<h3>Feedback received</h3>' + fbTable(['Channel', 'Commendations', 'Suggestions', 'Complaints'], r.channelRows.map(function (g) { return [g.name, g.C, g.S, g.K]; })) +
         '<p>Complaints: <b>' + r.complaints + '</b> · replied within the set time: <b>' + r.complaintsOnTime + '</b> (' + esc(r.percentOnTime === '' ? '–' : r.percentOnTime + '%') + ')</p>' +
