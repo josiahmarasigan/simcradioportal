@@ -428,6 +428,9 @@
   .hubnav::-webkit-scrollbar { display:none; }
   .hubnav button { width:auto; margin:0 0 -1px; padding:9px 14px; border:0; border-bottom:3px solid transparent; background:none; color:var(--muted, #666); font:inherit; font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap; flex:0 0 auto; }
   .hubnav button.on { color:var(--brand); border-bottom-color:var(--brand); }
+  /* v87: on computers the Staff Hub tabs wrap onto a second line instead of hiding off the edge (a mouse cannot swipe) */
+  @media (min-width:641px) { .hubnav { flex-wrap:wrap; overflow-x:visible; } .ptabs2 { flex-wrap:wrap; overflow-x:visible; } }
+  .hubnav.dragging, .ptabs2.dragging { cursor:grabbing; user-select:none; }
   .lvnav { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
   .lvnav button { width:auto; margin:0; padding:7px 14px; border-radius:99px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
   .lvnav button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
@@ -3543,6 +3546,18 @@
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], admin: ['adm'] }, SITE = null;   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
   var HUB = ['dash', 'ar', 'leave', 'grv', 'cal', 'fb', 'qms'];   // 👥 Staff Hub sub-tabs (v63)
+  /* v87: narrow window with a mouse: the wheel and click-and-drag also scroll the tab strips sideways */
+  function hScrollable(el) {
+    if (!el || el._hs) return; el._hs = 1;
+    el.addEventListener('wheel', function (e) { if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; el.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
+    var down = false, x0 = 0, s0 = 0, moved = false;
+    el.addEventListener('mousedown', function (e) { if (e.button !== 0 || el.scrollWidth <= el.clientWidth) return; down = true; moved = false; x0 = e.clientX; s0 = el.scrollLeft; });
+    window.addEventListener('mousemove', function (e) { if (!down) return; var dx = e.clientX - x0; if (Math.abs(dx) > 5) { moved = true; el.classList.add('dragging'); } if (moved) el.scrollLeft = s0 - dx; });
+    window.addEventListener('mouseup', function () { if (!down) return; down = false; setTimeout(function () { el.classList.remove('dragging'); moved = false; }, 0); });
+    el.addEventListener('click', function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);   // a drag is not a tab click
+  }
+  function hScrollInit() { hScrollable($('hubNav')); Array.prototype.forEach.call(document.querySelectorAll('.ptabs2'), hScrollable); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hScrollInit); else hScrollInit();
   function tabBtn(id) { return document.querySelector('#ptabs [data-tab="' + id + '"], #hubNav [data-tab="' + id + '"]'); }
   function tabVis(id, on) { var b = tabBtn(id); if (b) b.classList.toggle('hidden', !on); }
   function hubOk(id) { var b = tabBtn(id); return !!b && !b.classList.contains('hidden'); }
