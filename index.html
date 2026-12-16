@@ -481,6 +481,25 @@
   .critrow .critt { flex:1 1 240px; } .critrow .btn { width:auto; margin:0; padding:8px 12px; }
   .critpill { background:#dc2626; color:#fff; font-weight:800; font-size:11px; border-radius:999px; padding:3px 8px; margin:0 6px; white-space:nowrap; align-self:center; }
   .demochip { display:inline-block; margin-top:2px; background:#7c3aed; color:#fff; font-size:11px; font-weight:800; letter-spacing:.04em; border-radius:999px; padding:2px 8px; }
+  /* 💬 client feedback (v83) */
+  .fbbar { display:flex; flex-wrap:wrap; gap:8px; align-items:end; margin:0 0 10px; }
+  .fbbar label { margin:0; font-size:12px; }
+  .fbbar input, .fbbar select { width:auto; margin:2px 0 0; }
+  .fbbar .btn { width:auto; margin:0; padding:8px 14px; }
+  .fbt { font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; background:var(--bg); border:1px solid var(--line); }
+  .fbt.K { color:#dc2626; border-color:#dc2626; } .fbt.C { color:#16a34a; border-color:#16a34a; } .fbt.S { color:#2563eb; border-color:#2563eb; }
+  .req.fbover { border-color:#dc2626; }
+  .fbdue.over { color:#dc2626; font-weight:700; }
+  .fbsum { white-space:pre-wrap; margin-top:6px; }
+  .fbedit { margin-top:10px; border-top:1px dashed var(--line); padding-top:10px; }
+  .fbedit .btn { width:auto; }
+  .fbtab { width:100%; border-collapse:collapse; margin:6px 0 12px; font-size:13px; }
+  .fbtab th, .fbtab td { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+  .fbqr { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+  .fbqr canvas { background:#fff; padding:10px; border:1px solid var(--line); border-radius:10px; }
+  .fblink { display:flex; gap:6px; align-items:center; margin:6px 0; }
+  .fblink input { margin:0; font-size:12px; }
+  .fblink .btn { width:auto; margin:0; padding:6px 12px; }
 </style>
 </head>
 <body>
@@ -576,6 +595,7 @@
       <button type="button" role="tab" data-tab="leave" class="hidden" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="grv" class="hidden" onclick="tabGo('grv')">📝 Grievances<span id="grBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="cal" class="hidden" onclick="tabGo('cal')">📅 Radio Calendar</button>
+      <button type="button" role="tab" data-tab="fb" class="hidden" onclick="tabGo('fb')">💬 Client feedback<span id="fbBadge" class="badge hidden"></span></button>
     </nav>
     <div id="tabPolicy" class="policy hidden"></div>
     <div id="panels" class="panels">
@@ -1105,6 +1125,10 @@
       <div id="calHost" class="calhost"><p class="sub">Loading the calendar…</p></div>
       <p class="sub" style="margin:8px 0 0">If the calendar stays empty, sign in to the Google account that can see the Radiology calendar, or ask an admin to share it with you.</p>
     </div>
+    <div id="fbCard" class="card panel pnl toff" data-panel="fb" data-tabs="fb" data-title="💬 Client feedback">
+      <div class="lvnav" id="fbNav" role="tablist" aria-label="Client feedback sections"></div>
+      <div id="fbBody"><p class="sub">Loading…</p></div>
+    </div>
     <div id="grCard" class="card panel pnl toff" data-panel="grv" data-tabs="grv" data-title="📝 Grievances">
       <div class="lvnav" id="grNav" role="tablist" aria-label="Grievance sections"></div>
       <div id="grBody"><p class="sub">Loading…</p></div>
@@ -1351,7 +1375,7 @@
   }
 
   function doLogout() {
-    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; showAuth(); });
+    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; FBB = null; FBH = null; showAuth(); });
   }
 
   function doRequestReset() {
@@ -1489,6 +1513,7 @@
       critDraw(r.crit || []);
       LVB = r.lv || null; lvBadge(LVB ? LVB.n : 0);
       GRB = r.grv || null; grBadge(GRB ? GRB.n : 0);
+      FBB = r.fb || null; fbSetBadge(FBB ? FBB.n : 0);
       ACC_ON = !!r.acc;
       CAL_URL = (r.cal && r.cal.url) || '';
       if (r.demo && !$('demoChip')) $('who').insertAdjacentHTML('afterend', '<span id="demoChip" class="demochip" title="Demo / training account: its cases are not counted in the TAT">DEMO account</span>');
@@ -3499,12 +3524,12 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], admin: ['adm'] }, SITE = null;   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['dash', 'ar', 'leave', 'grv', 'cal'];   // 👥 Staff Hub sub-tabs (v63)
+  var HUB = ['dash', 'ar', 'leave', 'grv', 'cal', 'fb'];   // 👥 Staff Hub sub-tabs (v63)
   function tabBtn(id) { return document.querySelector('#ptabs [data-tab="' + id + '"], #hubNav [data-tab="' + id + '"]'); }
   function tabVis(id, on) { var b = tabBtn(id); if (b) b.classList.toggle('hidden', !on); }
   function hubOk(id) { var b = tabBtn(id); return !!b && !b.classList.contains('hidden'); }
   function hubBadge() {
-    var n = ['lvBadge', 'grBadge'].reduce(function (a, id) { var e = $(id); return a + (e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0); }, 0), b = $('hubBadge');
+    var n = ['lvBadge', 'grBadge', 'fbBadge'].reduce(function (a, id) { var e = $(id); return a + (e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0); }, 0), b = $('hubBadge');
     if (b) { b.textContent = n || ''; b.classList.toggle('hidden', !n); }
   }
   function tabHasChips(g) { return Array.prototype.some.call(document.querySelectorAll('#schedCard .tgroup[data-g="' + g + '"] .chip'), function (c) { return !c.classList.contains('hidden'); }); }
@@ -3518,6 +3543,7 @@
     tabVis('leave', !SITE && !!(LVB && LVB.on));
     tabVis('grv', !SITE && !!(GRB && GRB.on));
     tabVis('cal', !SITE && !!CAL_URL);
+    tabVis('fb', !SITE && !!FBB);
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
     tabVis('admin', !SITE && (IS_ADMIN || ACC_ON || tabHasChips('adm')));
@@ -3572,10 +3598,188 @@
     if (t === 'admin' && IS_ADMIN) $('cfgCard').classList.remove('hidden');
     if (t === 'admin' && ACC_ON) accOpen();
     if (t === 'cal') calOpen();
+    if (t === 'fb') fbOpenTab();
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
   }
 
+
+
+  /* ================= 💬 CLIENT FEEDBACK (v83): working copy of the SQMO-F14 log, summaries (F15) and the QR card =================
+   * The official log is kept by the Client Experience Officer (HO 06); every entry is emailed to them in full when it comes in. */
+  var FBB = null, FBH = null, FBV = 'log', FBF = { from: '', to: '', st: 'open' }, FBI = [], QRLIB = null;
+  function fbSetBadge(n) { var b = $('fbBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); hubBadge(); }
+  function fbQuarter() {
+    var d = new Date(), q = Math.floor(d.getMonth() / 3), s = new Date(d.getFullYear(), q * 3, 1);
+    return { from: s.getFullYear() + '-' + pad(s.getMonth() + 1) + '-01', to: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) };
+  }
+  function fbOpenTab(force) {
+    if (FBH && !force) return fbShow(FBV);
+    if (!FBF.from) { var q = fbQuarter(); FBF.from = q.from; FBF.to = q.to; }
+    $('fbBody').innerHTML = '<p class="sub">Loading…</p>'; $('fbNav').innerHTML = '';
+    run('fbHub', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('fbBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      FBH = r; fbSetBadge(r.counts.fresh + r.counts.overdue);
+      $('fbNav').innerHTML = [['log', '📋 Log (F14)'], ['sum', '📊 Summary (F15)'], ['share', '🔗 Link & QR']].map(function (x) {
+        return '<button type="button" data-v="' + x[0] + '" onclick="fbShow(\'' + x[0] + '\')">' + x[1] + '</button>';
+      }).join('');
+      fbShow(FBV);
+    }).catch(function (e) { $('fbBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function fbShow(v) {
+    FBV = v;
+    Array.prototype.forEach.call(document.querySelectorAll('#fbNav button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+    if (v === 'sum') return fbSum();
+    if (v === 'share') return fbShare();
+    fbLog();
+  }
+  function fbRange(extra) {
+    return '<div class="fbbar"><div><label for="fbFrom">From</label><input type="date" id="fbFrom" value="' + esc(FBF.from) + '"></div>' +
+      '<div><label for="fbTo">To</label><input type="date" id="fbTo" value="' + esc(FBF.to) + '"></div>' + (extra || '') +
+      '<button type="button" class="btn alt" onclick="FBF.from=$(\'fbFrom\').value;FBF.to=$(\'fbTo\').value;' + (FBV === 'sum' ? 'fbSum()' : 'fbLog()') + '">Show</button>' +
+      '<button type="button" class="btn alt" onclick="fbPrintIt()">🖨 Print F15 + F14</button></div>';
+  }
+  var FB_TYPE = { C: 'Commendation', S: 'Suggestion', K: 'Complaint' };
+  function fbLog() {
+    var stSel = '<div><label for="fbSt">Show</label><select id="fbSt" onchange="FBF.st=this.value;fbLogDraw()">' +
+      [['open', 'Open (not replied or closed)'], ['over', 'Overdue'], ['new', 'New'], ['all', 'All']].map(function (x) { return '<option value="' + x[0] + '"' + (FBF.st === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>';
+    $('fbBody').innerHTML = (FBH.cxoSet ? '' : '<p class="msg err">No Client Experience Officer is set yet (CONFIG POST_CXO, or tick the post in Admin → Roles &amp; access). New entries are not being forwarded for the official log.</p>') +
+      '<p class="sub" style="margin:0 0 8px">Radiology\'s working copy. The official log is kept by the Client Experience Officer (HO 06); each entry is emailed to them in full when it comes in.</p>' +
+      fbRange(stSel) + '<div class="meta"><span id="fbCount">Loading…</span><button class="link" onclick="fbLog()">↻ Refresh</button></div><div id="fbList"></div>';
+    run('fbLogList', token, FBF.from, FBF.to).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('fbCount').textContent = r.msg; return; }
+      FBI = r.items; fbLogDraw();
+    }).catch(function (e) { $('fbCount').textContent = 'Could not load: ' + ((e && e.message) || e); });
+  }
+  function fbLogDraw() {
+    var list = FBI.filter(function (x) {
+      if (FBF.st === 'open') return x.status !== 'Replied' && x.status !== 'Closed';
+      if (FBF.st === 'over') return x.overdue;
+      if (FBF.st === 'new') return x.status === 'New';
+      return true;
+    });
+    $('fbCount').textContent = list.length + ' of ' + FBI.length + ' entr' + (FBI.length === 1 ? 'y' : 'ies') + ' in this period';
+    $('fbList').innerHTML = list.map(function (x) {
+      var i = FBI.indexOf(x);
+      return '<div class="req' + (x.overdue ? ' fbover' : '') + '" id="fbr' + i + '"><div class="rh"><b>' + esc(x.ref) + '</b> <span class="fbt ' + esc(x.type) + '">' + esc(FB_TYPE[x.type] || x.type) + '</span>' +
+        '<span class="pill">' + esc(x.status) + '</span></div>' +
+        '<div class="d">Received ' + esc(x.received) + ' · ' + esc(x.channel) + (x.lang ? ' (' + esc(x.lang) + ')' : '') + (x.section ? ' · ' + esc(x.section) : '') + (x.category ? ' · ' + esc(x.category) : '') + '</div>' +
+        (x.due && x.status !== 'Replied' && x.status !== 'Closed' ? '<div class="d fbdue' + (x.overdue ? ' over' : '') + '">' + (x.overdue ? '⚠ Overdue – ' : '') + 'reply due ' + esc(x.due) + '</div>' : '') +
+        (x.replied ? '<div class="d">Replied ' + esc(x.replied) + (x.wd !== '' ? ' (' + esc(x.wd) + ' working day' + (x.wd == 1 ? '' : 's') + ')' : '') + '</div>' : '') +
+        '<div class="fbsum">' + esc(x.summary) + '</div>' +
+        (x.action ? '<div class="d"><b>Action taken:</b> ' + esc(x.action) + '</div>' : '') +
+        (x.also ? '<div class="d"><b>Also logged as:</b> ' + esc(x.also) + '</div>' : '') +
+        (FBH.role.contact ? ((x.name || x.contact) ? '<div class="d"><b>Contact:</b> ' + esc([x.name, x.contact].filter(Boolean).join(' · ')) + '</div>' : '')
+          : (x.hasContact ? '<div class="d">Contact details given – only the Client Experience Officer sees them.</div>' : '')) +
+        (FBH.role.edit ? '<button type="button" class="btn alt" style="width:auto" onclick="fbEdit(' + i + ')">✏ Update</button><div id="fbe' + i + '"></div>' : '') + '</div>';
+    }).join('') || '<p class="sub" style="margin-top:12px">Nothing to show.</p>';
+  }
+  function fbEdit(i) {
+    var x = FBI[i], box = $('fbe' + i);
+    if (box.innerHTML) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="fbedit"><div class="grid2">' +
+      '<div><label>Status</label><select id="fbeS' + i + '">' + FBH.statuses.map(function (s) { return '<option' + (s === x.status ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Date of reply</label><input type="date" id="fbeR' + i + '" value="' + esc(x.replied) + '"></div>' +
+      '<div><label>Section concerned</label><input type="text" id="fbeC' + i + '" maxlength="80" value="' + esc(x.section) + '"></div>' +
+      '<div><label>Also logged as (Incident / CQI / Supplier / DPO)</label><input type="text" id="fbeA' + i + '" maxlength="120" value="' + esc(x.also) + '"></div></div>' +
+      '<label>Action taken</label><textarea id="fbeT' + i + '" rows="3" maxlength="1000">' + esc(x.action) + '</textarea>' +
+      '<button type="button" class="btn" id="fbeB' + i + '" onclick="fbSave(' + i + ')">Save</button><div class="msg" id="fbeM' + i + '"></div></div>';
+  }
+  function fbSave(i) {
+    var x = FBI[i], b = $('fbeB' + i); b.disabled = true; setMsg('fbeM' + i, '');
+    var d = { status: $('fbeS' + i).value, replied: $('fbeR' + i).value, section: $('fbeC' + i).value, also: $('fbeA' + i).value, action: $('fbeT' + i).value };
+    run('fbLogSave', token, x.row, x.ref, d).then(function (r) {
+      b.disabled = false;
+      if (r.expired) return expired();
+      if (!r.ok) return setMsg('fbeM' + i, r.msg);
+      FBH = null; FBV = 'log'; fbOpenTab(true);
+    }).catch(function (e) { b.disabled = false; setMsg('fbeM' + i, 'Not saved: ' + ((e && e.message) || e)); });
+  }
+  function fbTable(head, rows) {
+    return '<table class="fbtab"><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' +
+      (rows.length ? rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + head.length + '">None</td></tr>') + '</table>';
+  }
+  function fbSum() {
+    $('fbBody').innerHTML = fbRange('') + '<div id="fbSumBox"><p class="sub">Loading…</p></div>';
+    run('fbSummary', token, FBF.from, FBF.to).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('fbSumBox').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      var obj = function (o) { return Object.keys(o).map(function (k) { return [k, o[k]]; }); };
+      $('fbSumBox').innerHTML = '<p class="msg">' + esc(r.note) + '</p>' +
+        '<h3>Survey (HCES)</h3><p>Responses: <b>' + r.responses + '</b> · Overall average: <b>' + esc(r.overall === '' ? '–' : r.overall) + '</b> of 5 (' + esc(r.overallBand || 'not scored') + ') · Client experience rating: <b>' + esc(r.overallPct === '' ? '–' : r.overallPct + '%') + '</b></p>' +
+        fbTable(['Band', 'Responses'], obj(r.bands)) + fbTable(['Service availed', 'Responses'], obj(r.byService)) + fbTable(['Respondent', 'Responses'], obj(r.byRespondent)) +
+        '<h3>Feedback received</h3>' + fbTable(['Channel', 'Commendations', 'Suggestions', 'Complaints'], r.channelRows.map(function (g) { return [g.name, g.C, g.S, g.K]; })) +
+        '<p>Complaints: <b>' + r.complaints + '</b> · replied within the set time: <b>' + r.complaintsOnTime + '</b> (' + esc(r.percentOnTime === '' ? '–' : r.percentOnTime + '%') + ')</p>' +
+        fbTable(['Section', 'Complaints'], obj(r.bySection)) +
+        '<h3>Item averages</h3>' + fbTable(['Item', 'Average (1-5)', 'Answers'], r.items.map(function (i) { return [i.text, i.avg, i.n]; }));
+    }).catch(function (e) { $('fbSumBox').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function fbPrintIt() {
+    var from = $('fbFrom') ? $('fbFrom').value : FBF.from, to = $('fbTo') ? $('fbTo').value : FBF.to;
+    var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
+    w.document.write('<p style="font-family:Arial">Preparing the report…</p>');
+    run('fbPrint', token, from, to).then(function (r) {
+      if (r.expired) { w.close(); return expired(); }
+      if (!r.ok) { w.document.body.innerHTML = '<p>' + esc(r.msg) + '</p>'; return; }
+      w.document.open(); w.document.write(r.html); w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 400);
+    }).catch(function (e) { w.document.body.innerHTML = '<p>Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve();
+    if (!QRLIB) QRLIB = new Promise(function (ok, bad) {
+      var s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+      s.onload = function () { ok(); }; s.onerror = function () { QRLIB = null; bad(new Error('Could not load the QR tool. Check the internet connection.')); };
+      document.head.appendChild(s);
+    });
+    return QRLIB;
+  }
+  /** Draws a QR code on a canvas in the browser (the link is not sent anywhere). */
+  function fbQrDraw(cv, text, px) {
+    var q = qrcode(0, 'M'); q.addData(text); q.make();
+    var n = q.getModuleCount(), quiet = 4, cell = Math.max(2, Math.floor(px / (n + quiet * 2))), size = cell * (n + quiet * 2);
+    cv.width = size; cv.height = size;
+    var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); c.fillStyle = '#000';
+    for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
+  }
+  var FB_LANG = { en: 'English', ceb: 'Bisaya', tgl: 'Tagalog' };
+  function fbShare() {
+    var L = FBH.links;
+    $('fbBody').innerHTML = '<p class="sub" style="margin:0 0 8px">Give the survey after each completed transaction (DM 2023-0131). The form needs no login. The QR codes are drawn here in your browser.</p>' +
+      [['en', L.en], ['ceb', L.ceb], ['tgl', L.tgl], ['complaint', L.complaint]].map(function (x) {
+        return '<div class="fblink"><b style="min-width:90px">' + (x[0] === 'complaint' ? 'Complaint' : FB_LANG[x[0]]) + '</b><input type="text" readonly value="' + esc(x[1]) + '" onclick="this.select()">' +
+          '<button type="button" class="btn alt" onclick="fbCopy(this,\'' + esc(x[1]) + '\')">Copy</button></div>';
+      }).join('') +
+      '<div class="fbbar" style="margin-top:12px"><div><label for="fbQl">QR for</label><select id="fbQl" onchange="fbQrShow()">' +
+      '<option value="en">English survey</option><option value="ceb">Bisaya survey</option><option value="tgl">Tagalog survey</option><option value="complaint">Complaint form</option></select></div>' +
+      '<button type="button" class="btn" onclick="fbQrPrint()">🖨 Print QR card</button></div>' +
+      '<div class="fbqr"><canvas id="fbQr" width="260" height="260" aria-label="QR code"></canvas><p class="sub" id="fbQrMsg"></p></div>';
+    fbQrShow();
+  }
+  function fbCopy(b, t) {
+    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {}); else { var i = b.previousSibling; i.select(); try { document.execCommand('copy'); done(); } catch (e) {} }
+  }
+  function fbQrLink() { var v = $('fbQl').value; return FBH.links[v]; }
+  function fbQrShow() {
+    $('fbQrMsg').textContent = 'Drawing…';
+    loadQrLib().then(function () { fbQrDraw($('fbQr'), fbQrLink(), 260); $('fbQrMsg').textContent = ''; })
+      .catch(function (e) { $('fbQrMsg').textContent = e.message; });
+  }
+  function fbQrPrint() {
+    var v = $('fbQl').value, link = fbQrLink();
+    var title = v === 'complaint' ? 'Have a complaint? Tell us.' : 'How was your visit? Tell us.';
+    var sub = v === 'complaint' ? 'Scan to file a complaint with SIMC Radiology.' : 'Scan to answer the Hospital Client Experience Survey (' + FB_LANG[v] + '). It takes about 3 minutes.';
+    loadQrLib().then(function () {
+      var cv = document.createElement('canvas'); fbQrDraw(cv, link, 600);
+      var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
+      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>QR card</title><style>body{font-family:Arial,sans-serif;text-align:center;margin:30px}h1{font-size:28px;margin:0 0 6px}p{font-size:16px;margin:4px 0}img{width:340px;height:340px;margin:16px auto}small{color:#555;word-break:break-all}</style></head><body>' +
+        '<h1>' + esc(title) + '</h1><p>' + esc(sub) + '</p><img alt="QR code" src="' + cv.toDataURL('image/png') + '"><p>Your answers are voluntary and confidential.</p><p><small>' + esc(link) + '</small></p></body></html>');
+      w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 400);
+    }).catch(function (e) { alert(e.message); });
+  }
 
   /* ================= 📅 Radio Calendar (v68): the Google Calendar is loaded only when the sub-tab is opened ================= */
   var CAL_URL = '', CAL_MODE = '';
