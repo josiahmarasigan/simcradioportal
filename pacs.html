@@ -478,6 +478,10 @@
   .xrside textarea { font-size:15px; line-height:1.45; }
   .xrinfo { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-size:13.5px; }
   .xrinfo span { display:block; font-size:11.5px; color:var(--muted); } .xrinfo .wide { grid-column:1/-1; }
+  .tnbox { border:1px solid #d97706; background:color-mix(in srgb,#d97706 10%,transparent); border-radius:10px; padding:8px 10px; margin:8px 0; font-size:13.5px; }
+  .tnbox b { display:block; margin-bottom:4px; } .tnbox .tn { margin:4px 0 0; white-space:pre-wrap; } .tnbox .tn small { color:var(--muted); }
+  .tnform { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; } .tnform textarea { flex:1 1 260px; margin:0; min-height:54px; } .tnform .btn { width:auto; margin:0; }
+  .pdvgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; font-size:14px; } .pdvgrid span { display:block; font-size:11.5px; color:var(--muted); } .pdvgrid .wide { grid-column:1/-1; }
   .rptmeta .ctdet { font-size:14px; margin:0 0 6px; } .rptmeta .xrinfo { margin:0 0 8px; }
   .xrtpl { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; margin-top:10px; }
   .xrtpl select { flex:1 1 240px; min-width:200px; min-height:40px; margin:0; font-weight:600; color:var(--ink); border:1.5px solid var(--brand); border-radius:10px; padding:6px 10px; background:var(--card); }
@@ -797,6 +801,7 @@
             <div><label>Examination requested *</label><select id="xrExam" onchange="$('xrExamOther').classList.toggle('hidden', this.value !== 'Other'); xrG0Head()"></select><input type="text" id="xrExamOther" class="hidden" maxlength="100" placeholder="Which exam? e.g. Chest AP supine"></div>
             <div><label>Requesting physician</label><input type="text" id="xrPhys" maxlength="100" placeholder="e.g. Dr. Aguirre"></div>
             <div><label>Chief complaint</label><input type="text" id="xrClin" maxlength="300" placeholder="e.g. loss of consciousness"></div>
+            <div><label>Note for the radiologist <span class="sub">(optional · radiologist only, never printed)</span></label><textarea id="xrTechNote" rows="2" maxlength="500" placeholder="e.g. Could not stand – AP supine; restless child, some motion; marker on left"></textarea></div>
             <div><label>Radiologist</label><select id="xrAssign"></select></div>
             <div><label>Priority</label><div class="seg" id="xrPriBar" data-v="Routine"><button type="button" class="on" data-v="Routine" onclick="xrPri3('Routine')">Routine</button><button type="button" data-v="Urgent" onclick="xrPri3('Urgent')">Urgent</button><button type="button" data-v="STAT" onclick="xrPri3('STAT')">STAT</button></div></div>
           </div>
@@ -1325,7 +1330,7 @@
   /* ---- keep the tech's form and photos on this device until the upload has gone through ----
      fields → localStorage (xr_form), photos → IndexedDB (simc_pacs/files), unfinished study → localStorage (xr_pending).
      Everything is cleared after a successful upload; anything older than XR_KEEP_H hours is ignored. */
-  var XR_KEEP_H = 24, XR_FIELDS = ['xrLast', 'xrFirst', 'xrMid', 'xrDob', 'xrAge', 'xrCivil', 'xrHosp', 'xrLoc', 'xrAddr', 'xrExam', 'xrExamOther', 'xrPhys', 'xrClin', 'xrAssign'];
+  var XR_KEEP_H = 24, XR_FIELDS = ['xrLast', 'xrFirst', 'xrMid', 'xrDob', 'xrAge', 'xrCivil', 'xrHosp', 'xrLoc', 'xrAddr', 'xrExam', 'xrExamOther', 'xrPhys', 'xrClin', 'xrTechNote', 'xrAssign'];
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   var XR_DB = null;
@@ -1457,7 +1462,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 80;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 81;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -1797,7 +1802,7 @@
     }
     var d = { last: $('xrLast').value, first: $('xrFirst').value, middle: $('xrMid').value, dob: $('xrDob').value, age: $('xrAge').value,
       sex: $('xrSexBar').getAttribute('data-v') || '', hospNo: $('xrHosp').value, location: $('xrLoc').value, address: $('xrAddr').value, civil: $('xrCivil').value, exam: $('xrExam').value === 'Other' ? ($('xrExamOther').value || 'Other') : $('xrExam').value,
-      priority: $('xrPriBar').getAttribute('data-v') || 'Routine', physician: $('xrPhys').value, clinical: $('xrClin').value, assignTo: $('xrAssign').value };
+      priority: $('xrPriBar').getAttribute('data-v') || 'Routine', physician: $('xrPhys').value, clinical: $('xrClin').value, techNote: $('xrTechNote').value, assignTo: $('xrAssign').value };
     var addTo = !XR_PENDING && XR_ADDTO ? XR_ADDTO : null;
     if (!addTo && !XR_PENDING) { var rl = rrLogRead('xrRep'); if (rl.err) { $('xrRepHost').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('xrMsg', rl.err); } if (rl.list.length) d.reps = rl.list; }
     if (addTo && addTo.repeat) addTo.exp = $('xrAddN') ? Number($('xrAddN').value) || 1 : 0;
@@ -1872,7 +1877,11 @@
       r.items.forEach(function (o) {
         var el = document.createElement('div'); el.className = 'xrrow';
         el.innerHTML = '<div class="xrl"><b>' + esc(o.name) + '</b> · ' + esc(o.age) + ' ' + esc(o.sex) + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + o.images + ' image' + (o.images === 1 ? '' : 's') +
-          ' · ' + esc(o.acc) + ' · ' + esc(xrTime(o.created)) + ' · ' + esc(o.tech) + (o.readDate && o.status !== 'Final' && o.status !== 'Cancelled' ? ' · <span class="chipk">📅 read ' + esc(dayLabel(o.readDate)) + '</span>' : '') + (o.status === 'Final' ? ' · read by ' + esc(o.finalName) : (o.status !== 'Cancelled' ? ' · → ' + esc(o.assignedName || 'any radiologist') : '')) + (o.cancelReason ? ' · ' + esc(o.cancelReason) : '') + xrSibChip(o) + '</div></div>' + xrPill(o.status);
+          ' · ' + esc(o.acc) + ' · ' + esc(xrTime(o.created)) + ' · ' + esc(o.tech) + (o.readDate && o.status !== 'Final' && o.status !== 'Cancelled' ? ' · <span class="chipk">📅 read ' + esc(dayLabel(o.readDate)) + '</span>' : '') + (o.status === 'Final' ? ' · read by ' + esc(o.finalName) : (o.status !== 'Cancelled' ? ' · → ' + esc(o.assignedName || 'any radiologist') : '')) + (o.cancelReason ? ' · ' + esc(o.cancelReason) : '') + xrSibChip(o) + (o.techNoteCount ? ' · <span class="chipk" title="Notes for the radiologist">📝 ' + o.techNoteCount + ' note' + (o.techNoteCount === 1 ? '' : 's') + ' sent</span>' : '') + '</div></div>' + xrPill(o.status);
+        var dbar = document.createElement('div'); dbar.className = 'xrbar'; dbar.innerHTML = pdViewBtnHtml('XR', o.acc) +
+          (['Final', 'Cancelled', 'Amending'].indexOf(o.status) === -1 ? ' <button type="button" class="link" title="A note only the radiologist sees (positioning, patient behaviour …)">📝 Note for radiologist</button>' : '');
+        var nb = dbar.querySelectorAll('button')[1]; if (nb) nb.onclick = function () { tnForm(dbar, o.acc); };
+        el.appendChild(dbar);
         if (o.images && o.imageIds && o.imageIds.length) {
           var pb = document.createElement('button'); pb.className = 'xrdl'; pb.type = 'button'; pb.textContent = '👁 Preview'; pb.title = 'See the uploaded images';
           pb.onclick = function () { pvXray(o); };
@@ -2626,7 +2635,7 @@
         return;
       }
       if (sc === 'ctimg') { list.innerHTML += '<p class="sub">CT images (uploads) – choose All or CT.</p>'; return; }
-      if (!rows.length) { list.innerHTML += '<p class="sub">' + (wkToRead() ? 'Nothing to read. 🎉' : sc === 'queue' ? 'No OPD X-rays waiting for a later day.' : 'Nothing here.') + '</p>'; return; }
+      if (!rows.length) { list.innerHTML += '<p class="sub">' + (wkToRead() ? 'Nothing to read. 🎉' : sc === 'queue' ? 'No OPD X-rays waiting for a later day or an unused slot.' : 'Nothing here.') + '</p>'; return; }
       rows.forEach(function (x) { list.appendChild(x.kind === 'xr' ? xrRowEl(x.o, xr.me) : rptRowEl(x.o, rpSc)); });
     }).catch(function (e) {
       if (seq !== WK.seq) return;
@@ -2642,7 +2651,7 @@
       : o.status === 'Info requested' ? ' · ❓ back with ' + esc(o.tech || 'the tech') + (o.clarify ? ' until ' + esc(clDue(o.clarify)) : '') : '';
     el.innerHTML = '<div class="xrl"><b>' + esc(o.name) + '</b> · ' + esc(o.age) + ' ' + esc(o.sex) + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + o.images + ' img · ' + esc(o.location || '—') +
       ' · ' + esc(xrTime(o.created)) + (o.finalAt ? ' · final ' + esc(xrTime(o.finalAt)) + ' by ' + esc(o.finalName) + (o.version > 1 ? ' (amended)' : '') : '') + (o.critical ? ' · <span class="err">critical</span>' : '') +
-      (o.status !== 'Cancelled' ? tatOf(o, 'XR') : '') + (o.readDate ? ' <span class="chipk">OPD · ' + esc(dayLabel(o.readDate)) + '</span>' : '') + xrSibChip(o) + '</div></div>' +
+      (o.status !== 'Cancelled' ? tatOf(o, 'XR') : '') + (o.readDate ? ' <span class="chipk">OPD · ' + esc(dayLabel(o.readDate)) + '</span>' : '') + (o.outWait ? ' <span class="chipk" title="Outside OPD case: read only in OPD slots SIMC leaves unused">🏥 ' + esc(o.site || 'Outside') + ' OPD · after ' + esc(o.outWait) + ' if a slot is free</span>' : '') + (o.techNoteCount ? ' <span class="chipk" title="Technologist note">📝</span>' : '') + xrSibChip(o) + '</div></div>' +
       '<span class="pill wkXR">X-ray</span>' + xrPill(o.status, o) + edPill(o.ed) + '<span class="sub" style="margin:0">' + who + '</span>' + (o.images ? '<span class="xrdl" role="button" tabindex="0" title="Download the images">⬇ Download</span>' : '');
     el.onclick = function () { xrOpenStudy(o.acc); };
     if (el.querySelector('.xrdl')) el.querySelector('.xrdl').onclick = function (e) { dlStudy('xr', o.acc, e); };
@@ -2690,6 +2699,7 @@
       (p.address ? '<div class="wide"><span>Address</span>' + esc(p.address) + '</div>' : '') +
       (p.clinical ? '<div class="wide"><span>Chief complaint</span>' + esc(p.clinical) + '</div>' : '') + pdEditedHtml(p.edited) + '</div>';
     if (o.note && o.status !== 'Repeat requested' && o.status !== 'Info requested') h += '<div class="ctwarn">' + esc(o.note) + '</div>';
+    h += tnHtml(o.techNotes);
     h += edBanner(o, 'XR');
     h += clHtml(o.clarify, o.status === 'Info requested', o.canClWithdraw, 'xrInfoWithdraw');
     h += xrRepeatHtml(o);
@@ -4374,6 +4384,7 @@
         (XR_META.rads || []).filter(function (r) { return r.email !== x.assignedTo; }).map(function (r) { return '<option value="' + esc(r.email) + '">' + esc(r.name) + '</option>'; }).join('') + '</select>' : '') +
       ((x.status === 'Complete' || x.status === 'Incomplete') && !x.repeatOf && (x.mine || XR_ROLE.rad || XR_ROLE.admin) ? '<button class="link" style="white-space:nowrap" title="Two exams in this upload (e.g. CT Brain + CT Chest)? Make a separate report for the other one – same images" onclick="ctdAddExamBox(this, \'' + esc(x.id) + '\', \'' + esc(x.contrast || 'plain') + '\')">➕ Another report…</button>' : '') +
 (!x.reportFinal && !x.repeatOf && !x.linkOf && x.status !== 'Removed' && x.status !== 'Uploading' && (XR_ROLE.tech || XR_ROLE.admin) ? pdBtnHtml('CT', x.id, 'ctdPdDone') : '') +
+      (!x.repeatOf && !x.linkOf && x.status !== 'Uploading' && (XR_ROLE.tech || XR_ROLE.admin) ? pdViewBtnHtml('CT', x.id) : '') +
 (!x.reportFinal && (XR_ROLE.tech || XR_ROLE.admin || x.mine) ? '<button class="link" onclick="ctdDel(\'' + esc(x.id) + '\')">Cancel study</button>' : '') + (XR_META.repeat ? ctRepeatRowHtml(x) : '') + (x.status === 'Info requested' && x.clarify && (XR_ROLE.tech || XR_ROLE.admin) ? clTechHtml(x.clarify, x.id, 'CT') : '') + '</div>';
   }
   /** ➕ Another report for an upload already in Drive: pick the exam (or type it), contrast → a separate draft, same images */
@@ -5151,7 +5162,7 @@
       if (!r.items.length) { list.innerHTML = '<p class="sub">No ultrasound drafts made here yet.</p>'; return; }
       list.innerHTML = r.items.map(function (o) {
         return '<div class="xrrow"><div class="xrl"><b>' + esc(o.name) + '</b>' + (usmOn() || o.status !== 'Final' ? ' <button class="link" type="button" onclick="usmAddOpen(\'' + esc(o.id) + '\', \'' + esc(o.name).replace(/'/g, '') + '\')">' + (o.status === 'Final' ? '🎞 Images' : usmOn() ? '📝 Findings · 🎞 Images' : '📝 Add findings') + '</button>' : '') + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + esc(o.location || '—') + ' · ' + esc(xrTime(o.created)) + ' · → ' + esc(o.assignedName) +
-          tatOf({ created: o.clockAt || o.created, finalAt: o.finalAt, priority: o.priority, location: o.location, initialAt: o.initialAt }, 'US') + '</div>' + (o.status !== 'Final' && (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar" data-us="' + esc(o.id) + '">' + (o.status !== 'Cancelled' ? pdBtnHtml('US', o.id, 'usLoadList') : '') + '<button type="button" class="btn alt" onclick="usCancelAsk(this)">Cancel study</button></div>' : '') +
+          tatOf({ created: o.clockAt || o.created, finalAt: o.finalAt, priority: o.priority, location: o.location, initialAt: o.initialAt }, 'US') + '</div>' + (o.status !== 'Final' && (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar" data-us="' + esc(o.id) + '">' + (o.status !== 'Cancelled' ? pdBtnHtml('US', o.id, 'usLoadList') : '') + pdViewBtnHtml('US', o.id) + '<button type="button" class="btn alt" onclick="usCancelAsk(this)">Cancel study</button></div>' : (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar">' + pdViewBtnHtml('US', o.id) + '</div>' : '') +
           (o.status === 'Info requested' && o.clarify && (XR_ROLE.tech || XR_ROLE.admin) ? clTechHtml(o.clarify, o.id, 'US') : '') +
           usIncTechHtml(o) +
           '</div><span class="pill ' + (o.status === 'Final' ? 'xrFinal' : o.status === 'Info requested' ? 'xrInforequested' : o.status === 'Images requested' ? 'xrInc' : 'xrToread') + '">' + (o.status === 'Final' ? 'Final' : o.status === 'Info requested' ? '❓ History needed' : o.status === 'Images requested' ? '📭 Missing images' : 'To finalize') + '</span></div>';
@@ -5448,6 +5459,44 @@
   function expired() { gate('Your session has ended. Log in again in the portal, then open the PACS.', true); }
   /* ---------- ✏️ edit patient details & clinical data before sign-out (v78): techs and admins; X-ray, CT, ultrasound ---------- */
   var PD = { mod: '', ref: '', after: null };
+  function pdViewBtnHtml(mod, ref) { return '<button type="button" class="link" onclick="pdViewOpen(\'' + mod + '\', \'' + esc(ref) + '\')" title="See the patient details (read only)">👁 Details</button>'; }
+  /** v84: read-only patient details, at any status */
+  function pdViewOpen(mod, ref) {
+    var ov = $('pdvOv'), b = $('pdvBody'); b.innerHTML = '<p class="sub">Loading…</p>'; ov.classList.remove('hidden');
+    run('pdView', token, mod, ref).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { b.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      var d = r.d || {}, kv = function (k, v, w) { return '<div' + (w ? ' class="wide"' : '') + '><span>' + esc(k) + '</span>' + (v ? esc(v) : '—') + '</div>'; };
+      $('pdvT').textContent = ({ XR: 'X-ray', CT: 'CT', US: 'Ultrasound' })[r.mod] + ' · ' + (r.exam || '') + ' · ' + r.ref + (r.final ? ' · report signed out' : r.cancelled ? ' · cancelled' : '');
+      b.innerHTML = '<div class="pdvgrid">' + kv('Name', [d.last, d.first, d.middle].filter(Boolean).join(', '), true) + kv('ID no.', d.hospNo) + kv('Date of birth', d.dob) + kv('Age', d.age) +
+        kv('Sex', d.sex === 'M' ? 'Male' : d.sex === 'F' ? 'Female' : d.sex) + kv('Civil status', d.civil) + kv('Priority', d.priority) + kv('Address', d.address, true) + kv('Location', d.location) +
+        kv('Requesting physician', d.physician) + kv(r.mod === 'XR' ? 'Chief complaint' : 'Indication / clinical history', d.clinical, true) + '</div>' +
+        (r.edited ? '<p class="sub" style="margin-top:8px">Last edited by ' + esc(r.edited.byName) + ' · ' + esc(xrTime(r.edited.at)) + '</p>' : '') +
+        (r.final ? '<p class="sub">To correct details after sign-out, ask the radiologist for an amendment.</p>' : '');
+    }).catch(function (e) { b.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  /** v84: tech note for the radiologist (radiologist-only, never printed) */
+  function tnForm(host, acc) {
+    var f = host.querySelector('.tnform'); if (f) { f.remove(); return; }
+    f = document.createElement('div'); f.className = 'tnform';
+    f.innerHTML = '<textarea maxlength="500" placeholder="e.g. Could not stand – AP supine; restless, motion on lateral; marker on left"></textarea><button type="button" class="btn">Send to radiologist</button><div class="msg" style="flex-basis:100%"></div>';
+    host.appendChild(f); var ta = f.querySelector('textarea'), go = f.querySelector('.btn'), m = f.querySelector('.msg'); ta.focus();
+    go.onclick = function () {
+      if (ta.value.trim().length < 3) { m.className = 'msg err'; m.textContent = 'Write the note.'; return; }
+      go.disabled = true;
+      run('xrTechNote', token, acc, ta.value).then(function (r) {
+        go.disabled = false;
+        if (r.expired) return expired();
+        m.className = 'msg ' + (r.ok ? 'ok' : 'err'); m.textContent = r.msg;
+        if (r.ok) setTimeout(xrLoadTech, 700);
+      }).catch(function (e) { go.disabled = false; m.className = 'msg err'; m.textContent = (e && e.message) || 'Not sent.'; });
+    };
+  }
+  function tnHtml(list) {
+    if (!list || !list.length) return '';
+    return '<div class="tnbox"><b>📝 Technologist note' + (list.length > 1 ? 's' : '') + ' <span class="sub" style="font-weight:400">(for you only – not printed)</span></b>' + list.map(function (n) {
+      return '<div class="tn">' + esc(n.text) + ' <small>– ' + esc(n.byName || '') + ', ' + esc(xrTime(n.at)) + '</small></div>'; }).join('') + '</div>';
+  }
   function pdBtnHtml(mod, ref, cb) { return '<button type="button" class="link" onclick="pdOpen(\'' + mod + '\', \'' + esc(ref) + '\'' + (cb ? ', \'' + cb + '\'' : '') + ')" title="Correct the patient details or clinical data – until the report is signed out">✏️ Edit details</button>'; }
   function pdSeg(id, v) { $(id).setAttribute('data-v', v); Array.prototype.forEach.call($(id).querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); }
   function pdAgeLock() { var has = !!$('pdDob').value; $('pdAge').disabled = has; $('pdAgeNote').textContent = has ? '(from the date of birth)' : ''; }
@@ -5712,6 +5761,11 @@
     }).catch(function (e) { gate('Could not reach the server: ' + ((e && e.message) || e) + '. Check the connection and reload.', false); });
   })();
 </script>
+<div id="pdvOv" class="rrov hidden" role="dialog" aria-modal="true" aria-label="Patient details" onclick="if(event.target===this)this.classList.add('hidden')"><div class="rrcard" style="max-width:560px">
+  <h3 style="margin:0 0 2px">👁 Patient details</h3><p class="sub" id="pdvT" style="margin:0 0 10px"></p>
+  <div id="pdvBody"></div>
+  <div class="tfact"><span style="flex:1"></span><button type="button" class="btn alt" onclick="$('pdvOv').classList.add('hidden')">Close</button></div>
+</div></div>
 <div id="pdOv" class="rrov hidden" role="dialog" aria-modal="true" aria-label="Edit patient details"><div class="rrcard" style="max-width:620px">
   <h3 style="margin:0 0 2px">✏️ Edit patient details</h3><p class="sub" id="pdT" style="margin:0 0 10px"></p>
   <div class="pdgrid">
