@@ -37,12 +37,16 @@
       r.bytes = a; return r;
     });
   }
+  /* v95: the PACS may give a device store (window.USM_STORE: encrypted, opt-in); the portal does not */
+  function stored(id) { return window.USM_STORE ? Promise.resolve(window.USM_STORE.get(id)).catch(function () { return null; }) : Promise.resolve(null); }
+  var SAVED = {};
+  function keep(id, b, rid) { if (window.USM_STORE && !SAVED[id]) try { if (window.USM_STORE.put(id, b, rid)) SAVED[id] = 1; } catch (e) {} }
   function blob(rid, it, onp) {
-    if (CACHE[it.id]) { if (onp) onp(1); return Promise.resolve(CACHE[it.id]); }
+    if (CACHE[it.id]) { keep(it.id, CACHE[it.id], rid); if (onp) onp(1); return Promise.resolve(CACHE[it.id]); }
     if (onp) onProg(it.id, onp);
     if (PEND[it.id]) return PEND[it.id];
     var got = 0;
-    PEND[it.id] = piece(rid, it, 0).then(function (first) {
+    PEND[it.id] = stored(it.id).then(function (have) { if (have) { SAVED[it.id] = 1; return have; } return piece(rid, it, 0).then(function (first) {
       var total = first.total || first.bytes.length, size = first.piece || first.bytes.length, parts = [first.bytes], offs = [];
       got = first.bytes.length; prog(it.id, total ? got / total : 1);
       for (var o = first.next; o && o < total; o += size) offs.push(o);
@@ -52,8 +56,8 @@
         var idx = k++, off = offs[idx];
         return piece(rid, it, off).then(function (r) { parts[idx + 1] = r.bytes; got += r.bytes.length; prog(it.id, got / total); return worker(); });
       }
-      return Promise.all([worker(), worker(), worker()]).then(function () { return new Blob(parts, { type: first.mime || it.mime }); });
-    }).then(function (b) { CACHE[it.id] = b; delete PEND[it.id]; delete LISTEN[it.id]; return b; }, function (e) { delete PEND[it.id]; delete LISTEN[it.id]; throw e; });
+      return Promise.all([worker(), worker(), worker()]).then(function () { var b = new Blob(parts, { type: first.mime || it.mime }); keep(it.id, b, rid); return b; });
+    }); }).then(function (b) { CACHE[it.id] = b; delete PEND[it.id]; delete LISTEN[it.id]; return b; }, function (e) { delete PEND[it.id]; delete LISTEN[it.id]; throw e; });
     return PEND[it.id];
   }
   /** Background download of the rest, one file at a time (stills first), so a clip is ready when it is opened. */
@@ -200,5 +204,13 @@
       return r;
     });
   }
-  window.USM = { strip: strip, open: open, close: close, blob: blob, inline: inline, removedHtml: removedHtml };
+  /** v95 (PACS preload): every file of one ultrasound, stills first, one at a time; stop() true = give up; idle() waits while the reader loads images */
+  function fetchAll(rid, stop, idle) {
+    return list(rid).then(function (r) {
+      if (!r || !r.ok || r.removed || !r.items.length) return 0;
+      var items = r.items.filter(function (x) { return !x.clip; }).concat(r.items.filter(function (x) { return x.clip; }));
+      return items.reduce(function (p, it) { return p.then(function () { if (stop && stop()) return; return (idle ? idle() : Promise.resolve()).then(function () { return blob(rid, it).catch(function () {}); }); }); }, Promise.resolve()).then(function () { return items.length; });
+    });
+  }
+  window.USM = { strip: strip, open: open, close: close, blob: blob, inline: inline, removedHtml: removedHtml, fetchAll: fetchAll };
 })();

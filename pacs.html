@@ -387,7 +387,7 @@
   .hkrow button { width:auto; margin:0; padding:3px 8px; font-size:12px; }
   /* worklist bar with menus (v73) */
   .wkbar { gap:8px 10px; }
-  .wkmenu { position:relative; }
+  .wkmenu { position:relative; } .dcmark { margin-left:6px; font-size:12px; }
   .wkmh { width:auto; margin:0; padding:7px 12px; border:1px solid var(--line); border-radius:9px; background:var(--card); color:inherit; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; }
   .wkmenu.open > .wkmh { border-color:var(--brand); }
   .wkpanel { display:none; position:absolute; top:100%; left:0; z-index:60; min-width:240px; max-width:calc(100vw - 24px); margin-top:4px; padding:6px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.25); }
@@ -936,10 +936,15 @@
           <div class="wkmenu wkright" id="wmTools"><button type="button" class="wkmh" onclick="wmTap(this)" aria-haspopup="true">⚙ My tools ▾</button>
             <div class="wkpanel"><button type="button" onclick="wmClose(); xrSigToggle()">✍ My report signature</button><button type="button" onclick="wmClose(); tplOpen('X-ray')">📝 Templates</button><button type="button" id="rptNewUsBtn" onclick="wmClose(); rptNewUs()">＋ New US report</button><button type="button" onclick="wmClose(); hkOpen()">⌨ Hotkeys</button>
               <label class="crit hidden" id="dgWrap" style="margin:0" title="An email every few hours with your new, near-TAT and for-finalization studies. Nothing pending = no email."><input type="checkbox" id="dgOn" onchange="dgSet(this.checked)"><span id="dgTxt">🔔 Email me a summary of my pending studies</span></label></div></div>
+          <div class="wkmenu hidden" id="wmFast"><button type="button" class="wkmh" onclick="wmTap(this); dcUi()" aria-haspopup="true">⚡ Preload ▾</button>
+            <div class="wkpanel"><div class="sub" style="margin:0 0 4px">Load the images of the next cases in this list now, so they open instantly:</div>
+              <button type="button" onclick="pfTop(5)">⚡ Next 5 cases</button><button type="button" onclick="pfTop(10)">⚡ Next 10 cases</button><button type="button" onclick="pfTop(20)">⚡ Next 20 cases</button>
+              <label class="crit" style="margin:6px 0 0"><input type="checkbox" id="dcOn" onchange="dcSet(this.checked)"><span>💾 Keep images on this device (encrypted)</span></label>
+              <div class="sub" id="dcSize" style="margin:2px 0 0"></div><button type="button" id="dcClear" class="hidden" onclick="wmClose(); dcClearNow()">🗑 Delete images on this device</button></div></div>
           <label class="crit wkauto" style="margin:0"><input type="checkbox" id="xrAuto" onchange="xrAutoSet(this.checked)"><span>Open the next case after I finalize</span></label>
           <button type="button" class="link wkref" onclick="wkLoad()" title="Refresh">↻</button>
         </div>
-        <div class="wkcount"><span id="xrAllCount" class="sub" style="margin:0"></span><span class="hidden"><button id="xrStart" type="button" class="hidden" onclick="wkStart()"></button></span></div>
+        <div class="wkcount"><span id="pfProg" class="sub hidden" style="margin:0 8px 0 0"></span><span id="xrAllCount" class="sub" style="margin:0"></span><span class="hidden"><button id="xrStart" type="button" class="hidden" onclick="wkStart()"></button></span></div>
         <div id="rptNewUs" class="ctbox hidden"></div>
         <div id="xrSigBox" class="ctbox hidden">
           <b>My report signature</b>
@@ -1463,7 +1468,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 82;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 85;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2638,6 +2643,7 @@
       if (sc === 'ctimg') { list.innerHTML += '<p class="sub">CT images (uploads) – choose All or CT.</p>'; return; }
       if (!rows.length) { list.innerHTML += '<p class="sub">' + (wkToRead() ? 'Nothing to read. 🎉' : sc === 'queue' ? 'No OPD X-rays waiting for a later day or an unused slot.' : 'Nothing here.') + '</p>'; return; }
       rows.forEach(function (x) { list.appendChild(x.kind === 'xr' ? xrRowEl(x.o, xr.me) : rptRowEl(x.o, rpSc)); });
+      wkMarkDevice();
     }).catch(function (e) {
       if (seq !== WK.seq) return;
       var m = '<p class="sub err">Could not refresh the worklist: ' + esc((e && e.message) || e) + ' <button class="link" onclick="wkLoad()">↻ Try again</button></p>';
@@ -2654,6 +2660,7 @@
       ' · ' + esc(xrTime(o.created)) + (o.finalAt ? ' · final ' + esc(xrTime(o.finalAt)) + ' by ' + esc(o.finalName) + (o.version > 1 ? ' (amended)' : '') : '') + (o.critical ? ' · <span class="err">critical</span>' : '') +
       (o.status !== 'Cancelled' ? tatOf(o, 'XR') : '') + (o.readDate ? ' <span class="chipk">OPD · ' + esc(dayLabel(o.readDate)) + '</span>' : '') + (o.outWait ? ' <span class="chipk" title="Outside OPD case: read only in OPD slots SIMC leaves unused">🏥 ' + esc(o.site || 'Outside') + ' OPD · after ' + esc(o.outWait) + ' if a slot is free</span>' : '') + (o.techNoteCount ? ' <span class="chipk" title="Technologist note">📝</span>' : '') + xrSibChip(o) + '</div></div>' +
       '<span class="pill wkXR">X-ray</span>' + xrPill(o.status, o) + edPill(o.ed) + '<span class="sub" style="margin:0">' + who + '</span>' + (o.images ? '<span class="xrdl" role="button" tabindex="0" title="Download the images">⬇ Download</span>' : '');
+    el.setAttribute('data-k', 'xr:' + o.acc);
     el.onclick = function () { xrOpenStudy(o.acc); };
     if (el.querySelector('.xrdl')) el.querySelector('.xrdl').onclick = function (e) { dlStudy('xr', o.acc, e); };
     return el;
@@ -2663,9 +2670,172 @@
     el.innerHTML = '<div class="xrl"><b>' + esc(x.name) + '</b><div class="d">' + esc(xrTime(x.created || x.modified)) + (x.modified && x.created && x.modified - x.created > 60000 ? ' · edited ' + esc(xrTime(x.modified)) : '') + (x.doc ? '' : ' · not a Google Doc') + (x.repeatWait ? ' · <span class="pill xrRepeatrequested">🔁 waiting for repeat</span>' : '') + (x.infoWait ? ' · <span class="pill xrInforequested">❓ back with the tech</span>' : '') + (x.missWait ? ' · <span class="pill xrInc">📭 waiting for missing images</span>' : '') + (scope === 'pending' && (x.clockAt || x.created) ? tatOf({ created: x.clockAt || x.created, priority: x.priority, location: x.location, initialAt: x.initialAt }, x.modality === 'CT' ? 'CT' : 'US') : '') + '</div></div>' +
       (scope === 'pending' ? xrPri(x.priority) : '') + '<span class="pill ' + (x.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(x.modality) + '</span>' + (scope === 'final' ? '<span class="pill xrFinal">Final</span>' : edPill(x.ed)) +
       (x.upload ? '<span class="xrdl" role="button" tabindex="0" title="Download the CT images (DICOM)">⬇ Download</span>' : '');
+    el.setAttribute('data-k', 'us:' + x.id);
     el.onclick = function () { rptOpenDoc(x.id); };
     if (el.querySelector('.xrdl')) el.querySelector('.xrdl').onclick = function (e) { dlStudy('ct', x.upload, e); };
     return el;
+  }
+
+  /* ---------- ⚡ v95: faster reading – keep images on this device (encrypted), preload the next cases ----------
+   * Radiologists / admins only, opt-in per device (CONFIG PACS_DEVICE_CACHE). Images and ultrasound clips are stored in IndexedDB,
+   * AES-GCM encrypted with a per-person key that comes from the server at each login (so nothing stored can be read without logging in).
+   * Each file is deleted after PACS_DEVICE_CACHE_HOURS; the oldest go first past PACS_DEVICE_CACHE_MB; log-out (portal) wipes everything.
+   * Preloading runs one file at a time and waits while you are opening images. */
+  var DC = { on: false, key: null, db: null, mem: {}, memOrder: [], memBytes: 0, pend: {}, saved: {}, q: [], qk: {}, busy: false, stop: false, done: 0, total: 0, puts: 0 };
+  var DC_DB = 'simc_pacs_img';
+  function dcAllowed() { return !!(XR_META && XR_META.dc && window.indexedDB && window.crypto && crypto.subtle); }
+  function dcFlag(v) {
+    try { if (v === undefined) return localStorage.getItem('pacs_dc') === XR_META.me.email; if (v) localStorage.setItem('pacs_dc', XR_META.me.email); else localStorage.removeItem('pacs_dc'); } catch (e) {}
+    return false;
+  }
+  function dcInit() {
+    var who = ''; try { who = localStorage.getItem('pacs_dc') || ''; } catch (e) {}
+    if (who && (!dcAllowed() || who !== XR_META.me.email)) { dcWipe(); dcFlag(false); }   // another person, or the feature was turned off
+    DC.on = dcAllowed() && dcFlag();
+    if (DC.on) dcPrune().then(dcUi, dcUi); else dcUi();
+    window.USM_STORE = { get: function (id) { return dcGet(id); }, put: function (id, b, rid) { if (!DC.on) return false; dcPut(id, b, 'us:' + rid); return true; } };
+  }
+  function dcKey() {
+    if (!DC.key) { var raw = atob(XR_META.dc.key), u = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i); DC.key = crypto.subtle.importKey('raw', u, 'AES-GCM', false, ['encrypt', 'decrypt']); }
+    return DC.key;
+  }
+  function dcDb() {
+    if (!DC.db) DC.db = new Promise(function (res, rej) {
+      var r = indexedDB.open(DC_DB, 1);
+      r.onupgradeneeded = function () { var db = r.result; db.createObjectStore('img', { keyPath: 'id' }); db.createObjectStore('meta', { keyPath: 'id' }); };
+      r.onsuccess = function () { var db = r.result; db.onversionchange = function () { db.close(); DC.db = null; }; res(db); }; r.onerror = function () { DC.db = null; rej(r.error); };
+    });
+    return DC.db;
+  }
+  function dcReq(r) { return new Promise(function (res, rej) { r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+  function dcMetaAll() { return dcDb().then(function (db) { return dcReq(db.transaction('meta').objectStore('meta').getAll()); }).catch(function () { return []; }); }
+  function dcDel(ids) {
+    if (!ids.length) return Promise.resolve();
+    return dcDb().then(function (db) { return new Promise(function (res) { var tx = db.transaction(['img', 'meta'], 'readwrite'); ids.forEach(function (id) { tx.objectStore('img').delete(id); tx.objectStore('meta').delete(id); }); tx.oncomplete = tx.onerror = function () { res(); }; }); }).catch(function () {});
+  }
+  function dcGet(id) {
+    if (!DC.on) return Promise.resolve(null);
+    var maxAge = XR_META.dc.hours * 3600e3;
+    return dcDb().then(function (db) { return dcReq(db.transaction('img').objectStore('img').get(id)); }).then(function (rec) {
+      if (!rec) return null;
+      if (Date.now() - rec.at > maxAge) { dcDel([id]); return null; }
+      return dcKey().then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.iv }, k, rec.data); }).then(function (buf) { return new Blob([buf], { type: rec.type }); });
+    }).catch(function () { return null; });
+  }
+  function dcPut(id, blob, ref) {
+    if (!DC.on) return Promise.resolve();
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return Promise.all([dcKey(), blob.arrayBuffer()]).then(function (x) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, x[0], x[1]); }).then(function (enc) {
+      return dcDb().then(function (db) { return new Promise(function (res) {
+        var tx = db.transaction(['img', 'meta'], 'readwrite'), at = Date.now();
+        tx.objectStore('img').put({ id: id, iv: iv, data: enc, type: blob.type, at: at });
+        tx.objectStore('meta').put({ id: id, ref: ref || '', size: blob.size, at: at });
+        tx.oncomplete = tx.onerror = function () { res(); };
+      }); });
+    }).then(function () { if (++DC.puts % 10 === 0) dcPrune(); }).catch(function () {});
+  }
+  /** delete expired files, then the oldest past the size limit */
+  function dcPrune() {
+    var maxAge = XR_META.dc.hours * 3600e3, cap = XR_META.dc.mb * 1048576, now = Date.now();
+    return dcMetaAll().then(function (all) {
+      var old = all.filter(function (m) { return now - m.at > maxAge; }).map(function (m) { return m.id; });
+      var keep = all.filter(function (m) { return now - m.at <= maxAge; }).sort(function (a, b) { return b.at - a.at; }), tot = 0;
+      keep.forEach(function (m) { tot += m.size || 0; if (tot > cap) old.push(m.id); });
+      return dcDel(old);
+    });
+  }
+  function dcWipe() { DC.saved = {}; try { if (DC.db) DC.db.then(function (db) { db.close(); }); } catch (e) {} DC.db = null; DC.key = null; try { indexedDB.deleteDatabase(DC_DB); } catch (e) {} }
+  function dcSet(on) {
+    if (on) {
+      if (!confirm('Keep images on this device?\n\nX-ray and ultrasound images you open or preload are saved, encrypted, in this browser so they open instantly next time. Each one is deleted after ' + XR_META.dc.hours + ' hours, and everything is wiped when you log out of the portal.\n\nTurn this on only on your own or a locked reading computer – never on a shared one.')) { dcUi(); return; }
+      dcFlag(true); DC.on = true;
+    } else { dcFlag(false); DC.on = false; pfCancel(); dcWipe(); }
+    dcUi(); wkMarkDevice();
+  }
+  function dcUi() {
+    var cb = $('dcOn'), box = $('wmFast'); if (!box) return;
+    box.classList.toggle('hidden', !dcAllowed());
+    if (cb) cb.checked = DC.on;
+    $('dcClear').classList.toggle('hidden', !DC.on);
+    if (!DC.on) { $('dcSize').textContent = 'Off – images are kept only while this tab is open.'; return; }
+    dcMetaAll().then(function (all) { var b = 0; all.forEach(function (m) { b += m.size || 0; }); $('dcSize').textContent = all.length + ' file' + (all.length === 1 ? '' : 's') + ' on this device (' + Math.round(b / 1048576) + ' MB of ' + XR_META.dc.mb + ' MB) · kept ' + XR_META.dc.hours + ' h'; });
+  }
+  function dcClearNow() { if (!confirm('Delete all images saved on this device?')) return; pfCancel(); dcWipe(); setTimeout(function () { dcUi(); wkMarkDevice(); }, 300); }
+  /* memory layer (this tab): about 300 MB, oldest out first */
+  function memPut(id, b) {
+    if (!DC.mem[id]) { DC.mem[id] = b; DC.memOrder.push(id); DC.memBytes += b.size; }
+    while (DC.memBytes > 300 * 1048576 && DC.memOrder.length > 1) { var o = DC.memOrder.shift(); if (DC.mem[o]) { DC.memBytes -= DC.mem[o].size; delete DC.mem[o]; } }
+    return b;
+  }
+  function b64Blob(b64, mime) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
+  /** one X-ray image: this tab → this device → the server */
+  function imgBlobXr(acc, id) {
+    if (DC.mem[id]) { if (DC.on && !DC.saved[id]) { DC.saved[id] = 1; dcPut(id, DC.mem[id], 'xr:' + acc); } return Promise.resolve(DC.mem[id]); }   // loaded before the store was on
+    if (DC.pend[id]) return DC.pend[id];
+    DC.pend[id] = dcGet(id).then(function (b) {
+      if (b) { DC.saved[id] = 1; return memPut(id, b); }
+      return run('xrImage', token, acc, id).then(function (r) {
+        if (r.expired) { expired(); throw new Error('Session ended'); }
+        if (!r.ok) throw new Error(r.msg || 'Could not load the image.');
+        var bl = b64Blob(r.b64, r.mime); memPut(id, bl); if (DC.on) { DC.saved[id] = 1; dcPut(id, bl, 'xr:' + acc); } return bl;
+      });
+    });
+    DC.pend[id].then(function () { delete DC.pend[id]; }, function () { delete DC.pend[id]; });
+    return DC.pend[id];
+  }
+  /* preloading: one file at a time, pauses while you are opening images */
+  function pfIsUs(o) { return /^(US|Ultrasound)$/i.test(o.modality || ''); }
+  function pfIdle() { return new Promise(function (res) { (function wait() { if (!IMG_WAIT) return res(); setTimeout(wait, 400); })(); }); }
+  function pfAdd(row) {
+    var k = row.kind === 'xr' ? 'xr:' + row.o.acc : 'us:' + row.o.id;
+    if (DC.qk[k] || (row.kind === 'xr' && !(row.o.imageIds || []).length) || (row.kind === 'rpt' && (!pfIsUs(row.o) || !usmOn()))) return false;
+    DC.qk[k] = 1; DC.q.push(row); DC.total++; pfRun(); return true;
+  }
+  function pfStudy(row) {
+    if (row.kind === 'xr') return row.o.imageIds.reduce(function (p, id) { return p.then(function () { if (DC.stop) return; return pfIdle().then(function () { return imgBlobXr(row.o.acc, id).catch(function () {}); }); }); }, Promise.resolve());
+    return usmLoad().then(function (U) { return U.fetchAll ? U.fetchAll(row.o.id, function () { return DC.stop; }, pfIdle) : null; }).catch(function () {});
+  }
+  function pfRun() {
+    if (DC.busy) return; var row = DC.q.shift(); if (!row) { pfProg(); return; }
+    DC.busy = true; pfProg();
+    pfStudy(row).then(function () { DC.busy = false; DC.done++; setTimeout(wkMarkDevice, 700);   // after the encrypted save lands
+      if (DC.stop) { DC.stop = false; return; } pfRun(); });
+  }
+  function pfCancel() { DC.q = []; DC.qk = {}; DC.total = DC.done = 0; if (DC.busy) DC.stop = true; pfProg(); }
+  function pfProg() {
+    var el = $('pfProg'); if (!el) return;
+    var left = DC.q.length + (DC.busy ? 1 : 0);
+    el.classList.toggle('hidden', !left);
+    if (left) el.innerHTML = '⚡ Preloading ' + Math.min(DC.done + 1, DC.total) + ' of ' + DC.total + ' <button type="button" class="link" onclick="pfCancel()">Stop</button>';
+    else { DC.total = DC.done = 0; DC.qk = {}; }
+  }
+  function pfOpenRows() { var fin = /final/.test(($('wkScope') || {}).value || ''); return fin ? [] : (WK.rows || []).filter(function (x) { return !wkWaitRow(x); }); }
+  /** after a case opens: quietly load the next two in the list */
+  function pfNext(kind, key) {
+    if (!dcAllowed()) return;
+    var rows = pfOpenRows(), i = rows.findIndex(function (x) { return x.kind === kind && (kind === 'xr' ? x.o.acc : x.o.id) === key; });
+    rows.slice(i + 1).filter(function (x) { return x.kind === 'xr' || pfIsUs(x.o); }).slice(0, 2).forEach(pfAdd);
+  }
+  /** ⚡ Preload button: the next n cases in the list on screen */
+  function pfTop(n) {
+    wmClose();
+    if (!DC.on) { dcSet(true); if (!DC.on) return; }
+    var rows = pfOpenRows().filter(function (x) { return x.kind === 'xr' || pfIsUs(x.o); }), added = 0;
+    rows.slice(0, n).forEach(function (x) { if (pfAdd(x)) added++; });
+    if (!added) xrToast(rows.length ? 'Those cases are already loading.' : 'No X-ray or ultrasound cases to preload in this list.');
+  }
+  /** 💾 on worklist rows whose images are on this device */
+  function wkMarkDevice() {
+    Array.prototype.forEach.call(document.querySelectorAll('#xrWork .dcmark'), function (m) { m.remove(); });
+    if (!DC.on) return;
+    dcMetaAll().then(function (all) {
+      var have = {}, refs = {}; all.forEach(function (m) { have[m.id] = 1; refs[m.ref] = 1; });
+      (WK.rows || []).forEach(function (x) {
+        var el = document.querySelector('#xrWork [data-k="' + (x.kind === 'xr' ? 'xr:' + x.o.acc : 'us:' + x.o.id) + '"]'); if (!el) return;
+        var ok = x.kind === 'xr' ? (x.o.imageIds || []).length && x.o.imageIds.every(function (id) { return have[id]; }) : refs['us:' + x.o.id];
+        if (ok && !el.querySelector('.dcmark')) { var s = document.createElement('span'); s.className = 'dcmark'; s.title = 'Images saved on this device – opens instantly'; s.textContent = '💾'; (el.querySelector('.d') || el).appendChild(s); }
+      });
+    });
   }
 
   /* ---------- radiologist: reading screen ---------- */
@@ -2678,6 +2848,7 @@
       if (r.expired) return expired();
       if (!r.ok) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">' + (edMode ? '← Edit reports' : '← Worklist') + '</button><span class="err">' + esc(r.msg) + '</span>'; return; }
       XS = r.study; XS.dirty = false; XS.savedAt = 0; if (typeof r.left === 'number') XS.left = r.left;
+      if (!edMode) pfNext('xr', XS.acc);
       xrDrawStudy();
       xrShowImage(0);
       if (!POP.on) XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });   // fetch the other views in the background
@@ -2811,12 +2982,10 @@
     Array.prototype.forEach.call(document.querySelectorAll('#xrPStrip button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-i') === i); });
     var img = $('xrPImg'), msg = $('xrPMsg'); img.style.visibility = 'hidden'; msg.textContent = 'Loading the prior…'; msg.classList.remove('hidden');
     var acc = p.acc, id = p.imageIds[i];
-    run('xrImage', token, acc, id).then(function (r) {
+    imgBlobXr(acc, id).then(function (bl) {
       if (!XP.cur || XP.cur.acc !== acc || XP.i !== i) return;
-      if (!r.ok) throw new Error(r.msg);
-      var bin = atob(r.b64), u = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
       if (XP.url) URL.revokeObjectURL(XP.url);
-      XP.url = URL.createObjectURL(new Blob([u], { type: r.mime }));
+      XP.url = URL.createObjectURL(bl);
       img.onload = function () { msg.classList.add('hidden'); img.style.visibility = ''; xpFit(); };
       img.onerror = function () { msg.textContent = 'The prior image could not be shown.'; };
       img.src = XP.url;
@@ -2953,6 +3122,7 @@
         xrClose(true); return;
       }
       XS = r.study; XS.dirty = false; XS.left = r.left;
+      pfNext('xr', XS.acc);
       if (XS.canEdit && !XTPL) run('xrTemplates', token).then(function (t) { if (t.ok) { XTPL = t.items; xrFillTpl(); } });
       xrDrawStudy(); xrShowImage(0);
       if (!POP.on) XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });
@@ -2984,11 +3154,9 @@
     if (XIMG[id]) return XIMG[id];
     var acc = XS.acc;
     imgWait(1);
-    var req = run('xrImage', token, acc, id); req.then(function () { imgWait(-1); }, function () { imgWait(-1); });
-    XIMG[id] = req.then(function (r) {
-      if (!r.ok) throw new Error(r.msg);
-      var bin = atob(r.b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([u], { type: r.mime }));
+    var req = imgBlobXr(acc, id); req.then(function () { imgWait(-1); }, function () { imgWait(-1); });
+    XIMG[id] = req.then(function (bl) {
+      var url = URL.createObjectURL(bl);
       return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('The image could not be shown.')); }; im.src = url; });
     });
     XIMG[id].catch(function () { delete XIMG[id]; });
@@ -4452,6 +4620,7 @@
     var ov = $('rptv'); ov.classList.remove('hidden'); document.body.classList.add('xrlock', 'rdlock');
     $('rptHead').innerHTML = '<b>Opening…</b>'; $('rptBody').innerHTML = '<p class="sub">Reading the report…</p>';
     RPT.cur = null; RPT.sure = 0;
+    if (!edMod) pfNext('rpt', id);
     (edMod ? run('edOpen', token, edMod, id).then(function (x) { return x.ok ? x.report : x; }) : run('rptOpen', token, id)).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('rptHead').innerHTML = '<button class="xrback" onclick="rptClose()">' + (edMod ? '← Edit reports' : '← Worklist') + '</button><span class="err">' + esc(r.msg) + '</span>' + (r.url ? ' <a class="link" target="_blank" rel="noopener" href="' + esc(r.url) + '">Open in Drive</a>' : ''); $('rptBody').innerHTML = ''; return; }
@@ -5458,7 +5627,7 @@
     $('gate').classList.remove('hidden'); $('gateMsg').textContent = text; $('gateBtn').style.display = showBtn ? '' : 'none';
     ['vXrUp', 'vXrRead', 'vRep', 'vEd'].forEach(function (id) { $(id).classList.add('hidden'); });
   }
-  function expired() { gate('Your session has ended. Log in again in the portal, then open the PACS.', true); }
+  function expired() { pfCancel(); dcWipe(); gate('Your session has ended. Log in again in the portal, then open the PACS.', true); }
   /* ---------- ✏️ edit patient details & clinical data before sign-out (v78): techs and admins; X-ray, CT, ultrasound ---------- */
   var PD = { mod: '', ref: '', after: null };
   function pdViewBtnHtml(mod, ref) { return '<button type="button" class="link" onclick="pdViewOpen(\'' + mod + '\', \'' + esc(ref) + '\')" title="See the patient details (read only)">👁 Details</button>'; }
@@ -5745,7 +5914,7 @@
       if (CONF.manualUrl !== undefined) Array.prototype.forEach.call(document.querySelectorAll('.manLink'), function (a) { if (/^https:\/\//.test(CONF.manualUrl)) a.href = CONF.manualUrl; a.classList.toggle('hidden', !CONF.manualUrl); });
       if (m.expired) return expired();
       if (!m.ok) return gate(m.msg, true);
-      XR_META = m; XR_ROLE = m.role; dgShow(m.digest); hkLoad(m.hotkeys); popCh(); popSend({ t: 'hello' });
+      XR_META = m; XR_ROLE = m.role; dcInit(); dgShow(m.digest); hkLoad(m.hotkeys); popCh(); popSend({ t: 'hello' });
       $('gate').classList.add('hidden');
       $('pWho').textContent = m.me.name + (m.role.rad ? ' · Radiologist' : m.role.tech ? ' · X-ray technologist' : m.role.ed && m.role.ed.length ? ' · Report editor' : '') + (m.site ? ' · ' + m.site.name : '') + (m.onDuty ? ' · On duty for X-ray: ' + m.onDuty.name : '') + ' · v' + PACS_VER + (m.me.demo ? ' · DEMO account (not in TAT)' : '');
       document.body.classList.toggle('siteuser', !!m.site);

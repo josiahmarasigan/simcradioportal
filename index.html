@@ -1398,6 +1398,7 @@
   }
 
   function doLogout() {
+    try { indexedDB.deleteDatabase('simc_pacs_img'); } catch (e) {}   // v95: images kept on this device by the PACS
     run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; FBB = null; FBH = null; QMB = null; QMM = null; showAuth(); });
   }
 
@@ -1445,7 +1446,7 @@
   }
   addEyes();
 
-  function expired() { clearTok(); token = null; showAuth(); msg('Session expired. Please log in again.'); }
+  function expired() { try { indexedDB.deleteDatabase('simc_pacs_img'); } catch (e) {} clearTok(); token = null; showAuth(); msg('Session expired. Please log in again.'); }
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
