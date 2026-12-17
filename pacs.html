@@ -342,6 +342,8 @@
   .inibox.late { border-color:#dc2626; background:color-mix(in srgb,#dc2626 9%,transparent); }
   .inibox.ok { border-color:#16a34a; background:color-mix(in srgb,#16a34a 9%,transparent); }
   .critbox { border:1.5px solid #dc2626; background:color-mix(in srgb,#dc2626 8%,transparent); border-radius:10px; padding:8px 10px; margin:4px 0 8px; font-size:13px; }
+  .finchip { position:fixed; left:12px; bottom:12px; z-index:10040; background:#1e293b; color:#fff; padding:8px 12px; border-radius:999px; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:70vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .finchip.ok { background:#15803d; }
+  .finbar { position:fixed; left:50%; transform:translateX(-50%); top:62px; width:min(640px,94vw); z-index:10050; background:#b91c1c; color:#fff; padding:8px 12px; font-size:14px; border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.35); } .finbar > div { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:2px 0; } .finbar .btn { width:auto; padding:4px 10px; background:#fff; color:#b91c1c; } .finbar .link { color:#fff; }
   .critbox.refbox { border-color:#0f766e; background:color-mix(in srgb,#0f766e 8%,transparent); } .refbox textarea { width:100%; margin-top:6px; }
   .usmup { border:1px dashed var(--line); border-radius:12px; padding:8px 10px; margin:10px 0; } .usmup .xrthumbs:empty { display:none; }
   .usmclip { width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#0d1418; color:#e2e8f0; font-size:26px; text-align:center; }
@@ -1470,7 +1472,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 87;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 88;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2890,6 +2892,7 @@
       if (r.expired) return expired();
       if (!r.ok) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">' + (edMode ? '← Edit reports' : '← Worklist') + '</button><span class="err">' + esc(r.msg) + '</span>'; return; }
       XS = r.study; XS.dirty = false; XS.savedAt = 0; if (typeof r.left === 'number') XS.left = r.left;
+      if (FIN_BACK && FIN_BACK.acc === XS.acc) { XS.report = { findings: FIN_BACK.rep.findings, impression: '' }; if (FIN_BACK.rep.referral) XS.referral = FIN_BACK.rep.referral; XS.dirty = true; FIN_BACK = null; }   // v99: text of a failed background finalize
       if (!edMode) pfNext('xr', XS.acc);
       xrDrawStudy();
       xrShowImage(0);
@@ -3129,20 +3132,66 @@
     if (XR_SIG && !XR_SIG.name) return setMsg('xrMsg2', 'Set up your report signature first (✍ My report signature on the worklist).');
     { var ce = critErr('xr') || refErr('xr'); if (ce) return setMsg('xrMsg2', ce); }
     if (!XR_SURE) { XR_SURE = 1; b.textContent = 'Tap again to finalize & sign'; setTimeout(function () { XR_SURE = 0; if ($('xrFin')) $('xrFin').textContent = 'Finalize & sign report'; }, 5000); return; }
-    XR_SURE = 0; b.disabled = true; b.textContent = 'Creating report PDF…'; clearTimeout(XS.t);
-    run('xrFinalize', token, XS.acc, rep).then(function (r) {
-      if (r.expired) return expired();
-      if (!r.ok) { b.disabled = false; b.textContent = 'Finalize & sign report'; return setMsg('xrMsg2', r.msg); }
-      XS.dirty = false; XS.canEdit = false; WK.done[XS.acc] = 1; wkGone(XS.acc);
-      xrToast(r.msg);
-      if (xrAutoOn()) xrNext(true); else xrClose(true);
-    }).catch(function (e) { b.disabled = false; b.textContent = 'Finalize & sign report'; setMsg('xrMsg2', 'Could not finalize: ' + ((e && e.message) || e) + '. Your text is still here – try again.'); });
+    XR_SURE = 0; b.disabled = true; clearTimeout(XS.t);
+    rep.reqId = finId();
+    var st = XS, nm = st.name || st.acc;
+    finAdd({ kind: 'xr', key: st.acc, fn: 'xrFinalize', payload: rep, name: nm, crit: !!rep.critical,
+      ok: function (r) { if (/⚠|referral|could not/i.test(r.msg || '')) xrToast(r.msg); },
+      save: function () { return run('xrSaveDraft', token, st.acc, { findings: rep.findings, impression: '' }); },
+      back: function () { FIN_BACK = { acc: st.acc, rep: rep }; xrOpenStudy(st.acc); } });
+    XS.dirty = false; XS.canEdit = false; WK.done[XS.acc] = 1; wkGone(XS.acc);
+    if (xrAutoOn()) xrNext(true); else xrClose(true);
   }
   function xrAmend() {
     var why = $('xrAmR').value.trim(); if (why.length < 3) return setMsg('xrMsg2', 'Give the reason for the amendment.');
     $('xrAmB').disabled = true;
     run('xrAmend', token, XS.acc, why).then(function (r) { if (!r.ok) { $('xrAmB').disabled = false; return setMsg('xrMsg2', r.msg); } xrOpenStudy(XS.acc); });
   }
+  /* ⏩ v99: finalize in the background – the reader moves on at once; jobs run one at a time; a dropped connection is retried
+   * with the same request id (the server answers it once); a failure keeps a red bar with ↩ Go back (the text is saved as a draft). */
+  var FINQ = [], FIN_CUR = null, FIN_FAIL = [], FIN_BACK = null, FIN_SEQ = 0;
+  function finId() { return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function finPending(kind) { return FINQ.concat(FIN_CUR ? [FIN_CUR] : []).filter(function (j) { return !kind || j.kind === kind; }).map(function (j) { return j.key; }); }
+  function finAdd(job) { job.n = ++FIN_SEQ; FINQ.push(job); finChip(); finRun(); }
+  function finRun() {
+    if (FIN_CUR) return; var j = FINQ.shift(); if (!j) return;
+    FIN_CUR = j; finChip();
+    var tries = 0, done = function (flash) { FIN_CUR = null; finChip(flash); finRun(); };
+    (function go() {
+      run(j.fn, token, j.key, j.payload).then(function (r) {
+        if (r.expired) { finFail(j, 'Your login ended before it was finalized. Log in again, then finalize it.', true); return done(); }
+        if (!r.ok) { finFail(j, r.msg || 'The server refused it.'); return done(); }
+        try { j.ok(r); } catch (e) {}
+        done('✓ Finalized: ' + j.name);
+      }).catch(function (e) {
+        if (++tries < 3) return setTimeout(go, tries * 2500);
+        finFail(j, 'No connection to the server (' + ((e && e.message) || e) + ').'); done();
+      });
+    })();
+  }
+  function finFail(j, msg, noSave) {
+    j.msg = msg; FIN_FAIL.push(j); finBar();
+    if (!noSave && !/already finalized|taken this study|Another radiologist/i.test(msg) && j.save) { try { Promise.resolve(j.save()).catch(function () {}); } catch (e) {} }
+  }
+  function finChip(flash) {
+    var el = $('finChip'); if (!el) { el = document.createElement('div'); el.id = 'finChip'; el.className = 'finchip hidden'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    var n = FINQ.length + (FIN_CUR ? 1 : 0);
+    if (n) { el.textContent = '⏳ Finalizing ' + (FIN_CUR ? FIN_CUR.name : '') + (n > 1 ? ' (+' + (n - 1) + ' waiting)' : '') + '…'; el.classList.remove('hidden', 'ok'); return; }
+    if (flash) { el.textContent = flash; el.classList.remove('hidden'); el.classList.add('ok'); clearTimeout(el.t); el.t = setTimeout(function () { if (!FINQ.length && !FIN_CUR) el.classList.add('hidden'); }, 3500); return; }
+    el.classList.add('hidden');
+  }
+  function finBar() {
+    var el = $('finBar'); if (!el) { el = document.createElement('div'); el.id = 'finBar'; el.className = 'finbar'; el.setAttribute('role', 'alert'); document.body.appendChild(el); }
+    el.classList.toggle('hidden', !FIN_FAIL.length);
+    el.innerHTML = FIN_FAIL.map(function (j, k) {
+      return '<div>⚠ <b>' + esc(j.name) + '</b> was NOT finalized: ' + esc(j.msg) + (j.crit ? ' Tick ⚠ Critical again before finalizing.' : '') +
+        ' <button type="button" class="btn" onclick="finBack(' + k + ')">↩ Go back</button><button type="button" class="link" onclick="finDismiss(' + k + ')" aria-label="Dismiss">✕</button></div>';
+    }).join('');
+  }
+  function finBack(k) { var j = FIN_FAIL.splice(k, 1)[0]; finBar(); if (j) j.back(); }
+  function finDismiss(k) { if (!confirm('Dismiss this warning? The report stays unfinalized in the worklist.')) return; FIN_FAIL.splice(k, 1); finBar(); }
+  window.addEventListener('beforeunload', function (e) { if (FIN_CUR || FINQ.length) { e.preventDefault(); e.returnValue = 'A report is still being finalized.'; return e.returnValue; } });
+
   /* ---- reading one study after another ---- */
   var XR_SKIP = [];
   function xrAutoOn() { try { return localStorage.getItem('xr_auto') !== '0'; } catch (e) { return true; } }
@@ -3153,12 +3202,12 @@
     $('xrHead').innerHTML = '<b>' + (afterFinal ? 'Opening the next X-ray…' : 'Finding the next X-ray…') + '</b>'; $('xrSide').innerHTML = ''; $('xrStrip').innerHTML = '';
     XS = null; xvInit(); xvClear('Loading…');
     var nr = WK.mod === '' && wkToRead() ? wkNextOf('rpt') : null;   // a US / CT draft due sooner than the best X-ray opens first
-    run('xrOpenNext', token, XR_SKIP, nr ? nr.due || 0 : 0).then(function (r) {
+    run('xrOpenNext', token, XR_SKIP.concat(finPending('xr')), nr ? nr.due || 0 : 0).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">' + esc(r.msg) + '</span>'; return; }
-      if (r.later && nr) { if (afterFinal) xrToast('✓ Report finalized. Next: the ' + (nr.o.modality === 'CT' ? 'CT' : 'ultrasound') + ' closest to its TAT.'); xrClose(true); rptOpenDoc(nr.o.id); return; }
+      if (r.later && nr) { if (afterFinal) xrToast('⏳ Finalizing in the background. Next: the ' + (nr.o.modality === 'CT' ? 'CT' : 'ultrasound') + ' closest to its TAT.'); xrClose(true); rptOpenDoc(nr.o.id); return; }
       if (r.done) {
-        xrToast((afterFinal ? '✓ Report finalized. ' : '') + (XR_SKIP.length ? 'No more new X-rays. ' + XR_SKIP.length + ' skipped – they are still in the worklist.' : r.msg));
+        xrToast((afterFinal ? '⏳ Finalizing in the background. ' : '') + (XR_SKIP.length ? 'No more new X-rays. ' + XR_SKIP.length + ' skipped – they are still in the worklist.' : r.msg));
         XR_SKIP = [];
         if (afterFinal && nr) { xrClose(true); rptOpenDoc(nr.o.id); return; }
         xrClose(true); return;
@@ -4889,20 +4938,22 @@
     { var ce = critErr('rpt') || refErr('rpt'); if (ce) return setMsg('rptMsg', ce); }
     if (XR_SIG && !XR_SIG.name && r.parsed) { /* signature is only used if the template has {{SIGNATURE}} – not required here */ }
     if (!RPT.sure) { RPT.sure = 1; b.textContent = 'Tap again to finalize'; setTimeout(function () { RPT.sure = 0; if ($('rptFin')) $('rptFin').textContent = 'Finalize & move to the ' + r.modality + ' folder'; }, 5000); return; }
-    RPT.sure = 0; b.disabled = true; b.textContent = 'Finalizing…'; clearTimeout(RPT.t);
+    RPT.sure = 0; b.disabled = true; clearTimeout(RPT.t);
     var crit = !!($('rptCrit') && $('rptCrit').checked);
     var fin = { modality: r.modality, findings: r.parsed ? e.findings : null, impression: r.parsed ? e.impression : null, pre: r.parsed ? e.pre : null, critical: crit, crit: crit ? critVal('rpt') : null }, rf = refVal('rpt'); if (rf !== undefined) fin.referral = rf;
-    run('rptFinalize', token, r.id, fin).then(function (x) {
-      if (x.expired) return expired();
-      if (!x.ok) { b.disabled = false; b.textContent = 'Finalize & move to the ' + r.modality + ' folder'; return setMsg('rptMsg', x.msg); }
-      xrToast('✓ ' + x.msg);
+    fin.reqId = finId();
+    finAdd({ kind: 'rpt', key: r.id, fn: 'rptFinalize', payload: fin, name: r.name, crit: crit,
+      ok: function (x) { if (/⚠|referral|could not/i.test(x.msg || '')) xrToast(x.msg); },
+      save: function () { return r.parsed ? run('rptSave', token, r.id, e) : null; },
+      back: function () { rptOpenDoc(r.id); } });
+    (function () { var x = { msg: 'Finalizing in the background.' };
       var i = RPT.list.map(function (y) { return y.id; }).indexOf(r.id); if (i !== -1) RPT.list.splice(i, 1);
       WK.done[r.id] = 1; wkGone(r.id);
       var nx = rptAutoOn() && wkToRead() ? wkNextOf('') : null;   // v74: whichever case is closest to its TAT
       if (nx && nx.kind === 'rpt') { r.dirty = false; rptOpenDoc(nx.o.id); }
       else if (nx || (rptAutoOn() && wkToRead() && WK.mod === '' && WK.xrOpen)) { r.dirty = false; rptClose(true); xrNext(true); }
-      else { if (rptAutoOn() && wkToRead()) xrToast('✓ ' + x.msg + ' All caught up.'); rptClose(true); }
-    }).catch(function (e2) { b.disabled = false; b.textContent = 'Finalize & move to the ' + r.modality + ' folder'; setMsg('rptMsg', 'Could not finalize: ' + ((e2 && e2.message) || e2) + '. Your text is still here – try again.'); });
+      else { if (rptAutoOn() && wkToRead()) xrToast('⏳ ' + x.msg + ' All caught up.'); rptClose(true); }
+    })();
   }
   function rptEditDoc() {
     var r = RPT.cur; if (!r) return;
