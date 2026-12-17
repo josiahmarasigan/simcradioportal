@@ -342,6 +342,7 @@
   .inibox.late { border-color:#dc2626; background:color-mix(in srgb,#dc2626 9%,transparent); }
   .inibox.ok { border-color:#16a34a; background:color-mix(in srgb,#16a34a 9%,transparent); }
   .critbox { border:1.5px solid #dc2626; background:color-mix(in srgb,#dc2626 8%,transparent); border-radius:10px; padding:8px 10px; margin:4px 0 8px; font-size:13px; }
+  .critbox.refbox { border-color:#0f766e; background:color-mix(in srgb,#0f766e 8%,transparent); } .refbox textarea { width:100%; margin-top:6px; }
   .usmup { border:1px dashed var(--line); border-radius:12px; padding:8px 10px; margin:10px 0; } .usmup .xrthumbs:empty { display:none; }
   .usmclip { width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#0d1418; color:#e2e8f0; font-size:26px; text-align:center; }
   .usmclip small { font-size:10px; line-height:1.2; padding:0 4px; word-break:break-all; color:#94a3b8; }
@@ -1207,6 +1208,7 @@
   function printFile() {
     if (PRELIM) return prelimToast();
     if (!CUR_FILE) return;
+    if (REF_PRINT && /^Referral/.test(CUR_FILE.name || '')) run('refPrinted', token, REF_PRINT).catch(function () {});   // v98: logged
     var btn = $('vPrint'), area = $('printArea'), f = CUR_FILE;
     btn.disabled = true; btn.textContent = 'Preparing…'; area.innerHTML = '';
     var go = function () {
@@ -1468,7 +1470,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 86;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 87;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2410,6 +2412,40 @@
       '<input type="time" id="' + p + 'CritTime" aria-label="Time communicated"' + (ed ? '' : ' disabled') + '></div>' +
       '<div class="sub" style="margin:4px 0 0">Required to finalize. An alert goes to the doctors on the critical list and to the requesting doctor in the portal.</div></div>';
   }
+  /* ↗ v98: referral form (OPD cases) – f = refForm from the server ({to, urgency}), cur = the active referral (or null) */
+  function refHtml(p, f, cur, ed) {
+    if (!f) return '';
+    cur = cur || {}; var other = cur.to && f.to.indexOf(cur.to) === -1;
+    return '<label class="crit critlab"><input type="checkbox" id="' + p + 'Ref" ' + (ed ? '' : 'disabled') + (cur.to ? ' checked' : '') + ' onchange="refToggle(\'' + p + '\')"><span>↗ Needs referral – OPD patient to be seen by a doctor (a referral form is made on finalize)</span></label>' +
+      '<div class="critbox refbox' + (cur.to ? '' : ' hidden') + '" id="' + p + 'RefBox"><div class="inirow"><select id="' + p + 'RefTo" aria-label="Refer to" onchange="$(\'' + p + 'RefOther\').classList.toggle(\'hidden\', this.value !== \'__o\')"' + (ed ? '' : ' disabled') + '><option value="">Refer to…</option>' +
+      f.to.map(function (t) { return '<option' + (t === cur.to ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '<option value="__o"' + (other ? ' selected' : '') + '>Other…</option></select>' +
+      '<input type="text" id="' + p + 'RefOther" maxlength="120" placeholder="Type the service or hospital" class="' + (other ? '' : 'hidden') + '" value="' + esc(other ? cur.to : '') + '"' + (ed ? '' : ' disabled') + '>' +
+      '<select id="' + p + 'RefUrg" aria-label="Urgency"' + (ed ? '' : ' disabled') + '><option value="">Urgency…</option>' + f.urgency.map(function (u) { return '<option' + (u === cur.urgency ? ' selected' : '') + '>' + esc(u) + '</option>'; }).join('') + '</select></div>' +
+      '<textarea id="' + p + 'RefWhy" rows="3" maxlength="1500" placeholder="Reason for referral / key findings (printed on the form)"' + (ed ? '' : ' disabled') + '>' + esc(cur.reason || '') + '</textarea>' +
+      '<div class="sub" style="margin:4px 0 0">' + (cur.to ? 'A referral form exists. Saving makes a new version; untick to cancel it.' : 'The form is saved and logged, and shows as "↗ Referral" on the result for printing.') + '</div></div>';
+  }
+  function refPlain(h) { var d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<\/(p|li|div)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n'); return (d.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); }
+  function refToggle(p) {
+    var on = $(p + 'Ref') && $(p + 'Ref').checked, box = $(p + 'RefBox'); if (!box) return;
+    box.classList.toggle('hidden', !on);
+    if (on && !$(p + 'RefWhy').value.trim()) { var src = p === 'xr' ? ($('xrF') || {}).value : ($('rptI') || {}).value; $(p + 'RefWhy').value = refPlain(src).slice(0, 600); }
+  }
+  /** undefined = no referral box on this case (nothing sent); null = box unticked; {…} = the referral */
+  function refVal(p) {
+    if (!$(p + 'Ref')) return undefined;
+    if (!$(p + 'Ref').checked) return null;
+    var to = $(p + 'RefTo').value === '__o' ? $(p + 'RefOther').value.trim() : $(p + 'RefTo').value;
+    return { to: to, urgency: $(p + 'RefUrg').value, reason: $(p + 'RefWhy').value.trim() };
+  }
+  function refErr(p) {
+    var v = refVal(p); if (!v) return '';
+    if (v.to.length < 2) return 'Referral: choose where the patient is referred to.';
+    if (!v.urgency) return 'Referral: choose the urgency.';
+    if (v.reason.length < 5) { $(p + 'RefWhy').focus(); return 'Referral: write the reason / key findings.'; }
+    return '';
+  }
+  var REF_PRINT = '';
+  function refOpen(id) { REF_PRINT = id; openFile({ id: id, name: 'Referral form' }, { fn: 'refGet' }); }
   function critToggle(p) {
     var on = $(p + 'Crit') && $(p + 'Crit').checked, box = $(p + 'CritBox'); if (!box) return;
     box.classList.toggle('hidden', !on);
@@ -2895,7 +2931,7 @@
     if (ed) h += (em ? '<div class="edhint">✏️ You are editing this report. Only you can type in it until you send it for finalization.</div>' : '') + '<div class="xrtpl"><select id="xrTpl" onchange="xrUseTpl()"><option value="">📋 Insert template…</option></select><button class="link" onclick="xrSaveTpl()">Save as my template</button><button class="link" onclick="tplOpen(\'X-ray\')">📝 Edit templates</button></div>';
     if (ed && !em && XR_SIG && !XR_SIG.name) h += '<div class="ctwarn">Set up your report signature before finalizing. <button class="link" onclick="xrClose(); setTimeout(function(){ xrSigToggle(true); }, 300)">✍ Set up now</button></div>';
     h += '<label>X-ray report</label>' + rteHtml('xrF', 14, 'e.g. Both lung fields are clear.\nHeart is not enlarged. …', ed) +
-      (em ? '<input type="checkbox" id="xrCrit" class="hidden">' : critHtml('xr', ed));
+      (em ? '<input type="checkbox" id="xrCrit" class="hidden">' : critHtml('xr', ed) + (ed ? refHtml('xr', o.refForm, o.referral, ed) : ''));
     if (ed && em) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button></div>' +
       '<button class="btn" id="xrFin" onclick="edSendXr()">📨 Send for finalization</button><div class="sub" id="xrSaved" style="margin:4px 0 0"></div><div class="msg" id="xrMsg2"></div></div>';
     else if (ed) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button><button class="btn alt" onclick="xrPreview()">👁 Preview</button>' + (o.canRepeat && XR_META.repeat ? '<button class="btn alt" onclick="xrRepeatAsk()" title="The study can’t answer the clinical question – ask the technologist to repeat it (ALARA checklist)">🔁 Request repeat</button>' : '') + (o.canIncomplete ? '<button class="btn alt" onclick="xrIncAsk()" title="Images missing – not uploaded, or ordered views not done. Sends it back to the technologist; the TAT restarts when the images arrive">📭 Incomplete</button>' : '') + (o.canClarify ? '<button class="btn alt" onclick="xrInfoAsk()" title="Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)">❓ Return for history</button>' : '') + '</div>' +
@@ -2904,7 +2940,7 @@
     else if (o.canAmend) h += '<div class="sub" style="margin-top:8px">Finalized by ' + esc(o.finalName) + ' · ' + esc(when(o.finalAt)) + (o.reportName ? ' · ' + esc(o.reportName) : '') + '</div>' +
       '<label>Reason for amendment</label><input type="text" id="xrAmR" maxlength="300"><button class="btn alt" id="xrAmB" onclick="xrAmend()">Amend report</button>';
     if (o.reportName && (o.status === 'Final' || o.status === 'Amending')) h += '<div class="xrbtns"><button class="btn alt" onclick="openFile({ id: XS.acc, name: XS.reportName }, { fn: \'xrReportFile\' })">📄 Open report</button>' +
-      '<button class="btn alt" onclick="xrEditDoc()">✏️ Edit in Google Docs</button></div>';
+      '<button class="btn alt" onclick="xrEditDoc()">✏️ Edit in Google Docs</button>' + (o.referral && o.status === 'Final' ? '<button class="btn alt" onclick="refOpen(\'' + esc(o.referral.id) + '\')">↗ Print referral</button>' : '') + '</div>';
     if (!ed) h += '<div class="msg" id="xrMsg2"></div>';
     h += '</div>';
     $('xrSide').innerHTML = h;
@@ -3064,7 +3100,7 @@
       setMsg('xrMsg2', r.msg, r.ok); if (r.ok) run('xrTemplates', token).then(function (t) { if (t.ok) { XTPL = t.items; xrFillTpl(); } });
     });
   }
-  function xrRep() { var c = $('xrCrit').checked; return { findings: $('xrF').value, impression: '', critical: c, crit: c ? critVal('xr') : null }; }
+  function xrRep() { var c = $('xrCrit').checked, o = { findings: $('xrF').value, impression: '', critical: c, crit: c ? critVal('xr') : null }, rf = refVal('xr'); if (rf !== undefined) o.referral = rf; return o; }
   /** Opens the finalized report Doc in Google Docs (a new tab; the popup is opened first so phones don't block it). */
   function xrEditDoc() {
     var w = null; try { w = window.open('', '_blank'); } catch (e) {}
@@ -3091,7 +3127,7 @@
     var b = $('xrFin'), rep = xrRep();
     if (!rep.findings.trim()) return setMsg('xrMsg2', 'Write the report.');
     if (XR_SIG && !XR_SIG.name) return setMsg('xrMsg2', 'Set up your report signature first (✍ My report signature on the worklist).');
-    { var ce = critErr('xr'); if (ce) return setMsg('xrMsg2', ce); }
+    { var ce = critErr('xr') || refErr('xr'); if (ce) return setMsg('xrMsg2', ce); }
     if (!XR_SURE) { XR_SURE = 1; b.textContent = 'Tap again to finalize & sign'; setTimeout(function () { XR_SURE = 0; if ($('xrFin')) $('xrFin').textContent = 'Finalize & sign report'; }, 5000); return; }
     XR_SURE = 0; b.disabled = true; b.textContent = 'Creating report PDF…'; clearTimeout(XS.t);
     run('xrFinalize', token, XS.acc, rep).then(function (r) {
@@ -4674,7 +4710,7 @@
         '<label>Impression</label>' + rteHtml('rptI', 4, 'One impression per line', ed, !!r.tables);
     }
     if (r.amending) {
-      h += critHtml('rpt', true) + '<label>Reason for amendment *</label><input type="text" id="rptAmR" maxlength="300" placeholder="e.g. Corrected laterality – left kidney, not right">' +
+      h += critHtml('rpt', true) + refHtml('rpt', r.refForm, r.referral, true) + '<label>Reason for amendment *</label><input type="text" id="rptAmR" maxlength="300" placeholder="e.g. Corrected laterality – left kidney, not right">' +
         '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="rptAmendCancel()">Cancel</button></div>' +
         '<button class="btn" id="rptFin" onclick="rptAmendSave()">✏️ Save amendment</button><div class="sub" id="rptSaved" style="margin:4px 0 0"></div><div class="msg" id="rptMsg"></div></div>';
     } else if (ed && em) {
@@ -4683,10 +4719,10 @@
     } else if (ed) {
       var others = (m.rads || []).filter(function (x) { return x.email !== m.me; });
       if (others.length && XR_META && XR_META.role && XR_META.role.boss) h += '<div class="xrasgrow"><span>Move to another radiologist</span><select id="rptSend"><option value="">—</option>' + others.map(function (x) { return '<option value="' + esc(x.email) + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>';
-      h += critHtml('rpt', true) + '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns">' + (r.parsed ? '<button class="btn alt" onclick="rptSaveDraft(false)">Save draft</button>' : '') + '<button class="btn alt" onclick="rptPreview()">👁 Preview</button>' +
+      h += critHtml('rpt', true) + refHtml('rpt', r.refForm, r.referral, true) + '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns">' + (r.parsed ? '<button class="btn alt" onclick="rptSaveDraft(false)">Save draft</button>' : '') + '<button class="btn alt" onclick="rptPreview()">👁 Preview</button>' +
         (r.ctRepeat && r.ctRepeat.canRequest && XR_META.repeat ? '<button class="btn alt" onclick="ctRepeatAsk()" title="The CT can’t answer the clinical question – ask for a repeat (ALARA checklist)">🔁 Request repeat</button>' : '') + ((r.ctRepeat && r.ctRepeat.canRequest) || (r.usInc && r.usInc.canRequest) ? '<button class="btn alt" onclick="rptIncAsk()" title="Images missing – not uploaded / attached, or ordered views not done. Sends it back to the technologist; the TAT restarts when the images arrive">📭 Incomplete</button>' : '') + (r.ctInfo && r.ctInfo.canRequest ? '<button class="btn alt" onclick="ctInfoAsk()" title="Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)">❓ Return for history</button>' : '') + '</div>' +
         '<button class="btn" id="rptFin" onclick="rptFinal()">Finalize &amp; move to the ' + esc(r.modality) + ' folder</button><div class="sub" id="rptSaved" style="margin:4px 0 0"></div><div class="msg" id="rptMsg"></div></div>';
-    } else h += (em ? '' : '<div class="xrbtns"><button class="btn alt" onclick="rptPreview()">📄 View report</button>' + (r.final && r.canAmend ? '<button class="btn alt" onclick="rptAmendStart()">✏️ Amend report</button>' : '') + '</div>') + (r.final || em || r.edNote ? '' : '<p class="sub">Only the assigned radiologist can edit and finalize this report.</p>');
+    } else h += (em ? '' : '<div class="xrbtns"><button class="btn alt" onclick="rptPreview()">📄 View report</button>' + (r.referral && r.final ? '<button class="btn alt" onclick="refOpen(\'' + esc(r.referral.id) + '\')">↗ Print referral</button>' : '') + (r.final && r.canAmend ? '<button class="btn alt" onclick="rptAmendStart()">✏️ Amend report</button>' : '') + '</div>') + (r.final || em || r.edNote ? '' : '<p class="sub">Only the assigned radiologist can edit and finalize this report.</p>');
     if (!ed) h += '<div class="msg" id="rptMsg"></div>';
     h += '</div>';
     $('rptBody').innerHTML = h;
@@ -4850,12 +4886,13 @@
     if (r.usInc && r.usInc.waiting) return setMsg('rptMsg', 'This ultrasound is back with the technologist for the missing images – wait for them, or withdraw the request, before finalizing.');
     if (r.ctInfo && r.ctInfo.waiting) return setMsg('rptMsg', 'This CT is back with the technologist for history – wait for the answer, or withdraw the request, before finalizing.');
     if (r.parsed && !rtPlainLines(Array.isArray(e.impression) ? e.impression.join('\n') : e.impression).join('').trim()) return setMsg('rptMsg', 'Write the impression.');
-    { var ce = critErr('rpt'); if (ce) return setMsg('rptMsg', ce); }
+    { var ce = critErr('rpt') || refErr('rpt'); if (ce) return setMsg('rptMsg', ce); }
     if (XR_SIG && !XR_SIG.name && r.parsed) { /* signature is only used if the template has {{SIGNATURE}} – not required here */ }
     if (!RPT.sure) { RPT.sure = 1; b.textContent = 'Tap again to finalize'; setTimeout(function () { RPT.sure = 0; if ($('rptFin')) $('rptFin').textContent = 'Finalize & move to the ' + r.modality + ' folder'; }, 5000); return; }
     RPT.sure = 0; b.disabled = true; b.textContent = 'Finalizing…'; clearTimeout(RPT.t);
     var crit = !!($('rptCrit') && $('rptCrit').checked);
-    run('rptFinalize', token, r.id, { modality: r.modality, findings: r.parsed ? e.findings : null, impression: r.parsed ? e.impression : null, pre: r.parsed ? e.pre : null, critical: crit, crit: crit ? critVal('rpt') : null }).then(function (x) {
+    var fin = { modality: r.modality, findings: r.parsed ? e.findings : null, impression: r.parsed ? e.impression : null, pre: r.parsed ? e.pre : null, critical: crit, crit: crit ? critVal('rpt') : null }, rf = refVal('rpt'); if (rf !== undefined) fin.referral = rf;
+    run('rptFinalize', token, r.id, fin).then(function (x) {
       if (x.expired) return expired();
       if (!x.ok) { b.disabled = false; b.textContent = 'Finalize & move to the ' + r.modality + ' folder'; return setMsg('rptMsg', x.msg); }
       xrToast('✓ ' + x.msg);
@@ -4884,11 +4921,12 @@
     var r = RPT.cur, b = $('rptFin'), e = rptEdits(), why = ($('rptAmR').value || '').trim();
     if (why.length < 3) { $('rptAmR').focus(); return setMsg('rptMsg', 'Give the reason for the amendment.'); }
     if (!rtPlainLines(Array.isArray(e.impression) ? e.impression.join('\n') : e.impression).join('').trim()) return setMsg('rptMsg', 'Write the impression.');
-    { var ce = critErr('rpt'); if (ce) return setMsg('rptMsg', ce); }
+    { var ce = critErr('rpt') || refErr('rpt'); if (ce) return setMsg('rptMsg', ce); }
     if (!RPT.sure) { RPT.sure = 1; b.textContent = 'Tap again to save the amendment'; setTimeout(function () { RPT.sure = 0; if ($('rptFin') && RPT.cur && RPT.cur.amending) $('rptFin').textContent = '✏️ Save amendment'; }, 5000); return; }
     RPT.sure = 0; b.disabled = true; b.textContent = 'Saving…';
     var c = $('rptCrit') && $('rptCrit').checked;
-    run('rptAmend', token, r.id, { findings: e.findings, impression: e.impression, pre: e.pre, reason: why, critical: !!c, crit: c ? critVal('rpt') : null }).then(function (x) {
+    var am = { findings: e.findings, impression: e.impression, pre: e.pre, reason: why, critical: !!c, crit: c ? critVal('rpt') : null }, rf = refVal('rpt'); if (rf !== undefined) am.referral = rf;
+    run('rptAmend', token, r.id, am).then(function (x) {
       if (x.expired) return expired();
       b.disabled = false; b.textContent = '✏️ Save amendment';
       if (!x.ok) return setMsg('rptMsg', x.msg);
