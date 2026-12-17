@@ -1472,7 +1472,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 88;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 89;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2600,9 +2600,10 @@
   /* ---- next case = closest to its TAT (v74) ---- */
   function wkWaitRow(x) { var o = x.o; return x.kind === 'xr' ? (o.status === 'Repeat requested' || o.status === 'Info requested') : !!(o.missWait || o.repeatWait || o.infoWait); }
   /** The first case in the list I can read now (the list is sorted by due time). kind 'xr' / 'rpt' / '' = either. */
-  function wkNextOf(kind) {
+  function wkNextOf(kind, except) {
     return (WK.rows || []).filter(function (x) {
       var o = x.o;
+      if (except && (x.kind === 'xr' ? o.acc : o.id) === except) return false;
       if ((kind && x.kind !== kind) || WK.done[x.kind === 'xr' ? o.acc : o.id] || wkWaitRow(x)) return false;
       if (x.kind === 'xr') return (o.status === 'To read' && (!o.assignedTo || o.assignedTo === WK.me)) || ((o.status === 'Reading' || o.status === 'Amending') && o.readingBy === WK.me);
       return true;
@@ -2896,6 +2897,7 @@
       if (!edMode) pfNext('xr', XS.acc);
       xrDrawStudy();
       xrShowImage(0);
+      xrPeek();
       if (!POP.on) XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });   // fetch the other views in the background
       if (XS.canEdit && !XTPL) run('xrTemplates', token).then(function (t) { if (t.ok) { XTPL = t.items; xrFillTpl(); } });
     }).catch(function (e) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">Could not open: ' + esc((e && e.message) || e) + '</span>'; });
@@ -3116,6 +3118,7 @@
   function xrPreview() { openFile({ id: JSON.stringify({ acc: XS.acc, findings: $('xrF').value, critical: $('xrCrit').checked }), name: 'Preview – ' + XS.name }, { fn: 'xrPreview' }); }
   function xrDraft(auto) {
     if (!XS || !XS.canEdit) return Promise.resolve();
+    if (XS.claiming) { XS.dirty = true; return Promise.resolve(); }   // v100: shown ahead, still being claimed – save once it is ours
     var acc = XS.acc; XS.dirty = false; clearTimeout(XS.t);
     if ($('xrSaved')) $('xrSaved').textContent = 'Saving…';
     return (XS.edMode ? run('edSave', token, 'XR', acc, xrRep()) : run('xrSaveDraft', token, acc, xrRep())).then(function (r) {
@@ -3128,6 +3131,7 @@
   var XR_SURE = 0;
   function xrFinal() {
     var b = $('xrFin'), rep = xrRep();
+    if (XS.claiming) return setMsg('xrMsg2', 'One moment – still opening this X-ray for you.');
     if (!rep.findings.trim()) return setMsg('xrMsg2', 'Write the report.');
     if (XR_SIG && !XR_SIG.name) return setMsg('xrMsg2', 'Set up your report signature first (✍ My report signature on the worklist).');
     { var ce = critErr('xr') || refErr('xr'); if (ce) return setMsg('xrMsg2', ce); }
@@ -3202,7 +3206,9 @@
     $('xrHead').innerHTML = '<b>' + (afterFinal ? 'Opening the next X-ray…' : 'Finding the next X-ray…') + '</b>'; $('xrSide').innerHTML = ''; $('xrStrip').innerHTML = '';
     XS = null; xvInit(); xvClear('Loading…');
     var nr = WK.mod === '' && wkToRead() ? wkNextOf('rpt') : null;   // a US / CT draft due sooner than the best X-ray opens first
-    run('xrOpenNext', token, XR_SKIP.concat(finPending('xr')), nr ? nr.due || 0 : 0).then(function (r) {
+    var pk = PEEK; PEEK = null;   // v100: the next case was fetched while reading – show it at once, claim it in the background
+    if (afterFinal && pk && Date.now() - pk.at < 180000 && XR_SKIP.concat(finPending('xr'), PEEK_BAD).indexOf(pk.acc) === -1 && !WK.done[pk.acc] && !(nr && nr.due && pk.study.due && pk.study.due > nr.due)) return xrUsePeek(pk, afterFinal);
+    run('xrOpenNext', token, XR_SKIP.concat(finPending('xr'), PEEK_BAD), nr ? nr.due || 0 : 0).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">' + esc(r.msg) + '</span>'; return; }
       if (r.later && nr) { if (afterFinal) xrToast('⏳ Finalizing in the background. Next: the ' + (nr.o.modality === 'CT' ? 'CT' : 'ultrasound') + ' closest to its TAT.'); xrClose(true); rptOpenDoc(nr.o.id); return; }
@@ -3215,9 +3221,59 @@
       XS = r.study; XS.dirty = false; XS.left = r.left;
       pfNext('xr', XS.acc);
       if (XS.canEdit && !XTPL) run('xrTemplates', token).then(function (t) { if (t.ok) { XTPL = t.items; xrFillTpl(); } });
-      xrDrawStudy(); xrShowImage(0);
+      xrDrawStudy(); xrShowImage(0); xrPeek();
       if (!POP.on) XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });
     }).catch(function (e) { $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">← Worklist</button><span class="err">Could not open the next X-ray: ' + esc((e && e.message) || e) + '</span>'; });
+  }
+  /* ⚡ v100: fetch the next case's details while reading (read-only, nothing claimed), so it shows the moment you finalize */
+  var PEEK = null, PEEK_N = 0, PEEK_BAD = [], RPEEK = {};
+  function peekFp(s) { return JSON.stringify([s.patient, s.techNotes, s.report, s.imageIds, s.exam, s.priority, s.location, s.sex, s.age, s.clarify, s.repeat, s.critical, s.initialAt, s.referral, s.sibs && s.sibs.length]); }
+  function xrPeek() { if (XS && XS.canEdit && !XS.edMode && !XS.claiming && xrAutoOn()) xrPeekRun(XS.acc); }
+  function xrPeekRun(curAcc) {
+    PEEK = null; var tag = ++PEEK_N;
+    var nr = WK.mod === '' && wkToRead() ? wkNextOf('rpt', RPT.cur && RPT.cur.id) : null;
+    run('xrPeekNext', token, XR_SKIP.concat(finPending('xr'), PEEK_BAD, curAcc ? [curAcc] : []), nr ? nr.due || 0 : 0).then(function (r) {
+      if (tag !== PEEK_N || !r || !r.ok) return;
+      if (r.study && r.study.canEdit) PEEK = { acc: r.study.acc, study: r.study, left: r.left, at: Date.now() };
+      if (curAcc) setTimeout(function () { if (tag === PEEK_N && XS && XS.acc === curAcc) xrPeek(); }, 150000);   // keep it fresh while a long case is read
+      else if (r.later && nr) rptPeek(nr.o.id);
+    }).catch(function () {});
+  }
+  function xrUsePeek(pk, afterFinal) {
+    var acc = pk.acc, shown = peekFp(pk.study);
+    XS = pk.study; XS.dirty = false; XS.left = pk.left; XS.claiming = true; var mine = XS;
+    pfNext('xr', acc);
+    if (!XTPL) run('xrTemplates', token).then(function (t) { if (t.ok) { XTPL = t.items; xrFillTpl(); } });
+    xrDrawStudy(); xrShowImage(0);
+    if (!POP.on) XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });
+    var again = function (why) { if (XS !== mine) return; PEEK_BAD.push(acc); XS = null; xrToast(why + ' – opening the next one.'); xrNext(afterFinal); };
+    run('xrOpen', token, acc).then(function (r) {
+      if (XS !== mine) { if (r && r.ok && r.study.canEdit && !(XS && XS.acc === acc)) run('xrRelease', token, acc).catch(function () {}); return; }   // left before the claim came back
+      if (r.expired) return expired();
+      if (!r.ok || !r.study.canEdit) return again(r.ok ? 'This X-ray was just opened by ' + (r.study.readingName || 'another radiologist') : 'This X-ray could not be opened (' + esc(r.msg || '') + ')');
+      r.study.due = pk.study.due;
+      if (peekFp(r.study) !== shown) {   // the tech changed something in the meantime: show the latest, keep what was typed
+        var typed = XS.dirty ? xrRep() : null, cur = XS.cur || 0;
+        XS = r.study; XS.left = pk.left; XS.dirty = false;
+        if (typed) { XS.report = { findings: typed.findings, impression: typed.impression }; XS.dirty = true; }
+        xrDrawStudy(); xrShowImage(cur < XS.imageIds.length ? cur : 0);
+        xrToast('The details of this X-ray were just updated – showing the latest.');
+      } else {
+        XS.claiming = false; XS.note = r.study.note;
+        if (XS.dirty) { clearTimeout(XS.t); XS.t = setTimeout(function () { xrDraft(true); }, 1500); }
+      }
+      xrPeek();
+    }).catch(function () { again('The connection dropped'); });
+  }
+  function rptPeek(id) {
+    if (!id || (RPEEK[id] && Date.now() - RPEEK[id].at < 120000)) return;
+    run('rptOpen', token, id, true).then(function (r) { if (r && r.ok && r.canEdit) RPEEK[id] = { r: r, at: Date.now(), fp: JSON.stringify(r) }; }).catch(function () {});
+  }
+  /** After a US / CT draft opens: fetch whatever comes next (same rule as the finalize step). */
+  function rptPeekNext() {
+    var c = RPT.cur; if (!c || !c.canEdit || c.edMode || !(rptAutoOn() && wkToRead())) return;
+    var nx = wkNextOf('', c.id); if (!nx) return;
+    if (nx.kind === 'rpt') rptPeek(nx.o.id); else if (WK.mod === '') xrPeekRun(null);
   }
   /** Leave this study for later (draft kept, back in the worklist) and open the next one. */
   function xrSkip() {
@@ -4712,10 +4768,23 @@
     $('rptHead').innerHTML = '<b>Opening…</b>'; $('rptBody').innerHTML = '<p class="sub">Reading the report…</p>';
     RPT.cur = null; RPT.sure = 0;
     if (!edMod) pfNext('rpt', id);
+    var pc = !edMod && RPEEK[id]; delete RPEEK[id];
+    if (pc && Date.now() - pc.at < 180000) {   // v100: fetched ahead – show at once, then check it is still the same
+      var pr = pc.r; RPT.cur = pr; pr.dirty = false; rptDraw(); rptPeekNext();
+      run('rptOpen', token, id).then(function (r) {
+        if (RPT.cur !== pr) return;
+        if (r.expired) return expired();
+        if (!r.ok) return rptOpenDoc(id);
+        if (JSON.stringify(r) === pc.fp) return;
+        if (!pr.dirty) { RPT.cur = r; r.dirty = false; rptDraw(); xrToast('This report was just updated – showing the latest.'); }
+        else xrToast('The details of this report changed while you typed. Your text is kept – save, then reopen it to see the changes.');
+      }).catch(function () {});
+      return;
+    }
     (edMod ? run('edOpen', token, edMod, id).then(function (x) { return x.ok ? x.report : x; }) : run('rptOpen', token, id)).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('rptHead').innerHTML = '<button class="xrback" onclick="rptClose()">' + (edMod ? '← Edit reports' : '← Worklist') + '</button><span class="err">' + esc(r.msg) + '</span>' + (r.url ? ' <a class="link" target="_blank" rel="noopener" href="' + esc(r.url) + '">Open in Drive</a>' : ''); $('rptBody').innerHTML = ''; return; }
-      RPT.cur = r; r.dirty = false; rptDraw();
+      RPT.cur = r; r.dirty = false; rptDraw(); if (!edMod) rptPeekNext();
     }).catch(function (e) { $('rptHead').innerHTML = '<button class="xrback" onclick="rptClose()">← Worklist</button><span class="err">Could not open: ' + esc((e && e.message) || e) + '</span>'; });
   }
   function rptFix() {
