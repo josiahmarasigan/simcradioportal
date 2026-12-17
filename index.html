@@ -2729,7 +2729,7 @@
     run('docList', token).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { if (quiet !== true) $('dList').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      DOCS = r.items; DOCMETA = { types: r.types, prefix: r.prefix };
+      DOCS = r.items; DOCMETA = { types: r.types, prefix: r.prefix, formPrefix: r.formPrefix || '' };
       setDocBadge(r.attention);
       if (quiet !== true) renderDocs();
     }).catch(function (e) { if (quiet !== true) $('dList').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
@@ -2743,7 +2743,7 @@
       if (f === 'Obsolete') return d.status === 'Obsolete';
       return true;
     });
-    $('dCount').textContent = m.length + ' document' + (m.length === 1 ? '' : 's') + ' · prefix ' + (DOCMETA.prefix || '');
+    $('dCount').textContent = m.length + ' document' + (m.length === 1 ? '' : 's') + ' · prefix ' + (DOCMETA.prefix || '') + (DOCMETA.formPrefix ? ' · forms ' + DOCMETA.formPrefix + '01…' : '');
     list.innerHTML = '';
     if (!m.length) { list.innerHTML = '<p class="sub" style="margin-top:12px">Nothing here.</p>'; return; }
     m.forEach(function (d) { list.appendChild(docCard(d)); });

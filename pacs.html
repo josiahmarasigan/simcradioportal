@@ -1468,7 +1468,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 85;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 86;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2643,7 +2643,7 @@
       if (sc === 'ctimg') { list.innerHTML += '<p class="sub">CT images (uploads) – choose All or CT.</p>'; return; }
       if (!rows.length) { list.innerHTML += '<p class="sub">' + (wkToRead() ? 'Nothing to read. 🎉' : sc === 'queue' ? 'No OPD X-rays waiting for a later day or an unused slot.' : 'Nothing here.') + '</p>'; return; }
       rows.forEach(function (x) { list.appendChild(x.kind === 'xr' ? xrRowEl(x.o, xr.me) : rptRowEl(x.o, rpSc)); });
-      wkMarkDevice();
+      wkMarkDevice(); pfTopAuto();
     }).catch(function (e) {
       if (seq !== WK.seq) return;
       var m = '<p class="sub err">Could not refresh the worklist: ' + esc((e && e.message) || e) + ' <button class="link" onclick="wkLoad()">↻ Try again</button></p>';
@@ -2811,8 +2811,14 @@
   }
   function pfOpenRows() { var fin = /final/.test(($('wkScope') || {}).value || ''); return fin ? [] : (WK.rows || []).filter(function (x) { return !wkWaitRow(x); }); }
   /** after a case opens: quietly load the next two in the list */
+  function pfAllowed() { return !!(XR_META && XR_ROLE && (XR_ROLE.rad || XR_ROLE.admin)); }
+  /** v97: as soon as the worklist opens or refreshes, the top cases load in the background (CONFIG PACS_PRELOAD_TOP) */
+  function pfTopAuto() {
+    var n = XR_META && XR_META.preTop; if (!pfAllowed() || !n) return;
+    pfOpenRows().filter(function (x) { return x.kind === 'xr' || pfIsUs(x.o); }).slice(0, n).forEach(pfAdd);
+  }
   function pfNext(kind, key) {
-    if (!dcAllowed()) return;
+    if (!pfAllowed()) return;
     var rows = pfOpenRows(), i = rows.findIndex(function (x) { return x.kind === kind && (kind === 'xr' ? x.o.acc : x.o.id) === key; });
     rows.slice(i + 1).filter(function (x) { return x.kind === 'xr' || pfIsUs(x.o); }).slice(0, 2).forEach(pfAdd);
   }
