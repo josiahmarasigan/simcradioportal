@@ -3679,6 +3679,7 @@
       if (!r.role.outside) { nav.push(['f06', '🗓 F06 meetings']); nav.push(['f02', '🔁 F02 changes']); nav.push(['f21', '⚠ F21 nonconforming']); }
       if (r.role.view) nav.push(['f18', '🛠 F18 NCAR']);
       if (r.role.view) nav.push(['f03', '📚 F03 master list']);
+      if (r.role.view) { nav.push(['f04', '📥 F04 external docs']); nav.push(['f05', '🗄 F05 retention']); }
       if (r.role.view) nav.push(['qo', '🎯 Objectives']);
       if (FBB) nav.push(['fb', '💬 Client feedback']);
       $('qmsNav').innerHTML = nav.map(function (x) { return '<button type="button" data-v="' + x[0] + '" onclick="qmsShow(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
@@ -3696,6 +3697,8 @@
     if (v === 'qo') return qmQo();
     if (v === 'f02') return qmF02List();
     if (v === 'f03') return qmF03();
+    if (v === 'f04') return qmF04();
+    if (v === 'f05') return qmF05();
     if (v === 'f21') return qmF21List(QMN ? QMN.month : '');
     if (v === 'f18') return qmF18List();
     if (v === 'fb') { $('qmsBody').innerHTML = '<div class="lvnav" id="fbNav" role="tablist" aria-label="Client feedback sections"></div><div id="fbBody"><p class="sub">Loading…</p></div>'; FBH = null; return fbOpenTab(); }
@@ -3725,6 +3728,7 @@
       return '<div class="req"><div class="rh"><b>F01 – ' + esc(x.label) + '</b></div><button type="button" class="btn" style="width:auto" onclick="qmF01(\'' + esc(x.month) + '\', true)">Open and review</button></div>'; }).join('');
     var f2 = (r.f02 || []).filter(function (x) { return (x.mine && x.status === 'Returned') || (r.role.sign && x.status === 'Submitted'); });
     if (f2.length) h += '<h3 class="qmgt">Change proposals</h3>' + f2.map(function (x) { return '<div class="req"><div class="rh"><b>' + esc(x.title) + '</b><span class="pill">' + esc(QM2_ST[x.status]) + '</span></div><button type="button" class="btn alt" style="width:auto" onclick="QMV=\'f02\';qmF02Open(\'' + esc(x.id) + '\')">Open</button></div>'; }).join('');
+    if (r.f04Due) h += '<div class="req"><div class="rh"><b>External documents to confirm or re-check (F04)</b><span class="pill">' + r.f04Due + '</span></div><div class="d">Confirm the documents copied from the P&amp;P manual, and check yearly that each is still the current version.</div><button type="button" class="btn alt" style="width:auto" onclick="qmsShow(\'f04\')">Open F04</button></div>';
     if (r.ncNew) h += '<div class="req"><div class="rh"><b>Nonconforming outputs to review (F21)</b><span class="pill">' + r.ncNew + '</span></div><div class="d">Reported by staff. Decide for each: close it (the correction is enough), open an NCAR, or mark it not a nonconformity.</div><button type="button" class="btn alt" style="width:auto" onclick="qmsShow(\'f21\')">Open F21</button></div>';
     var f18c = (r.f18 || []).filter(function (x) { return x.status === 'Issued' && x.actStatus === 'Done'; });
     if (r.role.prepare && f18c.length) h += '<h3 class="qmgt">NCARs to check (did the action work?)</h3>' + f18c.map(function (x) { return '<div class="req"><div class="rh"><b>' + esc(x.title) + '</b><span class="pill">Action done</span></div><div class="d">' + esc(x.id) + ' · ' + esc(x.respName) + '</div><button type="button" class="btn alt" style="width:auto" onclick="QMV=\'f18\';qmF18Open(\'' + esc(x.id) + '\')">Record the check</button></div>'; }).join('');
@@ -4094,6 +4098,100 @@
       if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg);
       QM18 = r.sub; qmsMetaBg(); if (QM18.status === 'Draft') qmF18Edit(); else qmF18View(); setMsg('qmMsg', r.msg, true);
     });
+  }
+
+  /* ---- F04 external documents + F05 records retention (v96) ---- */
+  var Q4 = null, Q5 = null;
+  function qmRegPrint(fn, arg) {
+    var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
+    w.document.write('<p style="font-family:Arial">Preparing…</p>');
+    run(fn, token, arg || '').then(function (r) { if (r.expired) { w.close(); return expired(); } if (!r.ok) { w.document.body.innerHTML = '<p>' + esc(r.msg) + '</p>'; return; }
+      w.document.open(); w.document.write(r.html); w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 400); });
+  }
+  function qmF04() {
+    $('qmsBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('qmsF04List', token).then(function (r) { if (r.expired) return expired(); if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; } Q4 = r; qmF04Draw(); })
+      .catch(function (e) { $('qmsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function qmF04Draw() {
+    var r = Q4, ed = r.canEdit, todo = r.items.filter(function (x) { return x.status === 'To confirm'; }).length;
+    var h = '<div class="qmsbar">' + (ed ? '<button type="button" class="btn" onclick="qmF04Edit(\'\')">＋ Add a document</button>' : '') + '<button type="button" class="btn alt" onclick="qmRegPrint(\'qmsF04Print\')">🖨 Print F04</button></div>' +
+      '<p class="sub" style="margin:0 0 8px">SQMO-F04. Outside documents the section follows (laws, DOH and FDA orders, hospital orders, manuals). Check each is still current every ' + r.checkDays + ' days.' + (todo ? ' <b>' + todo + ' copied from the P&amp;P manual still to confirm.</b>' : '') + '</p><div class="msg" id="qmMsg"></div>';
+    h += r.items.map(function (x) {
+      var due = x.status === 'Current' && x.nextCheck && x.nextCheck <= r.today, b = '';
+      if (ed && x.status !== 'Superseded') b += '<button type="button" class="btn' + (x.status === 'To confirm' || due ? '' : ' alt') + '" style="width:auto" onclick="qmF04Act(\'' + esc(x.id) + '\', \'checked\')">' + (x.status === 'To confirm' ? '✓ Confirm – current' : '✓ Checked – still current') + '</button><button type="button" class="btn alt" style="width:auto" onclick="qmF04Act(\'' + esc(x.id) + '\', \'supersede\')">Superseded</button>';
+      if (ed && x.status === 'To confirm') b += '<button type="button" class="link" onclick="qmF04Act(\'' + esc(x.id) + '\', \'remove\')">Remove</button>';
+      if (ed) b += '<button type="button" class="link" onclick="qmF04Edit(\'' + esc(x.id) + '\')">Edit</button>';
+      return '<div class="req' + (due ? ' fbover' : '') + '"><div class="rh"><b>' + esc(x.title) + '</b><span class="pill">' + esc(x.status) + '</span></div>' +
+        '<div class="d">' + [x.issuer, x.number, x.date].filter(Boolean).map(esc).join(' · ') + '</div><div class="d sub" style="margin:0">' + esc(x.location || '—') + (x.lastChecked ? ' · checked ' + esc(x.lastChecked) + (x.nextCheck ? (due ? ' · ⚠ check due' : ' · next ' + esc(x.nextCheck)) : '') : '') + (x.note ? ' · ' + esc(x.note) : '') + '</div>' +
+        (b ? '<div class="qmsbar" style="margin-top:6px">' + b + '</div>' : '') + '</div>';
+    }).join('');
+    $('qmsBody').innerHTML = h;
+  }
+  function qmF04Edit(id) {
+    var x = id ? Q4.items.filter(function (z) { return z.id === id; })[0] : { title: '', issuer: '', number: '', date: '', location: '', note: '', status: 'Current' };
+    $('qmsBody').innerHTML = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF04Draw()">← F04 list</button></div><h3 style="margin:0">' + (id ? 'Edit document' : 'Add an external document') + '</h3>' +
+      '<label>Title *</label><input type="text" id="q4T" maxlength="400" value="' + esc(x.title) + '">' +
+      '<div class="grid2"><div><label>Issued by</label><input type="text" id="q4I" maxlength="120" value="' + esc(x.issuer) + '" placeholder="e.g. DOH, FDA, manufacturer"></div><div><label>Number</label><input type="text" id="q4N" maxlength="120" value="' + esc(x.number) + '"></div>' +
+      '<div><label>Date issued</label><input type="text" id="q4D" maxlength="160" value="' + esc(x.date) + '"></div><div><label>Status</label><select id="q4S">' + qmOpts(Q4.statuses, x.status) + '</select></div></div>' +
+      '<label>Where the current copy is kept</label><input type="text" id="q4L" maxlength="300" value="' + esc(x.location) + '"><label>Note</label><input type="text" id="q4No" maxlength="300" value="' + esc(x.note) + '">' +
+      '<div class="qmsbar" style="margin-top:12px"><button type="button" class="btn" onclick="qmF04Save(\'' + esc(id) + '\')">💾 Save</button></div><div class="msg" id="qmMsg"></div>';
+  }
+  function qmF04Save(id) {
+    var d = { id: id, title: $('q4T').value, issuer: $('q4I').value, number: $('q4N').value, date: $('q4D').value, status: $('q4S').value, location: $('q4L').value, note: $('q4No').value };
+    run('qmsF04Save', token, d).then(function (r) { if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg); qmF04(); qmsMetaBg(); });
+  }
+  function qmF04Act(id, act) {
+    if (act === 'remove' && !confirm('Remove this document from the list?')) return;
+    run('qmsF04Act', token, id, act).then(function (r) { if (r.expired) return expired(); if (!r.ok) return alert(r.msg); qmF04(); qmsMetaBg(); });
+  }
+  function qmF05() {
+    $('qmsBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('qmsF05List', token).then(function (r) { if (r.expired) return expired(); if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; } Q5 = r; qmF05Draw(); })
+      .catch(function (e) { $('qmsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function qmF05Draw() {
+    var r = Q5, ed = r.canEdit, cf = {}; r.conflicts.forEach(function (c) { cf[c.id] = c.msg; });
+    var blank = r.items.filter(function (x) { return !x.period; }).length;
+    var h = '<div class="qmsbar">' + (ed ? '<button type="button" class="btn" onclick="qmF05Edit(\'\')">＋ Add a record</button><button type="button" class="btn alt" onclick="qmDispEdit()">🗑 Log a disposal</button>' : '') +
+      '<button type="button" class="btn alt" onclick="qmRegPrint(\'qmsF05Print\')">🖨 Print F05</button><button type="button" class="btn alt" onclick="qmRegPrint(\'qmsF05Print\', \'disp\')">🖨 Print disposal log</button></div>' +
+      '<p class="sub" style="margin:0 0 8px">SQMO-F05 (HO 2 Annex F). Copied from 3.2 of the P&amp;P manual. Set the periods from the HIM schedule, NAP, COA or the law – do not invent new ones. QMS records: at least 3 years.' + (blank ? ' <b>' + blank + ' without a period yet.</b>' : '') + '</p>' +
+      r.conflicts.map(function (c) { return '<p class="msg err">⚠ ' + esc(c.msg) + '</p>'; }).join('') + '<div class="msg" id="qmMsg"></div>';
+    h += r.items.map(function (x, k) {
+      return '<div class="req' + (cf[x.id] ? ' fbover' : '') + '"><div class="rh"><b>' + (k + 1) + '. ' + esc(x.record) + '</b>' + (x.code ? '<span class="pill">' + esc(x.code) + '</span>' : '') + '</div>' +
+        '<div class="d"><b>Kept:</b> ' + esc(x.period || '— not set') + (x.basis ? ' · ' + esc(x.basis) : '') + (x.disposal ? ' · then ' + esc(x.disposal) : '') + '</div>' +
+        '<div class="d sub" style="margin:0">' + [x.format, x.keptBy, x.location].filter(Boolean).map(esc).join(' · ') + '</div>' +
+        (ed ? '<div class="qmsbar" style="margin-top:6px"><button type="button" class="link" onclick="qmF05Edit(\'' + esc(x.id) + '\')">Edit</button><button type="button" class="link" onclick="qmF05Del(\'' + esc(x.id) + '\')">Remove</button></div>' : '') + '</div>';
+    }).join('');
+    h += '<h3 class="qmgt">Disposals logged</h3>' + (r.disposals.length ? r.disposals.map(function (d) { return '<div class="d">🗑 ' + esc(d.date) + ' · ' + esc(d.record) + ' (' + esc(d.covers) + ')' + (d.qty ? ' · ' + esc(d.qty) : '') + ' · ' + esc(d.method || '') + ' · approved by ' + esc(d.approvedBy) + '</div>'; }).join('') : '<p class="sub">None yet.</p>');
+    $('qmsBody').innerHTML = h;
+  }
+  function qmF05Edit(id) {
+    var x = id ? Q5.items.filter(function (z) { return z.id === id; })[0] : { record: '', code: '', keptBy: '', format: '', location: '', period: '', basis: '', disposal: '' };
+    $('qmsBody').innerHTML = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF05Draw()">← F05 list</button></div><h3 style="margin:0">' + (id ? 'Edit record' : 'Add a record') + '</h3>' +
+      '<label>Record *</label><input type="text" id="q5R" maxlength="300" value="' + esc(x.record) + '">' +
+      '<div class="grid2"><div><label>Form code</label><input type="text" id="q5C" maxlength="80" value="' + esc(x.code) + '"></div><div><label>Kept by</label><input type="text" id="q5K" maxlength="120" value="' + esc(x.keptBy) + '"></div>' +
+      '<div><label>Format</label><select id="q5F"><option value="">—</option>' + qmOpts(Q5.formats, x.format) + '</select></div><div><label>Retention period</label><input type="text" id="q5P" maxlength="200" value="' + esc(x.period) + '" placeholder="e.g. At least 3 years"></div></div>' +
+      '<label>Location</label><input type="text" id="q5L" maxlength="300" value="' + esc(x.location) + '"><label>Basis (HIM schedule, NAP, COA, law)</label><input type="text" id="q5B" maxlength="200" value="' + esc(x.basis) + '">' +
+      '<label>Disposal method</label><input type="text" id="q5D" maxlength="200" value="' + esc(x.disposal) + '" placeholder="e.g. shredding; transfer to HIM">' +
+      '<div class="qmsbar" style="margin-top:12px"><button type="button" class="btn" onclick="qmF05Save(\'' + esc(id) + '\')">💾 Save</button></div><div class="msg" id="qmMsg"></div>';
+  }
+  function qmF05Save(id) {
+    var d = { id: id, record: $('q5R').value, code: $('q5C').value, keptBy: $('q5K').value, format: $('q5F').value, period: $('q5P').value, location: $('q5L').value, basis: $('q5B').value, disposal: $('q5D').value };
+    run('qmsF05Save', token, d).then(function (r) { if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg); qmF05(); });
+  }
+  function qmF05Del(id) { if (!confirm('Remove this record from the retention list?')) return; run('qmsF05Del', token, id).then(function (r) { if (r.expired) return expired(); if (!r.ok) return alert(r.msg); qmF05(); }); }
+  function qmDispEdit() {
+    $('qmsBody').innerHTML = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF05Draw()">← F05 list</button></div><h3 style="margin:0">Log a disposal of records</h3><p class="sub">Only records past their retention period, with written approval (HO 2).</p>' +
+      '<label>Record *</label><select id="qdR"><option value="">—</option>' + qmOpts(Q5.items.map(function (x) { return [x.id, x.record + (x.period ? ' – ' + x.period : ' – no period set')]; }), '') + '</select>' +
+      '<div class="grid2"><div><label>Date disposed *</label><input type="date" id="qdD" max="' + esc(Q5.today) + '" value="' + esc(Q5.today) + '"></div><div><label>Period the records cover *</label><input type="text" id="qdC" maxlength="200" placeholder="e.g. January–December 2020"></div>' +
+      '<div><label>Quantity</label><input type="text" id="qdQ" maxlength="200" placeholder="e.g. 2 boxes"></div><div><label>Method</label><input type="text" id="qdM" maxlength="200" placeholder="blank = as on the list"></div>' +
+      '<div><label>Approved by *</label><input type="text" id="qdA" maxlength="120"></div><div><label>Done by</label><input type="text" id="qdB" maxlength="120"></div></div>' +
+      '<label>Remarks</label><input type="text" id="qdN" maxlength="300"><div class="qmsbar" style="margin-top:12px"><button type="button" class="btn" onclick="qmDispSave()">💾 Log the disposal</button></div><div class="msg" id="qmMsg"></div>';
+  }
+  function qmDispSave() {
+    var d = { retId: $('qdR').value, date: $('qdD').value, covers: $('qdC').value, qty: $('qdQ').value, method: $('qdM').value, approvedBy: $('qdA').value, doneBy: $('qdB').value, note: $('qdN').value };
+    run('qmsDispSave', token, d).then(function (r) { if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg); qmF05(); });
   }
 
   /* ---- F02 change review ---- */
