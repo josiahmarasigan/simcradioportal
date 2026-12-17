@@ -3675,7 +3675,8 @@
       if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
       QMM = r; var nav = r.role.outside ? [] : [['tasks', 'My tasks']];
       if (r.role.view) nav.push(['f01', '📋 F01 monitoring']);
-      if (!r.role.outside) { nav.push(['f06', '🗓 F06 meetings']); nav.push(['f02', '🔁 F02 changes']); }
+      if (!r.role.outside) { nav.push(['f06', '🗓 F06 meetings']); nav.push(['f02', '🔁 F02 changes']); nav.push(['f21', '⚠ F21 nonconforming']); }
+      if (r.role.view) nav.push(['f18', '🛠 F18 NCAR']);
       if (r.role.view) nav.push(['f03', '📚 F03 master list']);
       if (r.role.view) nav.push(['qo', '🎯 Objectives']);
       if (FBB) nav.push(['fb', '💬 Client feedback']);
@@ -3694,6 +3695,8 @@
     if (v === 'qo') return qmQo();
     if (v === 'f02') return qmF02List();
     if (v === 'f03') return qmF03();
+    if (v === 'f21') return qmF21List(QMN ? QMN.month : '');
+    if (v === 'f18') return qmF18List();
     if (v === 'fb') { $('qmsBody').innerHTML = '<div class="lvnav" id="fbNav" role="tablist" aria-label="Client feedback sections"></div><div id="fbBody"><p class="sub">Loading…</p></div>'; FBH = null; return fbOpenTab(); }
     qmTasks();
   }
@@ -3721,6 +3724,9 @@
       return '<div class="req"><div class="rh"><b>F01 – ' + esc(x.label) + '</b></div><button type="button" class="btn" style="width:auto" onclick="qmF01(\'' + esc(x.month) + '\', true)">Open and review</button></div>'; }).join('');
     var f2 = (r.f02 || []).filter(function (x) { return (x.mine && x.status === 'Returned') || (r.role.sign && x.status === 'Submitted'); });
     if (f2.length) h += '<h3 class="qmgt">Change proposals</h3>' + f2.map(function (x) { return '<div class="req"><div class="rh"><b>' + esc(x.title) + '</b><span class="pill">' + esc(QM2_ST[x.status]) + '</span></div><button type="button" class="btn alt" style="width:auto" onclick="QMV=\'f02\';qmF02Open(\'' + esc(x.id) + '\')">Open</button></div>'; }).join('');
+    if (r.ncNew) h += '<div class="req"><div class="rh"><b>Nonconforming outputs to review (F21)</b><span class="pill">' + r.ncNew + '</span></div><div class="d">Reported by staff. Decide for each: close it (the correction is enough), open an NCAR, or mark it not a nonconformity.</div><button type="button" class="btn alt" style="width:auto" onclick="qmsShow(\'f21\')">Open F21</button></div>';
+    var f18c = (r.f18 || []).filter(function (x) { return x.status === 'Issued' && x.actStatus === 'Done'; });
+    if (r.role.prepare && f18c.length) h += '<h3 class="qmgt">NCARs to check (did the action work?)</h3>' + f18c.map(function (x) { return '<div class="req"><div class="rh"><b>' + esc(x.title) + '</b><span class="pill">Action done</span></div><div class="d">' + esc(x.id) + ' · ' + esc(x.respName) + '</div><button type="button" class="btn alt" style="width:auto" onclick="QMV=\'f18\';qmF18Open(\'' + esc(x.id) + '\')">Record the check</button></div>'; }).join('');
     h += '<h3 class="qmgt">Meetings to confirm</h3>' + (r.attend.length ? r.attend.map(function (x) {
       return '<div class="req"><div class="rh"><b>' + (x.type === 'orientation' ? 'Orientation: ' + esc(x.title) : 'Monthly section meeting') + '</b><span class="d">' + esc(x.date) + '</span></div>' +
         '<div class="d">You are listed as present. Confirming here takes the place of your signature on SQMO-F06.</div><button type="button" class="btn" style="width:auto" onclick="qmAttend(\'' + esc(x.id) + '\', this)">✓ I attended</button></div>'; }).join('') : '<p class="sub">Nothing to confirm.</p>');
@@ -3954,6 +3960,140 @@
     });
   }
 
+
+  /* ---- F21 nonconforming output log + F18 NCAR (v94) ---- */
+  var QMN = null, QMN_ST = { Logged: 'To review', 'NCAR open': 'NCAR open', Closed: 'Closed', Void: 'Not a nonconformity' };
+  function qmF21List(month) {
+    $('qmsBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('qmsNcList', token, month || '').then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      QMN = r; qmF21Draw();
+    }).catch(function (e) { $('qmsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function qmF21Draw() {
+    var r = QMN, man = r.canManage;
+    var h = '<div class="qmsbar"><button type="button" class="btn" onclick="qmF21Edit(null)">＋ Log a nonconforming output</button><div><label for="qmNcM">Month</label><input type="month" id="qmNcM" value="' + esc(r.month) + '"></div>' +
+      '<button type="button" class="btn alt" onclick="qmF21List($(\'qmNcM\').value)">Show</button>' + (r.month ? '<button type="button" class="btn alt" onclick="qmF21List(\'\')">All</button>' : '') +
+      (QMM.role.view ? '<button type="button" class="btn alt" onclick="qmF21Print()">🖨 Print F21</button>' : '') + '</div>' +
+      '<p class="sub" style="margin:0 0 8px">SQMO-F21. Log any result, image or release that went out wrong (or nearly did) – wrong side, wrong details, a report sent to the wrong place. X-ray repeats are added automatically. <b>Use reference numbers only, never patient names.</b>' + (QMM.role.view ? '' : ' You see the entries you logged.') + '</p>' +
+      '<div class="msg" id="qmMsg"></div>';
+    h += r.items.length ? r.items.map(function (x) {
+      var b = '';
+      if (man && x.status === 'Logged') b += '<button type="button" class="btn" style="width:auto" onclick="qmF21Ncar(\'' + esc(x.id) + '\')">🛠 Open an NCAR</button><button type="button" class="btn alt" style="width:auto" onclick="qmF21Act(\'' + esc(x.id) + '\', \'close\')">Close – correction enough</button><button type="button" class="btn alt" style="width:auto" onclick="qmF21Act(\'' + esc(x.id) + '\', \'void\')">Not a nonconformity</button>';
+      if (man && (x.status === 'Closed' || x.status === 'Void') && !x.ncar) b += '<button type="button" class="link" onclick="qmF21Act(\'' + esc(x.id) + '\', \'reopen\')">Reopen</button>';
+      if (x.ncar && QMM.role.view) b += '<button type="button" class="btn alt" style="width:auto" onclick="QMV=\'f18\';qmF18Open(\'' + esc(x.ncar) + '\')">Open ' + esc(x.ncar) + '</button>';
+      if (x.status === 'Logged' && (man || x.by === QMM.me)) b += '<button type="button" class="link" onclick="qmF21Edit(\'' + esc(x.id) + '\')">Edit</button>';
+      return '<div class="req"><div class="rh"><b>' + esc(x.date) + ' · ' + esc(x.output) + (x.mod ? ' · ' + esc(x.mod) : '') + (x.ref ? ' · ref ' + esc(x.ref) : '') + '</b><span class="pill">' + esc(QMN_ST[x.status] || x.status) + '</span></div>' +
+        '<div class="d">' + esc(x.nc) + '</div><div class="d"><b>Correction:</b> ' + esc(x.correction) + (x.disp ? ' · ' + esc(x.disp) : '') + (x.informed ? ' · informed: ' + esc(x.informed) : '') + '</div>' +
+        '<div class="d sub" style="margin:0">' + esc(x.source) + ' · ' + esc(x.byName) + (x.note ? ' · ' + esc(x.note) : '') + '</div>' + (b ? '<div class="qmsbar" style="margin-top:6px">' + b + '</div>' : '') + '</div>';
+    }).join('') : '<p class="sub">No entries' + (r.month ? ' this month' : '') + '.</p>';
+    $('qmsBody').innerHTML = h;
+  }
+  function qmF21Edit(id) {
+    var x = id ? QMN.items.filter(function (z) { return z.id === id; })[0] : { date: QMN.today, mod: '', ref: '', output: '', nc: '', correction: '', disp: '', informed: '' }, L = QMN.lists;
+    $('qmsBody').innerHTML = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF21Draw()">← F21 log</button></div><h3 style="margin:0">' + (id ? 'Edit entry' : 'Log a nonconforming output') + '</h3>' +
+      '<p class="sub">No patient names – use the accession, upload or hospital number.</p>' +
+      '<div class="grid2"><div><label>Date it happened *</label><input type="date" id="q21Date" max="' + esc(QMN.today) + '" value="' + esc(x.date) + '"></div><div><label>Modality</label><select id="q21Mod"><option value="">—</option>' + qmOpts(L.mod, x.mod) + '</select></div>' +
+      '<div><label>What went wrong (output) *</label><select id="q21Out"><option value="">—</option>' + qmOpts(L.out, x.output) + '</select></div><div><label>Reference no.</label><input type="text" id="q21Ref" maxlength="60" value="' + esc(x.ref) + '" placeholder="accession / upload no."></div></div>' +
+      '<label>Describe what was wrong *</label><textarea id="q21Nc" rows="3" maxlength="1000">' + esc(x.nc) + '</textarea>' +
+      '<label>What was done about it (correction) *</label><textarea id="q21Cor" rows="2" maxlength="600" placeholder="e.g. report amended and re-released; told the ER doctor">' + esc(x.correction) + '</textarea>' +
+      '<div class="grid2"><div><label>Disposition</label><select id="q21Disp"><option value="">—</option>' + qmOpts(L.disp, x.disp) + '</select></div><div><label>Requesting doctor / client informed?</label><select id="q21Inf"><option value="">—</option>' + qmOpts(L.inf, x.informed) + '</select></div></div>' +
+      '<div class="qmsbar" style="margin-top:12px"><button type="button" class="btn" onclick="qmF21Save(\'' + esc(id || '') + '\')">💾 Save</button></div><div class="msg" id="qmMsg"></div>';
+  }
+  function qmF21Save(id) {
+    var d = { date: $('q21Date').value, mod: $('q21Mod').value, ref: $('q21Ref').value, output: $('q21Out').value, nc: $('q21Nc').value, correction: $('q21Cor').value, disp: $('q21Disp').value, informed: $('q21Inf').value };
+    setMsg('qmMsg', 'Saving…', true);
+    run('qmsNcSave', token, id, d).then(function (r) { if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg); qmF21List(QMN.month); qmsMetaBg(); })
+      .catch(function (e) { setMsg('qmMsg', 'Not saved: ' + ((e && e.message) || e)); });
+  }
+  function qmF21Act(id, act) {
+    var note = '';
+    if (act === 'void') { note = prompt('Why is this not a nonconformity?', ''); if (note === null) return; }
+    else if (act === 'close') { note = prompt('Close without an NCAR. Note (optional):', 'Correction enough; no NCAR needed.'); if (note === null) return; }
+    run('qmsNcAct', token, id, act, note).then(function (r) { if (r.expired) return expired(); if (!r.ok) return alert(r.msg); qmF21List(QMN.month); qmsBadgeRefresh(); qmsMetaBg(); });
+  }
+  function qmF21Ncar(id) {
+    if (!confirm('Open a Nonconformity and Corrective Action Record (SQMO-F18) for this entry?')) return;
+    run('qmsF18Open', token, id).then(function (r) { if (r.expired) return expired(); if (!r.ok) return alert(r.msg); qmsMetaBg(); QMV = 'f18'; qmF18Open(r.id); qmsBadgeRefresh(); });
+  }
+  function qmF21Print() {
+    var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
+    w.document.write('<p style="font-family:Arial">Preparing…</p>');
+    run('qmsF21Print', token, QMN.month).then(function (r) { if (r.expired) { w.close(); return expired(); } if (!r.ok) { w.document.body.innerHTML = '<p>' + esc(r.msg) + '</p>'; return; }
+      w.document.open(); w.document.write(r.html); w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 400); });
+  }
+  var QM18 = null, QM18_ST = { Draft: 'Draft', Issued: 'Action under way', Closed: 'Closed – worked' };
+  function qmF18List() {
+    var list = QMM.f18 || [];
+    $('qmsBody').innerHTML = '<p class="sub" style="margin:0 0 8px">SQMO-F18. The Head opens an NCAR from an entry in the F21 log, finds the root cause, assigns a corrective action, then checks that it worked (HO 05 VI.F–G).</p>' +
+      (list.length ? list.map(function (x) { return '<button type="button" class="req" style="display:block;width:100%;text-align:left;cursor:pointer" onclick="qmF18Open(\'' + esc(x.id) + '\')"><div class="rh"><b>' + esc(x.title || '(no description)') + '</b><span class="pill">' + esc(x.status === 'Issued' && x.actStatus === 'Done' ? 'To check' : QM18_ST[x.status] || x.status) + '</span></div>' +
+        '<div class="d">' + esc(x.id) + ' · ' + esc(x.ref) + (x.respName ? ' · ' + esc(x.respName) : '') + (x.target ? ' · target ' + esc(x.target) : '') + (x.checks ? ' · ' + x.checks + ' check(s)' : '') + '</div></button>'; }).join('') : '<p class="sub">No NCARs yet. Open one from an entry in the F21 log.</p>');
+  }
+  function qmF18Open(id) {
+    Array.prototype.forEach.call(document.querySelectorAll('#qmsNav button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === 'f18'); });
+    $('qmsBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('qmsGet', token, id).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      QM18 = r.sub; if (QM18.status === 'Draft' && QMM.role.prepare) qmF18Edit(); else qmF18View();
+    });
+  }
+  function qmF18Top() {
+    var o = QM18;
+    return '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmsShow(\'f18\')">← NCARs</button><button type="button" class="btn alt" onclick="qmPrint(\'' + esc(o.id) + '\')">🖨 Print F18</button></div>' +
+      '<h3 style="margin:0">' + esc(o.id) + ' <span class="pill">' + esc(QM18_ST[o.status] || o.status) + '</span></h3><p class="sub">From F21: ' + esc(o.data.ncRef || '') + '</p>' + qmF18Checks();
+  }
+  function qmF18Checks() {
+    var c = QM18.data.checks || [];
+    return c.length ? '<div class="qmgt">Checks so far</div>' + c.map(function (x) { return '<div class="d">' + (x.worked ? '✅' : '❌') + ' ' + esc(x.date) + ' · ' + esc(x.by) + ': ' + esc(x.result) + '</div>'; }).join('') : '';
+  }
+  function qmF18Edit() {
+    var d = QM18.data, w = d.whys || [];
+    $('qmsBody').innerHTML = qmF18Top() + (d.checks && d.checks.length ? '<p class="msg">The last check found the action did not work. Revise the root cause or the action, then issue it again.</p>' : '') +
+      '<label>1. Nonconformity – what requirement was not met *</label><textarea id="q18Desc" rows="3" maxlength="1500">' + esc(d.description) + '</textarea>' +
+      '<label>2. Correction – what was done to fix it *</label><textarea id="q18Cor" rows="2" maxlength="800">' + esc(d.correction) + '</textarea>' +
+      '<div class="qmgt">3. Root cause <span class="sub" style="font-weight:400">(ask "why?" until you reach a cause you can act on)</span></div>' +
+      [0, 1, 2, 3, 4].map(function (k) { return '<label>Why ' + (k + 1) + '?</label><input type="text" data-why="' + k + '" maxlength="300" value="' + esc(w[k] || '') + '">'; }).join('') +
+      '<label>Root cause *</label><textarea id="q18Root" rows="2" maxlength="800">' + esc(d.rootCause) + '</textarea>' +
+      '<div class="qmgt">4. Corrective action – to remove the cause</div><textarea id="q18Act" rows="2" maxlength="800">' + esc(d.action) + '</textarea>' +
+      '<div class="grid2"><div><label>Responsible *</label><select id="q18Resp"><option value="">—</option>' + qmOpts(QMM.staff.map(function (x) { return [x.email, x.name]; }), d.resp) + '</select></div><div><label>Target date *</label><input type="date" id="q18Tgt" value="' + esc(d.target) + '"></div></div>' +
+      '<div class="qmsbar" style="margin-top:12px"><button type="button" class="btn alt" onclick="qmF18Save()">💾 Save draft</button>' + (QMM.role.sign ? '<button type="button" class="btn" onclick="qmF18Issue()">✍ Issue – assign the action</button>' : '<span class="sub">The Head of Radiology issues it.</span>') + '</div><div class="msg" id="qmMsg"></div>';
+  }
+  function qmF18Data() {
+    return { description: $('q18Desc').value, correction: $('q18Cor').value, whys: Array.prototype.map.call(document.querySelectorAll('[data-why]'), function (x) { return x.value; }),
+      rootCause: $('q18Root').value, action: $('q18Act').value, resp: $('q18Resp').value, target: $('q18Tgt').value };
+  }
+  function qmF18Save(then) {
+    setMsg('qmMsg', 'Saving…', true);
+    return run('qmsF18Save', token, QM18.id, qmF18Data()).then(function (r) { if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg); QM18 = r.sub; if (then) return then(); setMsg('qmMsg', r.msg, true); })
+      .catch(function (e) { setMsg('qmMsg', 'Not saved: ' + ((e && e.message) || e)); });
+  }
+  function qmF18Issue() {
+    if (!confirm('Issue this NCAR? The corrective action goes to the person responsible (by email, copy to the Division Head) and shows in their My tasks.')) return;
+    qmF18Save(function () {
+      return run('qmsF18Act', token, QM18.id, 'issue').then(function (r) { if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg); QM18 = r.sub; qmsMetaBg(); qmF18View(); setMsg('qmMsg', r.msg, true); });
+    });
+  }
+  function qmF18View() {
+    var o = QM18, d = o.data, w = (d.whys || []).filter(Boolean);
+    var h = qmF18Top() +
+      '<div class="qmrow"><b>1. Nonconformity</b><div class="fbsum">' + esc(d.description) + '</div></div><div class="qmrow"><b>2. Correction</b><div class="fbsum">' + esc(d.correction) + '</div></div>' +
+      '<div class="qmrow"><b>3. Root cause</b>' + w.map(function (x, k) { return '<div class="d">Why ' + (k + 1) + ': ' + esc(x) + '</div>'; }).join('') + '<div class="fbsum">' + esc(d.rootCause) + '</div></div>' +
+      '<div class="qmrow"><b>4. Corrective action</b><div class="fbsum">' + esc(d.action) + '</div><div class="d">' + esc(d.respName) + ' · target ' + esc(d.target) + '</div></div>' +
+      (o.signedName ? '<p class="sub">Issued by ' + esc(o.signedName) + ' · ' + esc(new Date(o.signedAt).toLocaleString()) + '</p>' : '');
+    if (o.status === 'Issued' && QMM.role.prepare) h += '<div class="qmgt">5. Check – was it done, and did it work?</div><p class="sub" style="margin:0">Check after enough time has passed to tell (e.g. look at the next 20–50 cases).</p>' +
+      '<div class="grid2"><div><label>Date checked</label><input type="date" id="q18Cd" max="' + esc(QMM.today) + '" value="' + esc(QMM.today) + '"></div><div></div></div><label>What was checked and found</label><textarea id="q18Cr" rows="2" maxlength="800"></textarea>' +
+      '<div class="qmsbar" style="margin-top:8px"><button type="button" class="btn" onclick="qmF18Check(true)">✅ It worked – close</button><button type="button" class="btn alt" onclick="qmF18Check(false)">❌ Did not work – revise</button></div>';
+    $('qmsBody').innerHTML = h + '<div class="msg" id="qmMsg"></div>';
+  }
+  function qmF18Check(worked) {
+    if (!worked && !confirm('Record that the action did not work? The NCAR goes back to draft so you can revise it; the open action is cancelled.')) return;
+    run('qmsF18Act', token, QM18.id, 'check', { date: $('q18Cd').value, result: $('q18Cr').value, worked: worked }).then(function (r) {
+      if (r.expired) return expired(); if (!r.ok) return setMsg('qmMsg', r.msg);
+      QM18 = r.sub; qmsMetaBg(); if (QM18.status === 'Draft') qmF18Edit(); else qmF18View(); setMsg('qmMsg', r.msg, true);
+    });
+  }
 
   /* ---- F02 change review ---- */
   var QM2 = null, QM2_ST = { Draft: 'Draft', Submitted: 'With the Head', Returned: 'Returned to you', Endorsed: 'With the QMS Core Team', Decided: 'Approved – follow-up', Closed: 'Closed', Disapproved: 'Disapproved', Withdrawn: 'Withdrawn' };
