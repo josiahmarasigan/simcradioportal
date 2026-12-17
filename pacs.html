@@ -1472,7 +1472,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 89;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 90;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2085,23 +2085,58 @@
     var go = function () { incAsk(us ? 'US' : 'CT', r.name, function (d) { return us ? run('usIncomplete', token, r.id, d) : run('ctIncomplete', token, r.uploadId, d); }, function () { rptOpenDoc(r.id); }); };
     if (r.dirty) rptSaveDraft(true).then(go, go); else go();
   }
+  /* v101: the three send-back buttons on US / CT drafts – always shown; greyed with the reason when they can't be used */
+  function rptReqState(r) {
+    var ct = !!r.ctRepeat, us = !!r.usInc, info = r.ctInfo;
+    if (!ct && !us && !info) return null;
+    var rq = ct ? r.ctRepeat : r.usInc;
+    return {
+      rep: rq ? { can: !!(ct ? rq.canRequest : rq.canRepeat) && !!XR_META.repeat, why: !XR_META.repeat ? 'Repeat requests are switched off.' : rq.why || '', fn: ct ? 'ctRepeatAsk()' : 'usRepeatAsk()', label: ct ? '🔁 Request repeat' : '🔁 Request repeat scan',
+        tip: ct ? 'The CT can’t answer the clinical question – ask for a repeat (ALARA checklist)' : 'The ultrasound can’t answer the clinical question – ask for a repeat scan' } : null,
+      inc: rq ? { can: !!rq.canRequest, why: rq.why || '' } : null,
+      info: info ? { can: !!info.canRequest, why: info.why || '' } : null };
+  }
+  function rptReqBtn(x, fn, label, tip) {
+    if (!x) return '';
+    return x.can ? '<button class="btn alt" onclick="' + fn + '" title="' + esc(tip) + '">' + label + '</button>'
+      : '<button class="btn alt" disabled title="' + esc(x.why || 'Not available now.') + '" style="opacity:.45;cursor:not-allowed">' + label + '</button>';
+  }
+  function rptReqBtns(r) {
+    var q = rptReqState(r); if (!q) return '';
+    return rptReqBtn(q.rep, q.rep && q.rep.fn, q.rep && q.rep.label, q.rep && q.rep.tip) +
+      rptReqBtn(q.inc, 'rptIncAsk()', '📭 Incomplete', 'Images missing – not uploaded / attached, or ordered views not done. Sends it back to the technologist; the TAT restarts when the images arrive') +
+      rptReqBtn(q.info, 'ctInfoAsk()', '❓ Return for history', 'Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)');
+  }
+  /** one line under the buttons saying why the greyed ones can't be used (a phone has no hover) */
+  function rptReqWhy(r) {
+    var q = rptReqState(r); if (!q) return '';
+    var w = [q.rep, q.inc, q.info].filter(function (x) { return x && !x.can && x.why; }).map(function (x) { return x.why; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    var tip = (r.usInc && r.usInc.adopt) || (r.ctInfo && r.ctInfo.adopt) ? '<div class="sub" style="margin:4px 0 0">This draft was uploaded straight to Generated reports – a request goes to all ultrasound technologists.</div>' : (r.usInc && r.usInc.noTech ? '<div class="sub" style="margin:4px 0 0">Uploaded draft – requests go to all ultrasound technologists.</div>' : '');
+    return (w.length ? '<div class="sub" style="margin:4px 0 0">Send-back not available: ' + esc(w.join(' ')) + '</div>' : '') + tip;
+  }
+  function usRepeatAsk() {
+    var r = RPT.cur; if (!r || !r.usInc || !r.usInc.canRepeat) return;
+    var go = function () { rrOpen('US', r.name, function (d) { return run('usRepeatRequest', token, r.id, d); }, function () { rptOpenDoc(r.id); }); };
+    if (r.dirty) rptSaveDraft(true).then(go, go); else go();
+  }
   /** report editor: ultrasound sent back for missing images */
   function usIncHtml(q) {
     var rounds = q.rounds || [], cur = rounds[rounds.length - 1], h = '';
-    if (q.waiting && cur) h += '<div class="incbox"><b>📭 Back with the technologist for missing images</b> – ' + esc((cur.reasons || []).join('; ')) + '<br>' + rrRoundText(cur) +
-      '<br><span class="sub" style="margin:0">You can keep writing; finalizing waits for the images (or withdraw the request).</span>' + (q.canWithdraw ? '<br><button class="link" type="button" onclick="usIncWithdraw()">Withdraw – read it now</button>' : '') + '</div>';
+    if (q.waiting && cur) h += '<div class="incbox"><b>' + (cur.rep ? '🔁 Back with the technologist for a repeat scan' : '📭 Back with the technologist for missing images') + '</b> – ' + esc((cur.reasons || []).join('; ')) + '<br>' + rrRoundText(cur) +
+      '<br><span class="sub" style="margin:0">You can keep writing; finalizing waits for the ' + (cur.rep ? 'new scan' : 'images') + ' (or withdraw the request).</span>' + (q.canWithdraw ? '<br><button class="link" type="button" onclick="usIncWithdraw()">Withdraw – read it now</button>' : '') + '</div>';
     return h + rrHistory(rounds);
   }
   function usIncWithdraw() { var r = RPT.cur; if (!r) return; run('usIncClose', token, r.id, 'withdraw', '').then(function (x) { if (x.expired) return expired(); xrToast(x.msg); if (x.ok) rptOpenDoc(r.id); }); }
   /** technologist: US drafts list */
   function usIncTechHtml(o) {
-    var cur = o.status === 'Images requested' ? incCur(o.missing) : null;
+    var last = (o.missing || [])[(o.missing || []).length - 1];
+    var cur = o.status === 'Images requested' && last && last.state === 'Requested' && (last.inc || last.rep) ? last : null;   // v101: repeat scan rounds too
     if (!cur) return (o.missing || []).length ? '<div class="rrwide">' + rrHistory(o.missing) + '</div>' : '';
     if (!(XR_ROLE.tech || XR_ROLE.admin)) return '';
-    return '<div class="incbox" data-usinc="' + esc(o.id) + '"><b>📭 Missing images – sent back by ' + esc(cur.byName || 'the radiologist') + '</b><br>' + rrRoundText(cur) +
-      '<br><span class="sub" style="margin:0">Add the images / clips with 🎞 Images (or the findings with 📝 Findings), then send it back.</span>' +
+    return '<div class="incbox" data-usinc="' + esc(o.id) + '"><b>' + (cur.rep ? '🔁 Repeat scan' : '📭 Missing images') + ' – sent back by ' + esc(cur.byName || 'the radiologist') + '</b><br>' + rrRoundText(cur) +
+      '<br><span class="sub" style="margin:0">' + (cur.rep ? 'Re-scan the patient and add the new images / clips with 🎞 Images, then send it back.' : 'Add the images / clips with 🎞 Images (or the findings with 📝 Findings), then send it back.') + '</span>' +
       '<div class="xrbar" style="margin-top:6px"><button class="btn" type="button" style="width:auto;margin:0" onclick="usIncDone(this, \'' + esc(o.id) + '\')">✓ Send to the radiologist</button>' +
-      '<button class="link" type="button" onclick="usIncUnable(this, \'' + esc(o.id) + '\')">Can’t add…</button></div><div class="msg"></div></div>';
+      '<button class="link" type="button" onclick="usIncUnable(this, \'' + esc(o.id) + '\')">' + (cur.rep ? 'Can’t repeat…' : 'Can’t add…') + '</button></div><div class="msg"></div></div>';
   }
   function usIncDone(btn, id) {
     var m = btn.closest('.incbox').querySelector('.msg'); btn.disabled = true;
@@ -2117,7 +2152,7 @@
 
   function rrMeta() { return (XR_META && XR_META.repeat) || { criteria: {}, alara: {}, noDose: [] }; }
   function rrNoDose(c) { return (rrMeta().noDose || []).indexOf(c) !== -1; }
-  function rrIsDose(codes) { return codes.some(function (c) { return !rrNoDose(c); }); }
+  function rrIsDose(codes) { if (RR && RR.mod === 'US') return false; return codes.some(function (c) { return !rrNoDose(c); }); }
   /** the reason checklist; techOnly = leave out the no-exposure reasons (better photo, re-send) */
   function rrCkList(mod, name, techOnly) {
     return (rrMeta().criteria[mod] || []).map(function (g) {
@@ -2143,10 +2178,11 @@
   var RR = null;
   function rrOpen(mod, title, send, done) {
     RR = { mod: mod, send: send, done: done };
-    var al = rrMeta().alara[mod] || [], ct = mod === 'CT';
+    var al = rrMeta().alara[mod] || [], ct = mod === 'CT', us = mod === 'US';
     $('rrCard').innerHTML = '<div class="rrhead"><b>🔁 Request a repeat</b><button class="link" type="button" onclick="rrClose()">✕ Close</button></div>' +
       '<div class="sub" style="margin:2px 0 8px">' + esc(title) + '</div>' +
-      '<div class="policy">ALARA: ask for a repeat only when the images can’t answer the clinical question. ' + (ct ? 'A CT rescan doubles the dose – consider reconstructions from the scanner data first.' : 'A better photo or a missing view needs no new exposure.') + ' Every request is logged for the repeat analysis (POL-003 §3.1).</div>' +
+      (us ? '<div class="policy">Ask for a repeat scan only when the images can’t answer the clinical question. Ultrasound uses no radiation, so there is no ALARA check. Every request is logged for the repeat analysis.</div>' : '') +
+      '<div class="policy' + (us ? ' hidden' : '') + '">ALARA: ask for a repeat only when the images can’t answer the clinical question. ' + (ct ? 'A CT rescan doubles the dose – consider reconstructions from the scanner data first.' : 'A better photo or a missing view needs no new exposure.') + ' Every request is logged for the repeat analysis (POL-003 §3.1).</div>' +
       '<label>Why? <span class="hint" style="display:inline">tick everything that applies</span></label><div id="rrList">' + rrCkList(mod, 'rrc') + '</div>' +
       '<input type="text" id="rrOther" class="hidden" maxlength="250" placeholder="Other reason">' +
       '<div id="rrType" class="rrtype"></div>' +
@@ -2166,6 +2202,7 @@
     $('rrAla').classList.toggle('hidden', !codes.length || !dose);
     $('rrType').className = 'rrtype ' + (!codes.length ? '' : dose ? 'dose' : 'nodose');
     $('rrType').textContent = !codes.length ? '' : dose ? '☢ This needs a NEW ' + (ct ? 'SCAN' : 'EXPOSURE') + ' – complete the ALARA check below.' : '✓ No new ' + (ct ? 'scan' : 'exposure') + ' – the technologist ' + (ct ? 're-sends / rebuilds the images' : 'sends a better photo or the missing image') + '.';
+    if (RR.mod === 'US') { $('rrType').className = 'rrtype'; $('rrType').textContent = codes.length ? '🔁 The technologist re-scans the patient and sends the new images.' : ''; $('rrGo').textContent = 'Request a repeat scan'; return; }
     $('rrGo').textContent = !codes.length ? 'Send repeat request' : dose ? 'Request a repeat ' + (ct ? 'scan' : 'X-ray') : 'Request the images again (no new ' + (ct ? 'scan' : 'exposure') + ')';
   }
   function rrSend() {
@@ -2364,6 +2401,7 @@
     var h = '<div class="dtiles">' +
       tile('X-ray repeat rate', pct(studiesRep('XR'), r.studies.XR), studiesRep('XR') + ' of ' + r.studies.XR + ' studies repeated · ' + countDose('XR') + ' extra exposure' + (countDose('XR') === 1 ? '' : 's')) +
       tile('CT repeat rate', pct(studiesRep('CT'), r.studies.CT), studiesRep('CT') + ' of ' + r.studies.CT + ' studies rescanned · ' + countDose('CT') + ' extra scan' + (countDose('CT') === 1 ? '' : 's')) +
+      (r.studies.US != null ? tile('Ultrasound repeat-scan rate', pct(studiesRep('US'), r.studies.US), studiesRep('US') + ' of ' + r.studies.US + ' ultrasounds re-scanned (no radiation)') : '') +
       tile('Radiologist requests', reqs.length, reqs.filter(function (x) { return x.status === 'Done'; }).length + ' repeated · ' + reqs.filter(function (x) { return x.status === 'Unable'; }).length + ' couldn’t · ' + reqs.filter(function (x) { return x.status === 'Withdrawn'; }).length + ' withdrawn · ' + rows.filter(function (x) { return /^Re-send/.test(x.type); }).length + ' re-sends (no dose)') +
       tile('Logged by technologists', rows.filter(function (x) { return x.source === 'Tech (at upload)'; }).length, 'repeats taken before upload') +
       tile('📭 Sent back as incomplete', ((r.incomplete || {}).XR || 0) + ((r.incomplete || {}).CT || 0) + ((r.incomplete || {}).US || 0), 'missing images – not counted as repeats (X-ray ' + ((r.incomplete || {}).XR || 0) + ' · CT ' + ((r.incomplete || {}).CT || 0) + ')') +
@@ -2372,7 +2410,7 @@
         var sr = siteRows.filter(function (x) { return x.site === sc; }); return tile('🏥 ' + esc(sc) + ' (outside, not in our rate)', sr.length, sr.length + ' repeat' + (sr.length === 1 ? '' : 's') + ' · ' + ((r.siteStudies || {})[sc] || 0) + ' X-rays done');
       }).join('') + '</div>';
     // by reason
-    var lab = {}; ['XR', 'CT'].forEach(function (m) { (r.criteria[m] || []).forEach(function (g) { g.items.forEach(function (it) { lab[it[0]] = { t: it[1], g: g.g }; }); }); });
+    var lab = {}; ['XR', 'CT', 'US'].forEach(function (m) { (r.criteria[m] || []).forEach(function (g) { g.items.forEach(function (it) { lab[it[0]] = { t: it[1], g: g.g }; }); }); });
     var by = function (key) { var o = {}; rows.forEach(function (x) { if (x.status === 'Withdrawn') return; (key(x) || []).forEach(function (k) { if (k) o[k] = (o[k] || 0) + 1; }); }); return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }); };
     var counted = rows.filter(function (x) { return x.status !== 'Withdrawn'; }).length;
     var table = function (title, list, fmt) { return '<h3 style="margin:16px 0 6px;font-size:15px">' + title + '</h3>' + (list.length ? '<div class="dscroll"><table class="dtab"><tr><th></th><th>Repeats</th><th>Share</th></tr>' + list.map(function (x) { return '<tr><td>' + fmt(x[0]) + '</td><td>' + x[1] + '</td><td>' + pct(x[1], counted) + '</td></tr>'; }).join('') + '</table></div>' : '<p class="sub">None in this period.</p>'); };
@@ -4838,7 +4876,7 @@
       var others = (m.rads || []).filter(function (x) { return x.email !== m.me; });
       if (others.length && XR_META && XR_META.role && XR_META.role.boss) h += '<div class="xrasgrow"><span>Move to another radiologist</span><select id="rptSend"><option value="">—</option>' + others.map(function (x) { return '<option value="' + esc(x.email) + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>';
       h += critHtml('rpt', true) + refHtml('rpt', r.refForm, r.referral, true) + '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns">' + (r.parsed ? '<button class="btn alt" onclick="rptSaveDraft(false)">Save draft</button>' : '') + '<button class="btn alt" onclick="rptPreview()">👁 Preview</button>' +
-        (r.ctRepeat && r.ctRepeat.canRequest && XR_META.repeat ? '<button class="btn alt" onclick="ctRepeatAsk()" title="The CT can’t answer the clinical question – ask for a repeat (ALARA checklist)">🔁 Request repeat</button>' : '') + ((r.ctRepeat && r.ctRepeat.canRequest) || (r.usInc && r.usInc.canRequest) ? '<button class="btn alt" onclick="rptIncAsk()" title="Images missing – not uploaded / attached, or ordered views not done. Sends it back to the technologist; the TAT restarts when the images arrive">📭 Incomplete</button>' : '') + (r.ctInfo && r.ctInfo.canRequest ? '<button class="btn alt" onclick="ctInfoAsk()" title="Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)">❓ Return for history</button>' : '') + '</div>' +
+        rptReqBtns(r) + '</div>' + rptReqWhy(r) +
         '<button class="btn" id="rptFin" onclick="rptFinal()">Finalize &amp; move to the ' + esc(r.modality) + ' folder</button><div class="sub" id="rptSaved" style="margin:4px 0 0"></div><div class="msg" id="rptMsg"></div></div>';
     } else h += (em ? '' : '<div class="xrbtns"><button class="btn alt" onclick="rptPreview()">📄 View report</button>' + (r.referral && r.final ? '<button class="btn alt" onclick="refOpen(\'' + esc(r.referral.id) + '\')">↗ Print referral</button>' : '') + (r.final && r.canAmend ? '<button class="btn alt" onclick="rptAmendStart()">✏️ Amend report</button>' : '') + '</div>') + (r.final || em || r.edNote ? '' : '<p class="sub">Only the assigned radiologist can edit and finalize this report.</p>');
     if (!ed) h += '<div class="msg" id="rptMsg"></div>';
@@ -5001,7 +5039,7 @@
   function rptFinal() {
     var r = RPT.cur, b = $('rptFin'), e = rptEdits();
     if (r.ctRepeat && r.ctRepeat.waiting) return setMsg('rptMsg', 'A repeat is still pending for this CT – wait for the repeat images, or withdraw the request, before finalizing.');
-    if (r.usInc && r.usInc.waiting) return setMsg('rptMsg', 'This ultrasound is back with the technologist for the missing images – wait for them, or withdraw the request, before finalizing.');
+    if (r.usInc && r.usInc.waiting) return setMsg('rptMsg', 'This ultrasound is back with the technologist for ' + (r.usInc.rep ? 'a repeat scan' : 'the missing images') + ' – wait for it, or withdraw the request, before finalizing.');
     if (r.ctInfo && r.ctInfo.waiting) return setMsg('rptMsg', 'This CT is back with the technologist for history – wait for the answer, or withdraw the request, before finalizing.');
     if (r.parsed && !rtPlainLines(Array.isArray(e.impression) ? e.impression.join('\n') : e.impression).join('').trim()) return setMsg('rptMsg', 'Write the impression.');
     { var ce = critErr('rpt') || refErr('rpt'); if (ce) return setMsg('rptMsg', ce); }
