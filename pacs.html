@@ -456,7 +456,20 @@
   .xrstrip { display:flex; gap:4px; margin-left:auto; } .xrstrip button { min-width:34px; }
   .xrstage { position:relative; flex:1; min-height:0; overflow:hidden; touch-action:none; cursor:grab; }
   .xrstage canvas { display:block; }
-  #xrOver { position:absolute; left:0; top:0; pointer-events:none; }
+  #xrOver, .vpov { position:absolute; left:0; top:0; pointer-events:none; }
+  /* v103 ▦ image grid */
+  .vpc { position:absolute; inset:0; overflow:hidden; min-width:0; min-height:0; }
+  .xrstage.grid { display:grid; gap:3px; background:#000; }
+  .xrstage.grid .vpc { position:relative; inset:auto; background:#05090c; }
+  .xrstage.grid .vpc.on { outline:2px solid #2dd4bf; outline-offset:-2px; z-index:1; }
+  .xrstage.grid.solo { grid-template:1fr / 1fr !important; }
+  .xrstage.grid.solo .vpc:not(.on) { display:none; }
+  .vpc .vplab { position:absolute; left:6px; top:4px; z-index:2; background:rgba(15,23,42,.75); color:#e2e8f0; font-size:11.5px; border-radius:6px; padding:1px 6px; pointer-events:none; display:none; }
+  .xrstage.grid .vpc .vplab { display:block; }
+  .vpc.ctr { cursor:crosshair; }
+  .xvlay { display:inline-flex; gap:3px; align-items:center; }
+  .xvlay select { width:auto; max-width:170px; min-height:0; margin:0; padding:4px 6px; font-size:13px; }
+  .xvlay button.on { background:#0f766e; color:#fff; }
   .xvctr { position:absolute; left:10px; top:10px; z-index:3; width:260px; max-width:calc(100% - 20px); background:rgba(15,23,42,.92); color:#e2e8f0; border:1px solid #334155; border-radius:10px; padding:10px 12px; font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.35); }
   .xvctrH { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; } .xvctrH b { font-size:14px; }
   .xvx { background:none; border:0; color:#94a3b8; font-size:16px; cursor:pointer; padding:0 4px; }
@@ -1021,10 +1034,11 @@
         <button id="xvCtrBtn" onclick="xvTool('ctr')" data-hk="ctr" title="Cardiothoracic ratio: tap the 2 heart borders, then the 2 inner chest walls">📏 CTR</button>
         <button id="xvAngBtn" onclick="xvTool('angle')" data-hk="angle" title="Angle: tap a point on one arm, the vertex, then a point on the other arm">∠ Angle</button>
         <button id="xvCobbBtn" onclick="xvTool('cobb')" data-hk="cobb" title="Cobb angle: tap both ends of the upper endplate, then both ends of the lower endplate">⦣ Cobb</button>
-        <button onclick="xvTool('reset')" data-hk="reset" title="Reset">Reset</button><button type="button" class="phonly" id="xvFull" onclick="phFull()" title="Image full screen (tap again to go back to the report)">⛶</button><span id="xrZoom"></span><span id="xrWL"></span>
+        <button onclick="xvTool('reset')" data-hk="reset" title="Reset">Reset</button><button type="button" class="phonly" id="xvFull" onclick="phFull()" title="Image full screen (tap again to go back to the report)">⛶</button>
+        <span class="xvlay"><select id="xvLay" onchange="gridSet(this.value)" data-hk="layout" title="▦ Layout – several images at once"></select><button type="button" id="xvLink" class="hidden" onclick="gridLink()" data-hk="gridLink" title="🔗 Link zoom, pan and brightness of all the images">🔗</button><button type="button" id="xvPin" onclick="gridPin()" title="📌 Open every case in this layout (else cases open one image at a time)">📌</button><button type="button" id="xvPgP" class="hidden" onclick="gridPage(-1)" title="Previous page of images">◀</button><span id="xvPg" class="sub" style="margin:0"></span><button type="button" id="xvPgN" class="hidden" onclick="gridPage(1)" title="Next page of images">▶</button></span><span id="xrZoom"></span><span id="xrWL"></span>
         <span class="xrstrip" id="xrStrip"></span>
       </div>
-      <div class="xrcmprow"><div class="xrstage" id="xrStage"><canvas id="xrCanvas"></canvas><canvas id="xrOver"></canvas><div id="xrStageMsg" class="xrsmsg hidden"></div>
+      <div class="xrcmprow"><div class="xrstage" id="xrStage"><div class="vpc on" data-vp="0"><canvas id="xrCanvas"></canvas><canvas id="xrOver" class="vpov"></canvas><div id="xrStageMsg" class="xrsmsg hidden"></div><span class="vplab"></span></div>
         <div id="xvCtr" class="xvctr hidden">
           <div class="xvctrH"><b id="xvMTitle">Cardiothoracic ratio</b><button type="button" class="xvx" id="xvMX" onclick="xvMeasOff()" title="Close">✕</button></div>
           <div id="xvCtrStep" class="xvctrS"></div>
@@ -1472,7 +1486,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 91;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 92;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -3352,33 +3366,44 @@
     if (!XS || !XS.imageIds.length) return xvClear('No images.');
     XS.cur = i;
     if (POP.on) return xvClear('The images are in the other window.');
-    Array.prototype.forEach.call(document.querySelectorAll('#xrStrip button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-i') === i); });
-    xvClear('Loading image ' + (i + 1) + ' of ' + XS.imageIds.length + '…');
-    var acc = XS.acc;
-    xrGetImg(XS.imageIds[i]).then(function (im) { if (XS && XS.acc === acc) { XV.img = im; xvReset(); } })
-      .catch(function (e) { xvClear((e && e.message) || 'Could not load the image.'); });
+    if (GRID.acc !== XS.acc) { GRID.acc = XS.acc; if (GRID.key !== '1x1') { GRID.page = 0; gridApply(GRID.key, true); return; } }   // a new study: fill the whole grid
+    vpLoad(XV, i); gridStrip();
   }
-  function xvInit() {
-    if (XV) { XV.img = null; return; }
-    var cv = $('xrCanvas'), wrap = $('xrStage');
-    XV = { cv: cv, wrap: wrap, img: null, s: 1, x: 0, y: 0, rot: 0, flip: false, inv: false, b: 100, c: 100, wl: false, ptr: {}, m: null };
-    var ov = $('xrOver');
-    var resize = function () { var r = wrap.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.width = ov.width = Math.max(1, r.width * dpr); cv.height = ov.height = Math.max(1, r.height * dpr); cv.style.width = ov.style.width = r.width + 'px'; cv.style.height = ov.style.height = r.height + 'px'; xvDraw(); };
-    window.addEventListener('resize', function () { if (!$('xrv').classList.contains('hidden')) resize(); });
-    XV.resize = resize;
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); xvZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.offsetX, e.offsetY); }, { passive: false });
-    cv.addEventListener('dblclick', function () { xvReset(); });
+  /** v103: load image i into one viewport (any slot of the grid); -1 = empty slot */
+  function vpLoad(vp, i) {
+    if (!vp || !XS) return;
+    var keep = XV; XV = vp; vp.ii = i; vp.tok = (vp.tok || 0) + 1; var tok = vp.tok, acc = XS.acc, n = XS.imageIds.length;
+    vp.lab.textContent = i >= 0 ? (i + 1) + ' / ' + n : '';
+    if (i < 0 || i >= n) { xvClear(VPS.length > 1 ? 'Empty – tap here, then pick an image number.' : 'No images.'); XV = keep; return; }
+    xvClear('Loading image ' + (i + 1) + ' of ' + n + '…'); XV = keep;
+    xrGetImg(XS.imageIds[i]).then(function (im) { if (XS && XS.acc === acc && vp.tok === tok) { var k2 = XV; XV = vp; vp.img = im; xvReset(); XV = k2; if (XV === vp) { xvFilter(); xvDraw(); } } })
+      .catch(function (e) { if (vp.tok === tok) { var k2 = XV; XV = vp; xvClear((e && e.message) || 'Could not load the image.'); XV = k2; } });
+  }
+  /* ▦ v103: several viewports. XV is the viewport the tools act on (the active one, or the one being drawn); every function below works on XV. */
+  var VPS = [], GRID = { key: '1x1', r: 1, c: 1, page: 0, link: false, solo: false, linking: false };
+  var LAYOUTS = [['1x1', 1, 1, '▦ 1 image'], ['1x2', 1, 2, '▦ 1 × 2 (side by side)'], ['2x1', 2, 1, '▦ 2 × 1 (one above the other)'], ['2x2', 2, 2, '▦ 2 × 2'], ['2x3', 2, 3, '▦ 2 × 3'], ['auto', 0, 0, '▦ Auto – all images']];
+  function gridPhone() { return Math.min(window.innerWidth, screen.width || 9999) < 700; }
+  function vpMake(cell) {
+    var cv = cell.querySelector('canvas'), ov = cell.querySelector('.vpov'), msg = cell.querySelector('.xrsmsg');
+    var vp = { cv: cv, ov: ov, msg: msg, lab: cell.querySelector('.vplab'), wrap: cell, img: null, ii: -1, s: 1, x: 0, y: 0, rot: 0, flip: false, inv: false, b: 100, c: 100, wl: false, ptr: {}, m: null };
+    vp.resize = function () { var r = cell.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.width = ov.width = Math.max(1, r.width * dpr); cv.height = ov.height = Math.max(1, r.height * dpr); cv.style.width = ov.style.width = r.width + 'px'; cv.style.height = ov.style.height = r.height + 'px'; var k = XV; XV = vp; xvDraw(); XV = k; };
+    var act = function () { vpAct(vp); };
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); act(); xvZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.offsetX, e.offsetY); }, { passive: false });
+    cv.addEventListener('dblclick', function () { act(); if (VPS.length > 1) gridSolo(); else xvReset(); });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     cv.addEventListener('pointerdown', function (e) {
+      act();
       cv.setPointerCapture(e.pointerId); XV.ptr[e.pointerId] = { x: e.offsetX, y: e.offsetY, btn: e.button, x0: e.offsetX, y0: e.offsetY };
       if (XV.m && e.button === 0 && Object.keys(XV.ptr).length === 1) XV.ptr[e.pointerId].pt = xvMeasHit(e.offsetX, e.offsetY);   // grab a point to move it
     });
     cv.addEventListener('pointerup', function (e) {
+      if (XV !== vp) return;
       var p = XV.ptr[e.pointerId]; delete XV.ptr[e.pointerId]; XV.pinch = 0;
       if (XV.m && p && p.btn === 0 && p.pt === -1 && Math.hypot(e.offsetX - p.x0, e.offsetY - p.y0) < 7 && XV.m.pts.length < MEAS[XV.m.kind].n) xvMeasAdd(e.offsetX, e.offsetY);   // a tap places the next point
     });
-    cv.addEventListener('pointercancel', function (e) { delete XV.ptr[e.pointerId]; XV.pinch = 0; });
+    cv.addEventListener('pointercancel', function (e) { delete vp.ptr[e.pointerId]; vp.pinch = 0; });
     cv.addEventListener('pointermove', function (e) {
+      if (XV !== vp) return;
       var p = XV.ptr[e.pointerId]; if (!p) return;
       var ids = Object.keys(XV.ptr), dx = e.offsetX - p.x, dy = e.offsetY - p.y;
       if (ids.length === 2) {   // pinch zoom
@@ -3391,13 +3416,114 @@
         XV.c = Math.max(10, Math.min(400, XV.c + dx * 0.6)); XV.b = Math.max(10, Math.min(300, XV.b - dy * 0.4)); xvFilter();
       } else { var dpr = window.devicePixelRatio || 1; XV.x += dx * dpr; XV.y += dy * dpr; xvDraw(); }
     });
-    setTimeout(resize, 0);
+    return vp;
   }
-  function xvClear(msg) { if (XV) { XV.img = null; XV.cv.getContext('2d').clearRect(0, 0, XV.cv.width, XV.cv.height); if (XV.m) xvMeasClear(); else xvOver(); } $('xrStageMsg').textContent = msg || ''; $('xrStageMsg').classList.toggle('hidden', !msg); }
+  /** make a viewport the active one (outline; the tools, the 1–9 keys and the thumbnails now act on it) */
+  function vpAct(vp) {
+    if (XV === vp) return;
+    if (XV && XV.m) xvMeasOff();
+    var wl = XV && XV.wl; XV = vp; vp.wl = wl || vp.wl;
+    VPS.forEach(function (v) { v.wrap.classList.toggle('on', v === vp); });
+    if (XS && vp.ii >= 0) XS.cur = vp.ii;
+    $('xvInv').classList.toggle('on', !!vp.inv);
+    if (vp.img) { xvFilter(); $('xrZoom').textContent = Math.round(vp.s * 100 / (window.devicePixelRatio || 1)) + '%'; } else { $('xrZoom').textContent = ''; $('xrWL').textContent = ''; }
+    gridStrip();
+  }
+  function xvInit() {
+    GRID.acc = null;
+    if (XV) { var k0 = XV; VPS.forEach(function (v) { v.ii = -1; v.tok = (v.tok || 0) + 1; XV = v; xvClear(''); }); XV = k0; gridApply(gridPinned() || '1x1', true, true); return; }
+    VPS = [vpMake(document.querySelector('#xrStage .vpc'))]; XV = VPS[0];
+    window.addEventListener('resize', function () { if (!$('xrv').classList.contains('hidden')) { gridLayoutFix(); VPS.forEach(function (v) { v.resize(); }); } });
+    XV.resize = XV.resize;
+    gridMenu(); gridApply(gridPinned() || '1x1', true, true);
+    setTimeout(function () { VPS.forEach(function (v) { v.resize(); }); }, 0);
+  }
+  /* ---- the layout ---- */
+  function gridPinned() { var k = lsGet('grid_pin') || ''; return k && LAYOUTS.some(function (l) { return l[0] === k; }) ? k : ''; }
+  function gridAllowed(k) { return !gridPhone() || k === '1x1' || k === '2x1' || k === 'auto'; }
+  function gridMenu() {
+    var sel = $('xvLay'); if (!sel) return;
+    sel.innerHTML = LAYOUTS.filter(function (l) { return gridAllowed(l[0]); }).map(function (l) { return '<option value="' + l[0] + '">' + (gridPhone() && l[0] === 'auto' ? '▦ Auto (2 stacked)' : l[3]) + '</option>'; }).join('');
+    sel.value = GRID.key;
+    $('xvPin').classList.toggle('on', gridPinned() === GRID.key && GRID.key !== '1x1');
+  }
+  function gridDims(k) {
+    if (k === 'auto') { var n = XS ? XS.imageIds.length : 1; if (gridPhone()) return n > 1 ? [2, 1] : [1, 1]; return n <= 1 ? [1, 1] : n === 2 ? [1, 2] : n === 3 ? [1, 3] : n === 4 ? [2, 2] : n <= 6 ? [2, 3] : [3, 3]; }
+    var l = LAYOUTS.filter(function (x) { return x[0] === k; })[0] || LAYOUTS[0]; return [l[1], l[2]];
+  }
+  /** choose a layout: the slots show the study's images in order (page by page); the active slot keeps the image it had */
+  function gridSet(k, quiet) {
+    if (!gridAllowed(k)) k = '2x1';
+    gridApply(k, quiet);
+    if (!quiet && VPS.length > 1 && XS && XS.imageIds.length > VPS.length) xrToast('Showing ' + VPS.length + ' of ' + XS.imageIds.length + ' images – ◀ ▶ for the rest.');
+  }
+  function gridApply(k, quiet, noFill) {
+    if (!gridAllowed(k)) k = '2x1';
+    var d = gridDims(k), n = d[0] * d[1], st = $('xrStage'), cur = XS ? XS.cur || 0 : 0;
+    if (XV && XV.m) xvMeasOff();
+    GRID.key = k; GRID.r = d[0]; GRID.c = d[1]; GRID.solo = false; st.classList.remove('solo');
+    while (VPS.length < n) {
+      var cell = document.createElement('div'); cell.className = 'vpc'; cell.setAttribute('data-vp', VPS.length);
+      cell.innerHTML = '<canvas></canvas><canvas class="vpov"></canvas><div class="xrsmsg hidden"></div><span class="vplab"></span>';
+      st.insertBefore(cell, $('xvCtr')); VPS.push(vpMake(cell));
+    }
+    while (VPS.length > n) { var v = VPS.pop(); v.tok = (v.tok || 0) + 1; if (XV === v) XV = VPS[0]; v.wrap.remove(); }
+    st.classList.toggle('grid', n > 1);
+    st.style.gridTemplateColumns = n > 1 ? 'repeat(' + d[1] + ', minmax(0, 1fr))' : '';
+    st.style.gridTemplateRows = n > 1 ? 'repeat(' + d[0] + ', minmax(0, 1fr))' : '';
+    $('xvLink').classList.toggle('hidden', n < 2);
+    GRID.page = n > 1 && XS ? Math.floor(cur / n) : 0;
+    var keepAct = n > 1 ? VPS[cur % n] : VPS[0];
+    XV = null; vpAct(keepAct || VPS[0]);
+    VPS.forEach(function (v) { v.resize(); });
+    if (!noFill) gridFill(n === 1 ? cur : -1);
+    gridMenu();
+  }
+  function gridFill(one) {
+    if (!XS) return;
+    if (VPS.length === 1) { if (one >= 0) vpLoad(VPS[0], one); gridStrip(); return; }
+    var n = VPS.length, total = XS.imageIds.length;
+    VPS.forEach(function (v, k) { var i = GRID.page * n + k; vpLoad(v, i < total ? i : -1); });
+    if (XV.ii >= 0) XS.cur = XV.ii;
+    gridStrip();
+  }
+  function gridLayoutFix() { var ph = gridPhone(); if (GRID.ph !== ph) { GRID.ph = ph; if (!gridAllowed(GRID.key)) gridApply('2x1', true); else if (GRID.key === 'auto') gridApply('auto', true); gridMenu(); } }
+  function gridNext() { var L = LAYOUTS.filter(function (l) { return gridAllowed(l[0]); }), i = L.map(function (l) { return l[0]; }).indexOf(GRID.key); gridSet(L[(i + 1) % L.length][0]); xrToast(L[(i + 1) % L.length][3]); }
+  function gridPage(d) {
+    if (!XS || VPS.length < 2) return;
+    var n = VPS.length, pages = Math.ceil(XS.imageIds.length / n); if (pages < 2) return;
+    GRID.page = (GRID.page + d + pages) % pages; gridFill(-1);
+  }
+  function gridSolo() { if (VPS.length < 2) return; GRID.solo = !GRID.solo; var st = $('xrStage'); st.classList.toggle('solo', GRID.solo); VPS.forEach(function (v) { v.resize(); }); var k = XV; if (XV.img) xvReset(); XV = k; }
+  function gridLink() { GRID.link = !GRID.link; $('xvLink').classList.toggle('on', GRID.link); xrToast(GRID.link ? '🔗 Linked: zoom, pan and brightness move all the images together' : 'Unlinked: each image on its own'); if (GRID.link) vpLink(); }
+  function gridPin() {
+    var on = gridPinned() === GRID.key && GRID.key !== '1x1';
+    if (on || GRID.key === '1x1') { lsSet('grid_pin', ''); xrToast('Cases open one image at a time.'); }
+    else { lsSet('grid_pin', GRID.key); xrToast('📌 Every case now opens in this layout (on this device).'); }
+    gridMenu();
+  }
+  /** strip buttons: the active image solid, the others shown in the grid outlined; page counter */
+  function gridStrip() {
+    if (!XS) return;
+    var shown = VPS.map(function (v) { return v.ii; });
+    Array.prototype.forEach.call(document.querySelectorAll('#xrStrip button'), function (b) { var i = +b.getAttribute('data-i'); b.classList.toggle('on', i === (XV ? XV.ii : XS.cur)); b.style.outline = VPS.length > 1 && i !== XV.ii && shown.indexOf(i) !== -1 ? '1px solid #2dd4bf' : ''; });
+    var n = VPS.length, pages = n > 1 ? Math.ceil(XS.imageIds.length / n) : 1;
+    $('xvPgP').classList.toggle('hidden', pages < 2); $('xvPgN').classList.toggle('hidden', pages < 2);
+    $('xvPg').textContent = pages > 1 ? (GRID.page + 1) + '/' + pages : '';
+  }
+  /** 🔗 linked: copy the active image's zoom, pan and brightness to the others */
+  function vpLink() {
+    if (!GRID.link || GRID.linking || VPS.length < 2 || !XV || !XV.img) return;
+    GRID.linking = true; var a = XV;
+    VPS.forEach(function (v) { if (v === a || !v.img) return; v.s = a.s; v.x = a.x; v.y = a.y; v.b = a.b; v.c = a.c; v.inv = a.inv; XV = v; xvFilter(); xvDraw(); });
+    XV = a; xvFilter(); $('xrZoom').textContent = Math.round(a.s * 100 / (window.devicePixelRatio || 1)) + '%';
+    GRID.linking = false;
+  }
+  function xvClear(msg) { if (!XV) return; XV.img = null; XV.cv.getContext('2d').clearRect(0, 0, XV.cv.width, XV.cv.height); if (XV.m) xvMeasClear(); else xvOver(); XV.msg.textContent = msg || ''; XV.msg.classList.toggle('hidden', !msg); }
   function xvReset() {
     if (!XV.img) return; XV.resize && XV.resize();
     var rot = XV.rot % 180 !== 0, w = rot ? XV.img.height : XV.img.width, h = rot ? XV.img.width : XV.img.height;
-    XV.s = Math.min(XV.cv.width / w, XV.cv.height / h) * 0.98; XV.x = 0; XV.y = 0; $('xrStageMsg').classList.add('hidden'); xvFilter(); xvDraw();
+    XV.s = Math.min(XV.cv.width / w, XV.cv.height / h) * 0.98; XV.x = 0; XV.y = 0; XV.msg.classList.add('hidden'); xvFilter(); xvDraw();
   }
   function xvZoom(f, ox, oy) {
     if (!XV.img) return; var dpr = window.devicePixelRatio || 1, cx = ox * dpr - XV.cv.width / 2, cy = oy * dpr - XV.cv.height / 2;
@@ -3411,10 +3537,12 @@
     g.imageSmoothingQuality = 'high'; g.drawImage(XV.img, -XV.img.width / 2, -XV.img.height / 2);
     xvOver();
     $('xrZoom').textContent = Math.round(XV.s * 100 / (window.devicePixelRatio || 1)) + '%';
+    if (GRID.link && !GRID.linking) vpLink();
   }
   function xvFilter() {   // CSS filters work on every browser (incl. Safari)
     XV.cv.style.filter = 'brightness(' + (XV.b / 100) + ') contrast(' + (XV.c / 100) + ')' + (XV.inv ? ' invert(1)' : '');
     $('xrWL').textContent = 'B ' + Math.round(XV.b) + ' · C ' + Math.round(XV.c);
+    if (GRID.link && !GRID.linking) vpLink();
   }
   function xvTool(t) {
     if (!XV) return;
@@ -3494,7 +3622,7 @@
     }
   }
   function xvOver() {
-    var ov = $('xrOver'); if (!ov) return;
+    var ov = XV && XV.ov; if (!ov) return;
     var g = ov.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ov.width, ov.height);
     if (!XV || !XV.img || !XV.m || !XV.m.pts.length) return;
     var M = XV.m, D = MEAS[M.kind], dpr = window.devicePixelRatio || 1, S = M.pts.map(xvToScr), c = xvMeasCalc();
@@ -5675,6 +5803,8 @@
     ['nextImg', 'Image extras', 'Next image', ']', 'img'], ['prevImg', 'Image extras', 'Previous image', '[', 'img'],
     ['wl1', 'Image extras', 'Brightness / contrast: standard', 'Shift+1', 'img'], ['wl2', 'Image extras', 'Brightness / contrast: more contrast', 'Shift+2', 'img'],
     ['wl3', 'Image extras', 'Brightness / contrast: softer', 'Shift+3', 'img'], ['prior', 'Image extras', 'Compare with the latest prior (again: close)', 'P', 'img'],
+    ['layout', 'Image extras', '▦ Next layout (1 image → 1 × 2 → 2 × 1 → …)', 'G', 'img'], ['layout1', 'Image extras', '▦ Back to one image', 'Shift+G', 'img'],
+    ['gridLink', 'Image extras', '🔗 Link / unlink the images in the grid', 'L', 'img'],
     ['popout', 'Image extras', '⧉ Pop out images / bring back', 'M', 'rd'],
     ['save', 'Reading', 'Save draft', 'Ctrl+S', 'rd'], ['preview', 'Reading', '👁 Preview', 'Ctrl+Alt+P', 'rd'],
     ['finalize', 'Reading', 'Finalize & sign', 'Ctrl+Shift+Enter', 'rd'], ['next', 'Reading', 'Next study (skip this one)', 'Ctrl+Alt+N', 'rd'],
@@ -5771,12 +5901,17 @@
       var q = function (a) { var b = us.q && us.q(a); if (b) b.click(); };
       if (id === 'fit' || id === 'reset') q('z0'); else if (id === 'zoomIn') q('zp'); else if (id === 'zoomOut') q('zm'); else if (id === 'wl') q('bc');
       else if (id === 'nextImg') us.go(1); else if (id === 'prevImg') us.go(-1);
+      else if (id === 'layout' && us.layNext) us.layNext(); else if (id === 'layout1' && us.setLay) us.setLay(1);
       return;
     }
     if (!XV || !XS) return;
     var T = { fit: 'fit', actual: 'one', zoomIn: 'in', zoomOut: 'out', wl: 'wl', invert: 'inv', rotate: 'rot', flip: 'flip', ctr: 'ctr', angle: 'angle', cobb: 'cobb', reset: 'reset' };
     if (T[id]) return xvTool(T[id]);
+    if (id === 'layout') return gridNext();
+    if (id === 'layout1') return gridSet('1x1');
+    if (id === 'gridLink') return VPS.length > 1 ? gridLink() : xrToast('Choose a layout with several images first (▦).');
     var n = (XS.imageIds || []).length, cur = XS.cur || 0;
+    if (VPS.length > 1 && Math.ceil(n / VPS.length) > 1 && (id === 'nextImg' || id === 'prevImg')) return gridPage(id === 'nextImg' ? 1 : -1);
     if (id === 'nextImg' && n > 1) return xrShowImage((cur + 1) % n);
     if (id === 'prevImg' && n > 1) return xrShowImage((cur - 1 + n) % n);
     if (/^img\d$/.test(id)) { var i = +id.slice(3) - 1; if (i < n) xrShowImage(i); return; }
