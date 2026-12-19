@@ -607,9 +607,9 @@
       <button type="button" role="tab" data-tab="requests" onclick="tabGo('requests')">📋 Requests</button>
       <button type="button" role="tab" data-tab="pacs" class="hidden" onclick="tabGo('pacs')">🩻 PACS<span id="xrBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="staff" class="hidden" onclick="tabGo('staff')">👥 Staff Hub<span id="hubBadge" class="badge hidden"></span></button>
-      <button type="button" role="tab" data-tab="admin" class="hidden" onclick="tabGo('admin')">⚙ Admin</button>
     </nav>
     <nav id="hubNav" class="hubnav hidden" role="tablist" aria-label="Staff Hub sections">
+      <button type="button" role="tab" data-tab="tasks" class="hidden" onclick="tabGo('tasks')">📌 My tasks<span id="taskBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="dash" class="hidden" onclick="tabGo('dash')">📊 TAT</button>
       <button type="button" role="tab" data-tab="ar" class="hidden" onclick="tabGo('ar')">📄 Accomplishment</button>
       <button type="button" role="tab" data-tab="hr" data-alias="leave grv" class="hidden" onclick="tabGo('hr')">🧑‍💼 HR<span id="hrBadge" class="badge hidden"></span></button>
@@ -618,10 +618,12 @@
       <button type="button" role="tab" data-tab="cal" class="hidden" onclick="tabGo('cal')">📅 Radio Calendar</button>
       <button type="button" data-tab="fb" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('fb')">💬 Client feedback<span id="fbBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="qms" data-alias="qms fb" class="hidden" onclick="tabGo('qms')">🗂 QMS<span id="qmsAllBadge" class="badge hidden"></span><span id="qmsBadge" class="badge hidden hubsrc"></span></button>
+      <button type="button" role="tab" data-tab="queues" class="hidden" onclick="tabGo('queues')">🧰 Queues</button>
+      <button type="button" role="tab" data-tab="admin" class="hidden" onclick="tabGo('admin')">⚙ Admin</button>
     </nav>
     <div id="tabPolicy" class="policy hidden"></div>
     <div id="panels" class="panels">
-    <div id="schedCard" class="card panel pnl hidden" data-panel="tools" data-tabs="viewer requests admin" data-title="Requests &amp; tools">
+    <div id="schedCard" class="card panel pnl hidden" data-panel="tools" data-tabs="viewer requests queues" data-title="Requests &amp; tools">
       <div class="tgroups">
         <div class="tgroup" data-g="xr"><div class="schedbar">
           <span id="stPacs" class="hidden" hidden></span><!-- v65: PACS has its own tab; this flag only tells tabsRefresh who gets it -->
@@ -643,6 +645,7 @@
           <button class="chip" id="stExMine" onclick="schedView('exmine')"><span class="cl">My follow-ups</span></button>
           <button class="chip" id="stCtMine" onclick="schedView('ctmine')"><span class="cl">My CT referrals</span></button>
           <button class="chip" id="stIncMine" onclick="schedView('incmine')"><span class="cl">My incident reports</span></button>
+          <button class="chip hidden" id="stJo" onclick="schedView('jo')"><span class="cl">🛠 Job orders (Engineering)</span><span id="joBadge" class="badge hidden"></span></button>
         </div></div>
         <div class="tgroup" data-g="res"><div class="tgt" id="tg_res">Resources</div><div class="schedbar">
           <button class="chip" id="stGuide" onclick="schedView('guide')"><span class="cl">📘 Radiology guidelines</span></button>
@@ -1000,7 +1003,14 @@
         <div id="ctqList"></div>
       </div>
 
-      <!-- MACHINE DOWNTIME (admin) -->
+      <!-- 🛠 JOB ORDERS (Engineering, v104) -->
+      <div id="vJo" class="hidden">
+        <div class="sec">Job orders from Radiology</div>
+        <p class="sub" style="margin:6px 0 0">Tap <b>Received</b> when you take a job, post updates while you work, and <b>Finished</b> with the work done. Radiology then checks the machine and clears it for service.</p>
+        <div class="meta"><select id="joFilter" onchange="loadJo()" style="width:auto"><option value="Open">Open</option><option value="All">All</option></select><button class="link" onclick="loadJo()">↻ Refresh</button></div>
+        <div id="joList"></div>
+      </div>
+      <!-- MACHINE DOWNTIME (rad techs and admins) -->
       <div id="vDown" class="hidden">
         <div class="sec">Report a machine as down</div>
         <p class="sub" style="margin:6px 0 0">Staff see this right away at the top of the "Radiologist on duty" panel.</p>
@@ -1016,6 +1026,9 @@
         <input type="text" id="dtImpact" maxlength="300" placeholder="e.g. No CT scans. Urgent cases will be referred to St. Luke's. Plain X-ray is working.">
         <label>What is being done</label>
         <input type="text" id="dtNote" maxlength="500" placeholder="e.g. Service engineer called, arriving 3 PM.">
+        <div class="grid2"><div><label class="crit" style="margin-top:10px"><input type="checkbox" id="dtJo" checked> <span>🛠 Send a job order to Engineering</span></label></div>
+          <div><label>Job order priority</label><select id="dtJoPri"><option>Urgent</option><option selected>High</option><option>Routine</option></select></div></div>
+        <p class="sub hidden" id="dtEngNote" style="margin:2px 0 0">⚠ No Engineering email is set yet (Staff Hub → Admin → Roles &amp; access → QMS posts → Engineering, or CONFIG POST_ENG). The job order is made, but nobody is emailed.</p>
         <button class="btn" id="dtBtn" onclick="dtReport()">Post downtime</button>
         <div id="dtMsg" class="msg"></div>
         <div class="meta" style="margin-top:20px">
@@ -1160,6 +1173,11 @@
       <div class="hrsw hidden" data-hrsw></div>
       <div class="lvnav" id="lvNav" role="tablist" aria-label="Leave sections"></div>
       <div id="lvBody"><p class="sub">Loading…</p></div>
+    </div>
+    <div id="taskCard" class="card panel pnl toff" data-panel="tasks" data-tabs="tasks" data-title="📌 My tasks">
+      <div class="phd"><h2>📌 My tasks</h2><button class="link" type="button" onclick="tasksOpen(true)">↻ Refresh</button></div>
+      <p class="sub" style="margin:2px 0 8px">Everything waiting for you – what you are in charge of, or asked to do. Tap <b>Open</b> to go straight to it.</p>
+      <div id="taskBody"><p class="sub">Loading…</p></div>
     </div>
     <div id="accCard" class="card panel pnl hidden toff" data-panel="access" data-tabs="admin" data-title="🔑 Roles &amp; access">
       <div id="accBody"><p class="sub">Loading…</p></div>
@@ -1466,7 +1484,7 @@
   }
 
   var PRM = null, PR_SEL = null, PR_SRC = 'listed', UID = 0, QSEQ = 0, ASEQ = 0;
-  var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Forms', 'Docs', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ'];
+  var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Forms', 'Docs', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ', 'Jo'];
 
   function schedInit() {
     var sOn = CONF.schedulerEnabled === true, pOn = CONF.peerReviewEnabled === true, rOn = !!(CONF.reprint && CONF.reprint.enabled), cOn = !!(CONF.capa && CONF.capa.enabled), dOn = !!(CONF.docs && CONF.docs.enabled), yOn = !!(CONF.duty && CONF.duty.enabled), xOn = !!(CONF.expedite && CONF.expedite.enabled), tOn = !!CONF.downtimeEnabled, ctOn = !!(CONF.ctReferral && CONF.ctReferral.enabled), xrOn = !!(CONF.pacs && CONF.pacs.enabled);
@@ -1486,7 +1504,7 @@
     $('adminBadge').classList.add('hidden'); $('prBadge').classList.add('hidden');
     $('rpBadge').classList.add('hidden'); $('rpMineBadge').classList.add('hidden');
     $('stIncNew').classList.toggle('hidden', !cOn); $('stIncMine').classList.toggle('hidden', !cOn);
-    $('stCapa').classList.toggle('hidden', !(cOn && IS_ADMIN)); $('capaBadge').classList.add('hidden'); CAPAM = null;
+    $('stCapa').classList.toggle('hidden', !(cOn && IS_ADMIN)); $('capaBadge').classList.add('hidden'); CAPAM = null; CAPA_TEAM = IS_ADMIN;
     $('stGuide').classList.toggle('hidden', !dOn); $('stDocs').classList.toggle('hidden', !(dOn && IS_ADMIN)); $('docBadge').classList.add('hidden');
     $('stDuty').classList.add('hidden'); $('odCard').classList.add('hidden'); DME = null; DY_EMAIL = '';
     $('stExNew').classList.toggle('hidden', !xOn); $('stExMine').classList.toggle('hidden', !xOn); $('stExQ').classList.toggle('hidden', !(xOn && IS_ADMIN)); $('exBadge').classList.add('hidden');
@@ -1527,11 +1545,13 @@
       }
       if (rOn) setRpMineBadge(bd.rpMine || 0);
       if (IS_ADMIN && rOn) setRpBadge({ open: bd.rp || 0 });
-      if (IS_ADMIN && cOn) setCapaBadge({ fresh: bd.capa || 0, overdue: 0 });
+      if (cOn && r.capa) { $('stCapa').classList.toggle('hidden', !(r.capa.team || r.capa.mine)); CAPA_TEAM = !!r.capa.team; setCapaBadge({ fresh: bd.capa || 0, overdue: 0 }); }
       if (IS_ADMIN && dOn) setDocBadge(bd.docs || 0);
       if (yOn) $('stDuty').classList.toggle('hidden', !r.dutyTab);
       if (xOn && IS_ADMIN) setExBadge({ fresh: bd.ex || 0 });
-      if (tOn && IS_ADMIN) setDtBadge(bd.dt || 0);
+      if (tOn && r.dt) { $('stDown').classList.remove('hidden'); setDtBadge(bd.dt || 0); }
+      if (r.jo && r.jo.eng) { $('stJo').classList.remove('hidden'); setJoBadge(r.jo.engOpen || 0); } else $('stJo').classList.add('hidden');
+      TASKX = taskCount(r); TASKS = null;
       if (r.ctQueue) { $('stCtQ').classList.remove('hidden'); setCtBadge(bd.ctr || 0); }
       if (CONF.pacs && CONF.pacs.enabled && r.xr) { $('stPacs').classList.toggle('hidden', !(r.xr.tech || r.xr.rad || r.xr.ed)); if (r.xr.rad) xrSetBadge(bd.xr || 0); }
       SITE = r.site || null; document.body.classList.toggle('siteuser', !!SITE);
@@ -1574,7 +1594,7 @@
   function schedView(v) {
     if (v && v !== curView && TAB) {   // a view in another tab: go to that tab first
       var nm = VIEWS.filter(function (n) { return n.toLowerCase() === v; })[0], ch = nm && $('st' + nm), g = ch && ch.closest('.tgroup');
-      var gt = g && { xr: 'viewer', req: 'requests', mine: 'requests', res: 'requests', adm: 'admin' }[g.getAttribute('data-g')];
+      var gt = g && { xr: 'viewer', req: 'requests', mine: 'requests', res: 'requests', adm: 'queues' }[g.getAttribute('data-g')];
       if (gt && gt !== TAB) tabGo(gt, true);
     }
     if (v === curView) v = null;
@@ -1603,6 +1623,7 @@
     if (v === 'ctped') ctOpen('ped');
     if (v === 'ctmine') loadCtMine();
     if (v === 'ctq') loadCtQ();
+    if (v === 'jo') loadJo();
   }
 
   function setMsg(id, text, ok) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg ' + (ok ? 'ok' : 'err'); }   // the screen may have changed while waiting
@@ -2244,7 +2265,7 @@
   /* ================= /REPRINTS ================= */
 
   /* ================= INCIDENTS & CAPA ================= */
-  var IC_SEL = null, CAPAM = null, CXSEQ = 0;
+  var IC_SEL = null, CAPAM = null, CXSEQ = 0, CAPA_TEAM = false;
   function capaConf() { return CONF.capa || {}; }
   function optHtml(list, val, ph) {
     return (ph !== undefined ? '<option value="">' + esc(ph) + '</option>' : '') + (list || []).map(function (x) {
@@ -2364,7 +2385,8 @@
       return run('capaRegister', token, $('cxFilter').value).then(function (r) {
         if (r.expired) return expired();
         if (!r.ok) { if (quiet !== true) list.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-        setCapaBadge(r.counts);
+        if (CAPAM && !CAPAM.team) { $('cxFilter').classList.add('hidden'); r.counts = { open: r.items.length, fresh: 0, overdue: 0 }; }
+        setCapaBadge(CAPAM && !CAPAM.team ? { fresh: r.items.filter(function (x) { return x.status !== 'Closed'; }).length } : r.counts);
         $('cxCounts').textContent = r.counts.open + ' open · ' + r.counts.fresh + ' new · ' + r.counts.overdue + ' overdue';
         if (quiet === true || seq !== CXSEQ) return;
         list.innerHTML = '';
@@ -2497,6 +2519,12 @@
     refresh();
 
     if (closed) Array.prototype.forEach.call(box.querySelectorAll('[data-k],[data-f]'), function (e) { e.disabled = true; });
+    if (!M.team) {   // v104 owner: only the action part; the quality team rates, verifies and closes
+      Array.prototype.forEach.call(box.querySelectorAll('[data-k],[data-f]'), function (e) { var k = e.hasAttribute('data-f') ? 'factors' : e.getAttribute('data-k'); if (!k || (M.ownerKeys || []).indexOf(k) === -1) e.disabled = true; });
+      var nx = (M.ownerSteps || {})[it.status], ss = q('[data-status]'); if (ss) ss.innerHTML = optHtml([it.status].concat(nx ? [nx] : []), it.status);
+      Array.prototype.forEach.call(box.querySelectorAll('[data-act="reopen"],[data-reopen]'), function (e) { e.classList.add('hidden'); });
+      box.insertAdjacentHTML('afterbegin', '<div class="incbox"><b>You are the owner of this record.</b> Fill in the correction, the root cause and the action plan, then choose <b>Action in progress</b>. When it is done, add the evidence and choose <b>Verification</b>. The quality team rates the risk, sets the target date, checks that it worked and closes it.</div>');
+    }
 
     function collect() {
       var d = {};
@@ -3336,7 +3364,7 @@
   function layoutReset() {
     try { localStorage.removeItem(layoutKey()); } catch (e) {}
     var box = $('panels');
-    ['tools', 'dash', 'access', 'config', 'duty', 'results'].forEach(function (id) { var p = box.querySelector(':scope > [data-panel="' + id + '"]'); if (p) box.appendChild(p); });
+    ['tasks', 'tools', 'dash', 'access', 'config', 'duty', 'results'].forEach(function (id) { var p = box.querySelector(':scope > [data-panel="' + id + '"]'); if (p) box.appendChild(p); });
     layoutApply();
   }
 
@@ -3551,8 +3579,8 @@
 
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
-  var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], admin: ['adm'] }, SITE = null;   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['dash', 'ar', 'leave', 'grv', 'cal', 'qms'];   // 👥 Staff Hub sub-tabs (v63)
+  var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], queues: ['adm'] }, SITE = null;   // v104: the radiology queues live in 👥 Staff Hub → 🧰 Queues   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
+  var HUB = ['tasks', 'dash', 'ar', 'leave', 'grv', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
   /* v87: narrow window with a mouse: the wheel and click-and-drag also scroll the tab strips sideways */
   function hScrollable(el) {
     if (!el || el._hs) return; el._hs = 1;
@@ -3569,7 +3597,8 @@
   function tabVis(id, on) { var b = tabBtn(id); if (b) b.classList.toggle('hidden', !on); }
   function hubOk(id) { var b = tabBtn(id); return !!b && !b.classList.contains('hidden'); }
   function hubBadge() {
-    var n = ['lvBadge', 'grBadge', 'fbBadge', 'qmsBadge'].reduce(function (a, id) { var e = $(id); return a + (e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0); }, 0), b = $('hubBadge');
+    var n = TASKX + ['lvBadge', 'grBadge', 'fbBadge', 'qmsBadge'].reduce(function (a, id) { var e = $(id); return a + (e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0); }, 0), b = $('hubBadge');   // v104: + the other My-tasks items (CAPA, queues, downtime, job orders)
+    var tb = $('taskBadge'); if (tb) { tb.textContent = n || ''; tb.classList.toggle('hidden', !n); }
     if (b) { b.textContent = n || ''; b.classList.toggle('hidden', !n); }
     var num = function (id) { var e = $(id); return e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0; }, put = function (id, v) { var e = $(id); if (e) { e.textContent = v || ''; e.classList.toggle('hidden', !v); } };
     put('hrBadge', num('lvBadge') + num('grBadge')); put('qmsAllBadge', num('qmsBadge') + num('fbBadge'));
@@ -3597,11 +3626,13 @@
     tabVis('fb', !SITE && !!FBB);
     tabVis('qms', !SITE && (!!QMB || !!FBB));
     tabVis('hr', !SITE && (!!(LVB && LVB.on) || !!(GRB && GRB.on)));
+    tabVis('queues', !SITE && tabHasChips('adm'));
+    tabVis('admin', !SITE && (IS_ADMIN || ACC_ON));
+    $('accCard').classList.toggle('hidden', !!SITE || !ACC_ON);
+    var ab = tabBtn('admin'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
+    tabVis('tasks', !SITE && HUB.filter(function (h) { return h !== 'tasks' && hubOk(h); }).length >= 2);   // one place for everything – only worth it when there is more than one sub-tab
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
-    tabVis('admin', !SITE && (IS_ADMIN || ACC_ON || tabHasChips('adm')));
-    $('accCard').classList.toggle('hidden', !!SITE || !ACC_ON);
-    var ab = document.querySelector('#ptabs [data-tab="admin"]'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
     if (TAB) tabGo(TAB, true);
   }
@@ -3609,7 +3640,7 @@
     TAB = '';
     tabsRefresh();
     var want = ''; try { want = sessionStorage.getItem('portal_tab') || ''; } catch (e) {}
-    tabGo(want || (IS_ADMIN ? 'admin' : 'viewer'));
+    tabGo(want || (IS_ADMIN ? 'tasks' : 'viewer'));
     TAB_WANT = want && want !== TAB ? want : '';
   }
   var TAB_WANT = '';
@@ -3643,7 +3674,7 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('#schedCard .tgroup'), function (g) { g.classList.toggle('toff', groups.indexOf(g.getAttribute('data-g')) === -1); });
     var h = document.querySelector('#schedCard > .phd h2');
-    if (h) { if (!h.dataset.orig) h.dataset.orig = h.textContent; h.textContent = t === 'viewer' ? '🩻 X-ray images' : t === 'admin' ? (IS_ADMIN ? 'Admin & radiology' : 'Radiology') : h.dataset.orig; }
+    if (h) { if (!h.dataset.orig) h.dataset.orig = h.textContent; h.textContent = t === 'viewer' ? '🩻 X-ray images' : t === 'queues' ? '🧰 Queues' : h.dataset.orig; }
     if (curView && curView !== 'x') {   // a view of another tab stays open in the background: close it
       var name = VIEWS.filter(function (n) { return n.toLowerCase() === curView; })[0], chip = name && $('st' + name), g = chip && chip.closest('.tgroup');
       if (g && groups.indexOf(g.getAttribute('data-g')) === -1) schedView(curView);
@@ -3656,6 +3687,7 @@
     if (t === 'admin' && ACC_ON) accOpen();
     if (t === 'cal') calOpen();
     if (t === 'qms') qmsOpen();
+    if (t === 'tasks') tasksOpen();
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
   }
@@ -3723,7 +3755,7 @@
       var f = r.lastF01, late = f.status !== 'Sent' && r.today > f.due;
       h += '<div class="req' + (late ? ' fbover' : '') + '"><div class="rh"><b>F01 for ' + esc(f.label) + '</b><span class="pill">' + esc(f.status) + '</span></div><div class="d">' + (f.status === 'Sent' ? 'Sent to the SQMO.' : (late ? '⚠ Overdue – ' : '') + 'Due to the SQMO by ' + esc(f.due) + ', reviewed by the Division Head and with the minutes of the monthly section meeting (HO 04).') + '</div>' +
         '<button type="button" class="btn alt" style="width:auto" onclick="QMF=null;qmsShow(\'f01\')">Open F01</button></div>';
-      if (!r.divSet || !r.sqmoSet) h += '<p class="msg err">Set ' + [!r.divSet ? 'the Division Head (POST_DIVHEAD)' : '', !r.sqmoSet ? 'the SQMO (POST_SQMO)' : ''].filter(Boolean).join(' and ') + ' in CONFIG or in Admin → Roles &amp; access → QMS posts, so F01 can be routed.</p>';
+      if (!r.divSet || !r.sqmoSet) h += '<p class="msg err">Set ' + [!r.divSet ? 'the Division Head (POST_DIVHEAD)' : '', !r.sqmoSet ? 'the SQMO (POST_SQMO)' : ''].filter(Boolean).join(' and ') + ' in CONFIG or in Staff Hub → Admin → Roles &amp; access → QMS posts, so F01 can be routed.</p>';
     }
     if (r.toReview && r.toReview.length) h += '<h3 class="qmgt">For your review (Division Head)</h3>' + r.toReview.map(function (x) {
       return '<div class="req"><div class="rh"><b>F01 – ' + esc(x.label) + '</b></div><button type="button" class="btn" style="width:auto" onclick="qmF01(\'' + esc(x.month) + '\', true)">Open and review</button></div>'; }).join('');
@@ -4338,7 +4370,7 @@
     run('qmsF03', token).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      var h = '<p class="sub" style="margin:0 0 8px">SQMO-F03, built from the Document control register (Admin → Document control). To change a line, edit the document there – holders and “under revision” included.</p>' +
+      var h = '<p class="sub" style="margin:0 0 8px">SQMO-F03, built from the Document control register (Staff Hub → Queues → Document control). To change a line, edit the document there – holders and “under revision” included.</p>' +
         '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF03Print()">🖨 Print F03</button>' + (r.canSend ? '<button type="button" class="btn" onclick="qmF03Send(this)">📤 Send to Document Control</button>' : '') + '</div>' +
         '<p class="sub">' + (r.lastSent ? 'Last sent ' + esc(new Date(r.lastSent).toLocaleString()) + (r.changed ? ' · <b>changed since then</b>' : ' · no change since then') : 'Not sent yet.') + ' Sent automatically on the 1st of the month when it changed.' + (r.docSet ? '' : ' <b class="err">Set the Document Control email (POST_DOCCTRL).</b>') + '</p>' +
         '<div class="dscroll"><table class="fbtab"><tr><th>No.</th><th>Code</th><th>Title</th><th>Type</th><th>Owner</th><th>Rev.</th><th>Effective</th><th>Holders</th><th>Location</th><th>Status</th></tr>' +
@@ -4466,7 +4498,7 @@
   function fbLog() {
     var stSel = '<div><label for="fbSt">Show</label><select id="fbSt" onchange="FBF.st=this.value;fbLogDraw()">' +
       [['open', 'Open (not replied or closed)'], ['over', 'Overdue'], ['new', 'New'], ['all', 'All']].map(function (x) { return '<option value="' + x[0] + '"' + (FBF.st === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>';
-    $('fbBody').innerHTML = (FBH.cxoSet ? '' : '<p class="msg err">No Client Experience Officer is set yet (CONFIG POST_CXO, or tick the post in Admin → Roles &amp; access). New entries are not being forwarded for the official log.</p>') +
+    $('fbBody').innerHTML = (FBH.cxoSet ? '' : '<p class="msg err">No Client Experience Officer is set yet (CONFIG POST_CXO, or tick the post in Staff Hub → Admin → Roles &amp; access). New entries are not being forwarded for the official log.</p>') +
       '<p class="sub" style="margin:0 0 8px">Radiology\'s working copy. The official log is kept by the Client Experience Officer (HO 06); each entry is emailed to them in full when it comes in.</p>' +
       fbRange(stSel) + '<div class="meta"><span id="fbCount">Loading…</span><button class="link" onclick="fbLog()">↻ Refresh</button></div><div id="fbList"></div>';
     run('fbLogList', token, FBF.from, FBF.to).then(function (r) {
@@ -6118,6 +6150,8 @@
         $('dtStatus').innerHTML = r.statuses.filter(function (s) { return s !== 'Resolved'; }).map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('');
         $('dtMachines').innerHTML = r.machines.map(function (m) { return '<option value="' + esc(m) + '">'; }).join('');
         $('dtStart').value = dtLocalInput();
+        $('dtEngNote').classList.toggle('hidden', !!r.engSet);
+        $('dtStatus').onchange = function () { $('dtJoPri').value = this.value === 'Down' ? 'Urgent' : 'High'; }; $('dtStatus').onchange();
       }
       if (quiet === true || seq !== DTSEQ) return;
       list.innerHTML = '';
@@ -6132,7 +6166,7 @@
     if (!$('dtImpact').value.trim()) { $('dtImpact').focus(); return setMsg('dtMsg', 'Tell staff what this means for them.'); }
     b.disabled = true;
     run('dtReport', token, { modality: $('dtMod').value, machine: $('dtMachine').value, status: $('dtStatus').value, started: $('dtStart').value,
-      expected: $('dtExpected').value, impact: $('dtImpact').value, cause: $('dtCause').value, note: $('dtNote').value }).then(function (r) {
+      expected: $('dtExpected').value, impact: $('dtImpact').value, cause: $('dtCause').value, note: $('dtNote').value, jobOrder: $('dtJo').checked, joPriority: $('dtJoPri').value }).then(function (r) {
       b.disabled = false; if (r.expired) return expired();
       setMsg('dtMsg', r.msg, r.ok);
       if (r.ok) { ['dtMachine', 'dtExpected', 'dtImpact', 'dtCause', 'dtNote'].forEach(function (id) { $(id).value = ''; }); $('dtStart').value = dtLocalInput(); loadDt(); loadOnDuty(true); }
@@ -6145,6 +6179,7 @@
       ' · since ' + esc(dtWhen(o.started)) + (res ? ' · back ' + esc(dtWhen(o.resolved)) : o.expected ? ' · expected back ' + esc(dtWhen(o.expected)) : '') + '</div></span>' +
       '<span class="pill ' + dtCls(res ? 'Resolved' : o.status) + '">' + esc(res ? 'Resolved' : o.status) + '</span></summary>' +
       '<div class="kv"><b>What it means for staff</b>' + esc(o.impact) + '</div>' + (o.cause ? '<div class="kv"><b>Cause</b>' + esc(o.cause) + '</div>' : '') +
+      (o.jo ? joBlock(o.jo, 'rad') : '') +
       '<div class="sec">Updates</div><div class="hist">' + (o.updates || []).map(function (u) {
         return '<div><b>' + esc(dtWhen(u.at)) + '</b> · ' + esc(u.status) + (u.expected ? ' · expected back ' + esc(dtWhen(u.expected)) : '') + ' · ' + esc(u.user) + '<br>' + esc(u.note) + '</div>';
       }).join('') + '</div>' +
@@ -6158,6 +6193,7 @@
     var q = function (s) { return el.querySelector(s); };
     var sync = function () { var r = q('[data-s]').value === 'Resolved'; q('[data-res]').classList.toggle('hidden', !r); q('[data-exp]').classList.toggle('hidden', r); q('[data-go]').textContent = r ? '✓ Mark back in service' : 'Post update'; };
     q('[data-s]').onchange = sync; sync();
+    if (o.jo) joWire(el, o.jo, function () { loadDt(); loadOnDuty(true); });
     q('[data-go]').onclick = function () {
       var b = this, m = q('[data-m]'); m.textContent = '';
       if (!q('[data-n]').value.trim()) { m.textContent = 'Say what is being done.'; m.className = 'msg err'; return; }
@@ -6170,7 +6206,99 @@
     };
     return el;
   }
+  /* ---------- 🛠 job orders (v104): shown with the downtime (radiology) and in Requests → 🛠 Job orders (Engineering) ---------- */
+  var JOSEQ = 0;
+  function joPill(st) { return st === 'Cleared' ? 'Closed' : st === 'Fixed' ? 'rMedium' : st === 'Cancelled' ? 'Closed' : st === 'Requested' ? 'Overdue' : 'Inreview'; }
+  function joBlock(j, side) {
+    var open = ['Cleared', 'Cancelled'].indexOf(j.status) === -1, eng = side === 'eng';
+    var acts = '';
+    if (open && eng) acts = (j.status === 'Requested' ? '<button class="btn" type="button" data-jo="ack">✓ Received</button>' : '') +
+      '<input type="text" data-jn maxlength="500" placeholder="Update (what is being done)…"><button class="btn alt" type="button" data-jo="progress">Post update</button>' +
+      '<label>Work done (when finished)</label><input type="text" data-jw maxlength="800" placeholder="e.g. Replaced the power board, tested 10 exposures"><label>Parts / materials used</label><input type="text" data-jp maxlength="300">' +
+      '<button class="btn" type="button" data-jo="fixed">✓ Finished</button>';
+    if (open && !eng) acts = (j.status === 'Fixed' ? '<div class="incbox"><b>✅ Engineering finished the repair.</b> Check the machine, then clear it for service – or send it back if it is not fixed.</div>' +
+      '<input type="text" data-jn maxlength="500" placeholder="Remarks (required to send back)"><button class="btn" type="button" data-jo="clear">✓ Clear for service</button><button class="btn alt" type="button" data-jo="back">Not fixed – send back</button>' : '') +
+      '<details class="info" style="margin-top:6px"><summary>Cancel the job order</summary><input type="text" data-jc maxlength="500" placeholder="Reason"><button class="btn alt" type="button" data-jo="cancel">Cancel job order</button></details>';
+    return '<div class="sec">🛠 Job order ' + esc(j.no) + ' <span class="pill ' + joPill(j.status) + '">' + esc(j.status) + '</span></div>' +
+      '<div class="kv"><b>Equipment · priority</b>' + esc(j.modality + (j.machine ? ' – ' + j.machine : '')) + ' · ' + esc(j.priority) + '</div>' +
+      '<div class="kv"><b>Problem</b>' + esc(j.problem || '—') + '</div>' +
+      (j.engName ? '<div class="kv"><b>Engineering</b>' + esc(j.engName) + (j.ackAt ? ' · received ' + esc(dtWhen(j.ackAt)) : '') + '</div>' : '') +
+      (j.work ? '<div class="kv"><b>Work done</b>' + esc(j.work) + (j.parts ? ' · parts: ' + esc(j.parts) : '') + (j.fixedAt ? ' · ' + esc(dtWhen(j.fixedAt)) : '') + '</div>' : '') +
+      (j.clearedAt ? '<div class="kv"><b>Cleared for service</b>' + esc(j.clearedBy) + ' · ' + esc(dtWhen(j.clearedAt)) + (j.clearNote ? ' · ' + esc(j.clearNote) : '') + '</div>' : '') +
+      '<details class="info"><summary>Job order history (' + (j.log || []).length + ')</summary><div class="hist">' + (j.log || []).slice().reverse().map(function (x) { return '<div><b>' + esc(dtWhen(x.at)) + '</b> · ' + esc(x.by) + '<br>' + esc(x.what) + '</div>'; }).join('') + '</div></details>' +
+      '<div class="row2" data-joacts>' + acts + '<button class="btn alt" type="button" data-jo="print">🖨 Print job order</button></div><div class="msg" data-jm></div>';
+  }
+  function joWire(el, j, after) {
+    Array.prototype.forEach.call(el.querySelectorAll('[data-jo]'), function (b) {
+      b.onclick = function (e) {
+        e.preventDefault(); var act = b.getAttribute('data-jo'), m = el.querySelector('[data-jm]'), v = function (s) { var x = el.querySelector(s); return x ? x.value : ''; };
+        if (act === 'print') return run('joPrint', token, j.no).then(function (r) { if (!r.ok) { m.textContent = r.msg; m.className = 'msg err'; return; } var w = window.open('', '_blank'); if (!w) { m.textContent = 'Allow pop-ups to print.'; m.className = 'msg err'; return; } w.document.write(r.html); w.document.close(); setTimeout(function () { try { w.print(); } catch (x) {} }, 300); });
+        var d = { note: act === 'cancel' ? v('[data-jc]') : v('[data-jn]'), work: v('[data-jw]'), parts: v('[data-jp]') };
+        b.disabled = true; m.textContent = '';
+        run('joAct', token, j.no, act, d).then(function (r) {
+          b.disabled = false; if (r.expired) return expired();
+          m.textContent = r.msg; m.className = 'msg ' + (r.ok ? 'ok' : 'err');
+          if (r.ok) setTimeout(after, 700);
+        }).catch(function () { b.disabled = false; m.textContent = 'Something went wrong. Please try again.'; m.className = 'msg err'; });
+      };
+    });
+  }
+  function setJoBadge(n) { var b = $('joBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+  function loadJo() {
+    var seq = ++JOSEQ, list = $('joList'); list.innerHTML = '<p class="sub" style="margin-top:12px">Loading…</p>';
+    run('joList', token, $('joFilter').value).then(function (r) {
+      if (r.expired) return expired(); if (seq !== JOSEQ) return;
+      if (!r.ok) { list.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      setJoBadge(r.items.filter(function (j) { return ['Requested', 'Acknowledged', 'In progress'].indexOf(j.status) !== -1; }).length);
+      list.innerHTML = r.items.length ? '' : '<p class="sub" style="margin-top:12px">No job orders. 🎉</p>';
+      r.items.forEach(function (j) {
+        var el = document.createElement('details'); el.className = 'req prq'; if (j.status === 'Requested') el.open = true;
+        el.innerHTML = '<summary><span><b>' + esc(j.no) + ' · ' + esc(j.modality + (j.machine ? ' – ' + j.machine : '')) + '</b><div class="d">' + esc(j.priority) + ' · requested ' + esc(dtWhen(j.created)) + ' by ' + esc(j.reqName) + '</div></span><span class="pill ' + joPill(j.status) + '">' + esc(j.status) + '</span></summary>' + joBlock(j, 'eng');
+        joWire(el, j, loadJo); list.appendChild(el);
+      });
+    }).catch(function (e) { list.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
   /* ================= /MACHINE DOWNTIME ================= */
+
+  /* ================= 📌 MY TASKS (v104) ================= */
+  var TASKX = 0, TASKS = null;   // TASKX = My-tasks items that have no badge of their own in the hub
+  /** the same counts as the server's list, straight from the startup info (for the badge before the tab is opened) */
+  function taskCount(r) {
+    var b = r.badges || {}, n = 0;
+    if (r.capa) n += b.capa || 0;
+    n += (r.ctQueue ? b.ctr || 0 : 0) + (b.peer || 0) + (b.rp || 0) + (b.ex || 0) + (b.admin || 0) + (b.docs || 0) + (r.dt ? b.dt || 0 : 0);
+    if (r.jo) n += (r.jo.toClear || 0) + (r.jo.engOpen || 0);
+    return n;   // leaves, grievances, QMS and feedback already count through their own badges
+  }
+  function tasksOpen(force) {
+    var box = $('taskBody'); if (!box) return;
+    if (TASKS && !force && Date.now() - TASKS.at < 60000) return tasksDraw(TASKS);
+    box.innerHTML = '<p class="sub">Loading…</p>';
+    run('hubTasks', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { box.innerHTML = '<p class="sub err">' + esc(r.msg || 'Could not load.') + '</p>'; return; }
+      TASKS = r; tasksDraw(r);
+    }).catch(function (e) { box.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function tasksDraw(r) {
+    var box = $('taskBody');
+    TASKX = r.items.filter(function (x) { return ['xr', 'crit', 'lv', 'grv', 'qms', 'fb'].indexOf(x.key) === -1; }).reduce(function (a, x) { return a + x.n; }, 0); hubBadge();
+    box.innerHTML = r.items.length ? r.items.map(function (x, k) {
+      return '<div class="req"><div class="rh"><b>' + x.icon + ' ' + esc(x.title) + '</b><span class="badge" style="position:static">' + x.n + '</span></div>' +
+        (x.detail ? '<div class="d">' + esc(x.detail) + '</div>' : '') + '<button class="btn alt" type="button" style="width:auto" onclick="taskGo(' + k + ')">Open</button></div>';
+    }).join('') : '<p class="sub">Nothing waiting for you. 🎉</p>';
+  }
+  function taskGo(k) {
+    var x = TASKS && TASKS.items[k]; if (!x) return; var o = x.open || {};
+    if (o.tab === 'pacs') return openPacs();
+    if (o.qmv) { QMV = o.qmv; }
+    if (o.filter && $('cxFilter')) { var f = $('cxFilter'); if (![].some.call(f.options, function (op) { return op.value === o.filter; })) f.insertAdjacentHTML('beforeend', '<option value="' + esc(o.filter) + '">' + esc(o.filter) + '</option>'); f.value = o.filter; }
+    tabGo(o.tab);
+    if (o.view) { if (curView === o.view) schedView(o.view); schedView(o.view); }
+    if (o.tab === 'qms' && QMM) qmsShow(QMV);
+    if (o.tab === 'viewer') window.scrollTo(0, 0);
+  }
+  /* ================= /MY TASKS ================= */
 
   /* ================= ON-DUTY MINI CALENDAR ================= */
   var ODCAL = { y: 0, m: 0 };
