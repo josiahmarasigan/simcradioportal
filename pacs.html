@@ -490,6 +490,9 @@
   .xrpriors .pr { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
   .xrpriors .pr button { width:auto; margin:0; padding:5px 10px; border:1px solid #b45309; border-radius:999px; background:var(--card); color:var(--ink); font:inherit; font-size:13px; cursor:pointer; }
   .xrpriors .pr button.on { background:#b45309; color:#fff; }
+  .xrpriors .pr.cmpr button { border-color:#2563eb; } .xrpriors .pr.cmpr button.on { background:#2563eb; color:#fff; } .xrpriors .pr.cmpr button.oth { font-weight:700; }
+  .xside { font-weight:700; } .xside0 { color:#b45309; } .xsidesel { width:auto; display:inline-block; margin:0 0 0 6px; padding:3px 6px; font-size:13px; }
+  .xrpbar button.on { background:#2563eb; color:#fff; } #xrv.cmp.swap .xrprior { order:-1; border-left:0; border-right:3px solid #e9c46a; }
   .xrside { width:min(440px,40vw); overflow:auto; padding:12px 14px 24px; border-left:1px solid var(--line); background:var(--card); }
   .xrside textarea { font-size:15px; line-height:1.45; }
   .xrinfo { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-size:13.5px; }
@@ -814,7 +817,7 @@
             <div><label>ID no. (hospital no.)</label><input type="text" id="xrHosp" maxlength="40" autocomplete="off"></div>
             <div id="xrLocWrap"><label>Location</label><select id="xrLoc" onchange="xrLocChanged()"></select></div>
             <div class="xrw2"><label>Address</label><input type="text" id="xrAddr" maxlength="200" autocomplete="off" autocapitalize="characters" placeholder="e.g. San Benito, Surigao del Norte"></div>
-            <div><label>Examination requested *</label><select id="xrExam" onchange="$('xrExamOther').classList.toggle('hidden', this.value !== 'Other'); xrG0Head()"></select><input type="text" id="xrExamOther" class="hidden" maxlength="100" placeholder="Which exam? e.g. Chest AP supine"></div>
+            <div><label>Examination requested *</label><select id="xrExam" onchange="$('xrExamOther').classList.toggle('hidden', this.value !== 'Other'); xrG0Head(); xrSideShow()"></select><input type="text" id="xrExamOther" class="hidden" maxlength="100" placeholder="Which exam? e.g. Chest AP supine" oninput="xrSideShow()"><div id="xrSideRow" class="hidden" style="margin-top:6px"><label style="display:inline">Side *</label><select id="xrLat" onchange="xrFormSave()" style="width:auto;display:inline-block;margin-left:6px"><option value="">Choose…</option><option value="R">Right</option><option value="L">Left</option><option value="B">Both</option></select></div></div>
             <div><label>Requesting physician</label><input type="text" id="xrPhys" maxlength="100" placeholder="e.g. Dr. Aguirre"></div>
             <div><label>Chief complaint</label><input type="text" id="xrClin" maxlength="300" placeholder="e.g. loss of consciousness"></div>
             <div><label>Note for the radiologist <span class="sub">(optional · radiologist only, never printed)</span></label><textarea id="xrTechNote" rows="2" maxlength="500" placeholder="e.g. Could not stand – AP supine; restless child, some motion; marker on left"></textarea></div>
@@ -1048,7 +1051,7 @@
       </div>
       <div class="xrprior hidden" id="xrPrior">
         <div class="xrpbar"><b id="xrPTitle"></b><span class="xrstrip" id="xrPStrip"></span>
-          <button type="button" id="xrPInv" onclick="xpInvert()">Invert</button><button type="button" onclick="xpFit()">Fit</button>
+          <button type="button" id="xrPInv" onclick="xpInvert()">Invert</button><button type="button" onclick="xpFit()">Fit</button><button type="button" id="xrPMir" onclick="xpMirror()" title="Flip left–right, so the other side lines up as a mirror image">⇋ Mirror</button><button type="button" id="xrPSwap" onclick="xpSwap()" title="Swap which study is on the left">⇄ Swap</button><button type="button" id="xrPLink" onclick="xpLink()" title="Zoom and pan both images together">🔗 Link</button>
           <button type="button" id="xrPRpt" onclick="xpReport()">📄 Report</button><button type="button" onclick="xpInsert()">＋ Comparison line</button><button type="button" onclick="xpClose()" title="Close the prior">✕</button></div>
         <div class="xrpstage" id="xrPStage"><img id="xrPImg" alt="" draggable="false"><div id="xrPMsg" class="xrsmsg hidden"></div></div>
       </div></div>
@@ -1349,12 +1352,21 @@
   /* ================= X-RAY MINI-PACS ================= */
   var XR_FILES = [], XR_BUSY = false, XR_ROLE = { tech: false, rad: false }, XRSEQ = 0;
   function xrConf() { return CONF.pacs || {}; }
+  /* ↔ v107: sides of paired body parts (CONFIG XR_PAIRED_EXAMS) */
+  var SIDE_LAB = { R: 'Right', L: 'Left', B: 'Both' };
+  function xrPairedOf(exam) {
+    var e = ' ' + String(exam || '').toLowerCase().replace(/[^a-z]+/g, ' ') + ' ';
+    return (xrConf().paired || []).filter(function (k) { return e.indexOf(' ' + k.replace(/[^a-z]+/g, ' ').trim() + ' ') !== -1; })[0] || '';
+  }
+  /** "Elbow · Right" (or "Elbow · side ?" for a paired exam without a side) */
+  function xrExSide(o) { return esc(o.exam) + (o.side ? ' · <b class="xside">' + SIDE_LAB[o.side] + '</b>' : (o.paired || xrPairedOf(o.exam) ? ' · <span class="xside0" title="Side not recorded">side ?</span>' : '')); }
+  function sideSelHtml(id, v, extra) { return '<select ' + (id ? 'id="' + id + '" ' : '') + 'class="xsidesel" aria-label="Side" ' + (extra || '') + '><option value="">Side…</option>' + ['R', 'L', 'B'].map(function (k) { return '<option value="' + k + '"' + (v === k ? ' selected' : '') + '>' + SIDE_LAB[k] + '</option>'; }).join('') + '</select>'; }
   var XR_META = null;   // from xrMeta: me, role, rads, onDuty
 
   /* ---- keep the tech's form and photos on this device until the upload has gone through ----
      fields → localStorage (xr_form), photos → IndexedDB (simc_pacs/files), unfinished study → localStorage (xr_pending).
      Everything is cleared after a successful upload; anything older than XR_KEEP_H hours is ignored. */
-  var XR_KEEP_H = 24, XR_FIELDS = ['xrLast', 'xrFirst', 'xrMid', 'xrDob', 'xrAge', 'xrCivil', 'xrHosp', 'xrLoc', 'xrAddr', 'xrExam', 'xrExamOther', 'xrPhys', 'xrClin', 'xrTechNote', 'xrAssign'];
+  var XR_KEEP_H = 24, XR_FIELDS = ['xrLast', 'xrFirst', 'xrMid', 'xrDob', 'xrAge', 'xrCivil', 'xrHosp', 'xrLoc', 'xrAddr', 'xrExam', 'xrExamOther', 'xrPhys', 'xrClin', 'xrTechNote', 'xrAssign', 'xrLat'];
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   var XR_DB = null;
@@ -1388,7 +1400,7 @@
     XR_FIELDS.forEach(function (id) { if (f[id] != null && $(id)) { $(id).value = f[id]; } });
     if (f.sex) xrSex(f.sex); xrPri3(f.pri || 'Routine'); $('xrGray').checked = f.gray !== false;
     $('xrExamOther').classList.toggle('hidden', $('xrExam').value !== 'Other'); $('xrAge').disabled = !!$('xrDob').value;
-    XR_EXAMS = Array.isArray(f.exams) ? f.exams.filter(function (e) { return e && e.k; }) : []; xrExamsDraw();
+    XR_EXAMS = Array.isArray(f.exams) ? f.exams.filter(function (e) { return e && e.k; }) : []; xrExamsDraw(); xrSideShow();
     return XR_FIELDS.some(function (id) { return id !== 'xrLoc' && id !== 'xrAssign' && f[id]; });
   }
   function xrFilesRestore() {
@@ -1422,7 +1434,7 @@
     if (XR_PENDING) return setMsg('xrMsg', 'Finish or "Start over" the unfinished upload first.');
     XR_FILES.forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); }); XR_FILES = []; xdbClear(); XR_EXAMS = []; xrExamsDraw(); xrDrawFiles();
     XR_FIELDS.forEach(function (id) { if (id !== 'xrLoc') $(id).value = ''; });
-    $('xrAge').disabled = false; $('xrExamOther').classList.add('hidden'); xrSex(''); xrPri3('Routine');
+    $('xrAge').disabled = false; $('xrExamOther').classList.add('hidden'); xrSex(''); xrPri3('Routine'); xrSideShow();
     lsSet('xr_form', null); xrFormSave(); setMsg('xrMsg', ''); $('xrLast').focus();
     $('xrNote').classList.add('hidden'); xrLocChanged();
   }
@@ -1486,7 +1498,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 93;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 94;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -1693,7 +1705,13 @@
     XR_EXAMS = XR_EXAMS.filter(function (e) { return e.k !== k; }); xrExamsDraw(); xrDrawFiles(); xrFormSave();
     if (moved) setMsg('xrMsg', moved + ' photo' + (moved === 1 ? '' : 's') + ' moved back to exam 1.', true);
   }
-  function xrExamSet(k, f, v) { XR_EXAMS.forEach(function (e) { if (e.k === k) e[f] = v; }); if (f === 'exam') { var o = $('xrGo_' + k); if (o) o.classList.toggle('hidden', v !== 'Other'); } xrFormSave(); xrG0Head(); }
+  function xrExamSet(k, f, v) {
+    XR_EXAMS.forEach(function (e) { if (e.k === k) e[f] = v; });
+    if (f === 'exam') { var o = $('xrGo_' + k); if (o) o.classList.toggle('hidden', v !== 'Other'); }
+    if (f === 'exam' || f === 'other') { var e1 = XR_EXAMS.filter(function (e) { return e.k === k; })[0], ss = $('xrGs_' + k); if (ss && e1) ss.classList.toggle('hidden', !xrPairedOf(xrExamName(e1.exam, e1.other))); }
+    xrFormSave(); xrG0Head();
+  }
+  function xrSideShow() { var ex = xrExamName($('xrExam').value, $('xrExamOther').value); $('xrSideRow').classList.toggle('hidden', !xrPairedOf(ex)); }
   function xrExamsDraw() {
     var box = $('xrMore'); if (!box) return;
     if ($('xrRepOn') && $('xrRepOn').checked) setTimeout(rrLogExams, 0);
@@ -1702,6 +1720,7 @@
       return '<div class="xrgrp" data-k="' + e.k + '"><div class="xrghead"><b>Exam ' + (n + 2) + '</b>' +
         '<select aria-label="Exam ' + (n + 2) + '" onchange="xrExamSet(' + e.k + ', \'exam\', this.value)"><option value="">Select exam…</option>' + opts.map(function (x) { return '<option' + (x === e.exam ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
         '<input type="text" id="xrGo_' + e.k + '" class="' + (e.exam === 'Other' ? '' : 'hidden') + '" maxlength="100" placeholder="Which exam?" value="' + esc(e.other || '') + '" oninput="xrExamSet(' + e.k + ', \'other\', this.value)">' +
+        '<span id="xrGs_' + e.k + '" class="' + (xrPairedOf(xrExamName(e.exam, e.other)) ? '' : 'hidden') + '">' + sideSelHtml('', e.side || '', 'onchange="xrExamSet(' + e.k + ', \'side\', this.value)"') + '</span>' +
         '<button type="button" class="x" title="Remove this exam (its photos go back to exam 1)" aria-label="Remove exam ' + (n + 2) + '" onclick="xrExamDel(' + e.k + ')">✕</button></div>' +
         '<div class="xrcam"><label class="btn xrcambtn">📷 Take photo<input type="file" accept="image/*" capture="environment" class="hidden" onchange="xrAddFiles(this.files, ' + e.k + '); this.value=\'\'"></label>' +
         '<label class="btn alt xrcambtn">🖼 Choose images<input type="file" accept="image/*,.jpg,.jpeg,.png" multiple class="hidden" onchange="xrAddFiles(this.files, ' + e.k + '); this.value=\'\'"></label></div>' +
@@ -1817,7 +1836,11 @@
     if (!XR_FILES.length) return setMsg('xrMsg', 'Add at least one image.');
     if (XR_FILES.some(function (x) { return x.state === 'proc' || x.ocr === 'run'; })) return setMsg('xrMsg', 'Images are still being prepared – one moment.');
     if (!$('xrPriv').checked) { $('xrPrivRow').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('xrMsg', 'Check every photo first: no patient name or ID may be readable. Then tick the 🔒 box above the button.'); }
-    var groups = [{ g: 0, exam: $('xrExam').value === 'Other' ? ($('xrExamOther').value || 'Other') : $('xrExam').value }].concat(XR_EXAMS.map(function (e) { return { g: e.k, exam: e.exam ? xrExamName(e.exam, e.other) : '' }; }));
+    var groups = [{ g: 0, exam: $('xrExam').value === 'Other' ? ($('xrExamOther').value || 'Other') : $('xrExam').value, side: $('xrLat').value }].concat(XR_EXAMS.map(function (e) { return { g: e.k, exam: e.exam ? xrExamName(e.exam, e.other) : '', side: e.side || '' }; }));
+    if (!XR_PENDING && !XR_ADDTO) for (var si = 0; si < groups.length; si++) if (groups[si].exam && xrPairedOf(groups[si].exam) && !groups[si].side) {
+      (si ? $('xrGs_' + groups[si].g) : $('xrSideRow')).scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return setMsg('xrMsg', 'Choose the side (Right, Left or Both) for ' + (groups.length > 1 ? 'exam ' + (si + 1) + ' (' + groups[si].exam + ')' : groups[si].exam) + '.');
+    }
     if (!XR_PENDING && !XR_ADDTO && groups.length > 1) {
       for (var gi = 0; gi < groups.length; gi++) {
         if (!groups[gi].exam) return setMsg('xrMsg', 'Choose the exam for exam ' + (gi + 1) + '.');
@@ -1826,13 +1849,13 @@
     }
     var d = { last: $('xrLast').value, first: $('xrFirst').value, middle: $('xrMid').value, dob: $('xrDob').value, age: $('xrAge').value,
       sex: $('xrSexBar').getAttribute('data-v') || '', hospNo: $('xrHosp').value, location: $('xrLoc').value, address: $('xrAddr').value, civil: $('xrCivil').value, exam: $('xrExam').value === 'Other' ? ($('xrExamOther').value || 'Other') : $('xrExam').value,
-      priority: $('xrPriBar').getAttribute('data-v') || 'Routine', physician: $('xrPhys').value, clinical: $('xrClin').value, techNote: $('xrTechNote').value, assignTo: $('xrAssign').value };
+      priority: $('xrPriBar').getAttribute('data-v') || 'Routine', physician: $('xrPhys').value, clinical: $('xrClin').value, techNote: $('xrTechNote').value, assignTo: $('xrAssign').value, side: $('xrLat').value };
     var addTo = !XR_PENDING && XR_ADDTO ? XR_ADDTO : null;
     if (!addTo && !XR_PENDING) { var rl = rrLogRead('xrRep'); if (rl.err) { $('xrRepHost').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('xrMsg', rl.err); } if (rl.list.length) d.reps = rl.list; }
     if (addTo && addTo.repeat) addTo.exp = $('xrAddN') ? Number($('xrAddN').value) || 1 : 0;
     XR_BUSY = true; b.disabled = true; b.textContent = 'Saving patient…';
     d.cv = PACS_VER;
-    if (!addTo && groups.length > 1) d.exams = groups.map(function (g) { return g.exam; });
+    if (!addTo && groups.length > 1) { d.exams = groups.map(function (g) { return g.exam; }); d.sides = groups.map(function (g) { return g.side; }); }
     var start = XR_PENDING ? Promise.resolve({ ok: true, acc: XR_PENDING.split(',')[0], accs: XR_PENDING.split(','), pending: true }) : addTo ? Promise.resolve({ ok: true, acc: addTo.acc, add: true }) : run('xrCreate', token, d);
     var accs = [];
     start.then(function (r) {
@@ -1878,7 +1901,7 @@
       XR_PENDING = null; lsSet('xr_pending', null);
       try { localStorage.setItem('xr_loc', $('xrLoc').value); } catch (e) {}
       XR_FILES.forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); }); XR_FILES = []; xrDrawFiles(); xdbClear();
-      ['xrLast', 'xrFirst', 'xrMid', 'xrDob', 'xrAge', 'xrHosp', 'xrClin', 'xrExamOther', 'xrAddr', 'xrCivil', 'xrAssign'].forEach(function (id) { $(id).value = ''; });
+      ['xrLast', 'xrFirst', 'xrMid', 'xrDob', 'xrAge', 'xrHosp', 'xrClin', 'xrExamOther', 'xrAddr', 'xrCivil', 'xrAssign', 'xrLat'].forEach(function (id) { $(id).value = ''; }); xrSideShow();
       $('xrAge').disabled = false; $('xrExam').value = ''; $('xrExamOther').classList.add('hidden'); xrSex(''); xrPri3('Routine');
       XR_EXAMS = []; xrExamsDraw(); rrLogReset('xrRep');
       lsSet('xr_form', null); xrFormSave(); xrPendingShow();
@@ -1900,7 +1923,7 @@
       list.innerHTML = '';
       r.items.forEach(function (o) {
         var el = document.createElement('div'); el.className = 'xrrow';
-        el.innerHTML = '<div class="xrl"><b>' + esc(o.name) + '</b> · ' + esc(o.age) + ' ' + esc(o.sex) + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + o.images + ' image' + (o.images === 1 ? '' : 's') +
+        el.innerHTML = '<div class="xrl"><b>' + esc(o.name) + '</b> · ' + esc(o.age) + ' ' + esc(o.sex) + '<div class="d">' + xrPri(o.priority) + xrExSide(o) + ' · ' + o.images + ' image' + (o.images === 1 ? '' : 's') +
           ' · ' + esc(o.acc) + ' · ' + esc(xrTime(o.created)) + ' · ' + esc(o.tech) + (o.readDate && o.status !== 'Final' && o.status !== 'Cancelled' ? ' · <span class="chipk">📅 read ' + esc(dayLabel(o.readDate)) + '</span>' : '') + (o.status === 'Final' ? ' · read by ' + esc(o.finalName) : (o.status !== 'Cancelled' ? ' · → ' + esc(o.assignedName || 'any radiologist') : '')) + (o.cancelReason ? ' · ' + esc(o.cancelReason) : '') + xrSibChip(o) + (o.techNoteCount ? ' · <span class="chipk" title="Notes for the radiologist">📝 ' + o.techNoteCount + ' note' + (o.techNoteCount === 1 ? '' : 's') + ' sent</span>' : '') + '</div></div>' + xrPill(o.status);
         var dbar = document.createElement('div'); dbar.className = 'xrbar'; dbar.innerHTML = pdViewBtnHtml('XR', o.acc) +
           (['Final', 'Cancelled', 'Amending'].indexOf(o.status) === -1 ? ' <button type="button" class="link" title="A note only the radiologist sees (positioning, patient behaviour …)">📝 Note for radiologist</button>' : '');
@@ -1963,10 +1986,13 @@
       });
       var row = document.createElement('div'); row.className = 'xrsplitrow';
       row.innerHTML = '<select aria-label="Exam of the new study"><option value="">Exam of the new study…</option>' + (xrConf().exams || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>' +
-        '<input type="text" class="hidden" maxlength="100" placeholder="Which exam?"><button type="button" class="btn" style="width:auto;margin:0">✂ Make new study</button><button type="button" class="link">Cancel</button>';
+        '<input type="text" class="hidden" maxlength="100" placeholder="Which exam?"><span class="spside hidden">New study ' + sideSelHtml('', '', 'data-s="new"') + '</span>' +
+        (xrPairedOf(o.exam) ? '<span class="spkeep">This study (' + esc(o.exam) + ') ' + sideSelHtml('', o.side === 'B' ? '' : (o.side || ''), 'data-s="keep"') + '</span>' : '') +
+        '<button type="button" class="btn" style="width:auto;margin:0">✂ Make new study</button><button type="button" class="link">Cancel</button>';
       box.appendChild(row);
       var sel = row.querySelector('select'), oth = row.querySelector('input'), go = row.querySelector('.btn');
-      sel.onchange = function () { oth.classList.toggle('hidden', sel.value !== 'Other'); };
+      var spSide = function () { row.querySelector('.spside').classList.toggle('hidden', !xrPairedOf(xrExamName(sel.value, oth.value))); };
+      sel.onchange = function () { oth.classList.toggle('hidden', sel.value !== 'Other'); spSide(); }; oth.oninput = spSide;
       row.querySelector('.link').onclick = function () { box.remove(); };
       go.onclick = function () {
         var chosen = ids.filter(function (id) { return pick[id]; }), ex = xrExamName(sel.value, oth.value);
@@ -1974,8 +2000,10 @@
         if (!chosen.length) { m.textContent = 'Tap the images that belong to the other exam.'; return; }
         if (chosen.length === ids.length) { m.textContent = 'Leave at least one image in this study.'; return; }
         if (!sel.value) { m.textContent = 'Choose the exam of the new study.'; return; }
+        var nside = row.querySelector('[data-s="new"]').value, ks = row.querySelector('[data-s="keep"]'), kside = ks ? ks.value : '';
+        if (xrPairedOf(ex) && !nside) { m.textContent = 'Choose the side of the new study.'; return; }
         go.disabled = true; go.textContent = 'Splitting…';
-        run('xrSplit', token, o.acc, chosen, ex).then(function (x) {
+        run('xrSplit', token, o.acc, chosen, ex, nside, kside).then(function (x) {
           if (x.expired) return expired();
           go.disabled = false; go.textContent = '✂ Make new study';
           if (!x.ok) { m.textContent = x.msg; return; }
@@ -2765,7 +2793,7 @@
       : o.status === 'To read' ? ' · → ' + (o.assignedTo === me ? '<b>you</b>' : esc(o.assignedName || 'anyone')) + ((o.repeat || []).some(function (x) { return x.state === 'Done'; }) ? ' · 🔁 repeat in' : '') + (o.clarify && o.clarify.answer ? ' · ❓ history answered' : '')
       : o.status === 'Repeat requested' ? (incCur(o.repeat) ? ' · 📭 back with ' : ' · 🔁 waiting for ') + esc(o.tech || 'the tech')
       : o.status === 'Info requested' ? ' · ❓ back with ' + esc(o.tech || 'the tech') + (o.clarify ? ' until ' + esc(clDue(o.clarify)) : '') : '';
-    el.innerHTML = '<div class="xrl"><b>' + esc(o.name) + '</b> · ' + esc(o.age) + ' ' + esc(o.sex) + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + o.images + ' img · ' + esc(o.location || '—') +
+    el.innerHTML = '<div class="xrl"><b>' + esc(o.name) + '</b> · ' + esc(o.age) + ' ' + esc(o.sex) + '<div class="d">' + xrPri(o.priority) + xrExSide(o) + ' · ' + o.images + ' img · ' + esc(o.location || '—') +
       ' · ' + esc(xrTime(o.created)) + (o.finalAt ? ' · final ' + esc(xrTime(o.finalAt)) + ' by ' + esc(o.finalName) + (o.version > 1 ? ' (amended)' : '') : '') + (o.critical ? ' · <span class="err">critical</span>' : '') +
       (o.status !== 'Cancelled' ? tatOf(o, 'XR') : '') + (o.readDate ? ' <span class="chipk">OPD · ' + esc(dayLabel(o.readDate)) + '</span>' : '') + (o.outWait ? ' <span class="chipk" title="Outside OPD case: read only in OPD slots SIMC leaves unused">🏥 ' + esc(o.site || 'Outside') + ' OPD · after ' + esc(o.outWait) + ' if a slot is free</span>' : '') + (o.techNoteCount ? ' <span class="chipk" title="Technologist note">📝</span>' : '') + xrSibChip(o) + '</div></div>' +
       '<span class="pill wkXR">X-ray</span>' + xrPill(o.status, o) + edPill(o.ed) + '<span class="sub" style="margin:0">' + who + '</span>' + (o.images ? '<span class="xrdl" role="button" tabindex="0" title="Download the images">⬇ Download</span>' : '');
@@ -2975,7 +3003,7 @@
   function xrDrawStudy() {
     var o = XS, p = o.patient || {}, ed = o.canEdit, em = !!o.edMode;
     $('xrHead').innerHTML = '<button class="xrback" onclick="xrClose()">' + (em ? '← Edit reports' : '← Worklist') + '</button>' +
-      '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age) + ' ' + esc(o.sex) + ' · ' + esc(o.exam) + ' · ' + esc(o.acc) + '</span></div>' + xrPri(o.priority) + xrPill(o.status, o) +
+      '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age) + ' ' + esc(o.sex) + ' · ' + xrExSide(o) + ' · ' + esc(o.acc) + '</span>' + (o.paired && o.status !== 'Cancelled' && XR_ROLE && (XR_ROLE.rad || XR_ROLE.tech || XR_ROLE.admin) ? sideSelHtml('xrHSide', o.side || '', 'title="Set or correct the side" onchange="xrSideSet(this.value)"') : '') + '</div>' + xrPri(o.priority) + xrPill(o.status, o) +
       (typeof o.left === 'number' ? '<span class="xrleft">' + (o.left ? o.left + ' more to read' : 'last one') + '</span>' : '') +
       (o.imageIds && o.imageIds.length ? '<button class="xrskip" onclick="dlStudy(\'xr\', XS.acc)" title="Download the images">⬇ Download</button>' : '') +
       (ed && !em && o.status === 'Reading' ? '<button class="xrskip" onclick="xrSkip()" title="Leave this one for later and open the next">Skip ▶</button>' : '') + tfBtn('XR', o.acc, o) + popBtn() + hkBtn();
@@ -3067,11 +3095,11 @@
     XP.list = []; var box = $('xrPriors'); if (!box) return;
     run('xrPriors', token, o.acc).then(function (r) {
       if (!XS || XS.acc !== o.acc || !r.ok) return;
-      XP.list = r.items;
-      if (!r.items.length) { box.classList.add('hidden'); return; }
-      box.innerHTML = '🕘 <b>' + r.items.length + ' prior X-ray' + (r.items.length === 1 ? '' : 's') + '</b> of this patient – tap to compare side by side' +
-        '<div class="pr">' + r.items.map(function (p, k) { return '<button type="button" data-k="' + k + '" onclick="xpOpen(' + k + ')">' + esc(p.exam) + ' · ' + esc(p.dateLabel) + (p.status === 'Final' ? ' ✓' : '') + '</button>'; }).join('') + '</div>';
+      XP.list = xpMerge(r);
+      if (!XP.list.length) { box.classList.add('hidden'); return; }
+      box.innerHTML = xpStripHtml(r);
       box.classList.remove('hidden');
+      if (!r.items.length) return;
       // empty report: start it with the comparison line (most recent prior); the radiologist can edit or delete it
       if (o.canEdit && !xrCmpOf($('xrF').value) && !rtPlainLines($('xrF').value).join('').trim()) {
         var line = xrCmpText([r.items[0]]), rich = XR_META && XR_META.rich;
@@ -3080,12 +3108,49 @@
       }
     }).catch(function () {});
   }
+  /** v107: XP.list = the priors, then the ↔ compare studies not already among them (the same list in the pop-out window, so the indexes match) */
+  function xpMerge(r) {
+    var list = (r.items || []).slice(), at = {}; list.forEach(function (p, k) { at[p.acc] = k; });
+    (r.compare || []).forEach(function (c) { if (at[c.acc] !== undefined) { var p = list[at[c.acc]]; p.cmp = true; p.other = c.other; p.sameVisit = c.sameVisit; p.side = c.side; p.unknown = c.unknown; p.cmpRank = c; } else { at[c.acc] = list.length; list.push(c); } });
+    return list;
+  }
+  function xpCmpLabel(p) { return (p.side ? SIDE_LAB[p.side] + ' ' : '') + p.exam.replace(/^(right|left)\s+/i, '') + (p.unknown ? ' · side not recorded' : '') + ' · ' + (p.sameVisit ? 'same visit' : p.dateLabel) + (p.status === 'Final' ? ' ✓' : ''); }
+  function xpStripHtml(r) {
+    var h = '', cmp = [];
+    XP.list.forEach(function (p, k) { if (p.cmp) cmp.push({ p: p, k: k }); });
+    var rank = function (p) { return (r.compare || []).map(function (c) { return c.acc; }).indexOf(p.acc); };
+    cmp.sort(function (a, b) { return rank(a.p) - rank(b.p); });
+    if (cmp.length) h += '↔ <b>Compare</b> – ' + esc((SIDE_LAB[r.side] ? SIDE_LAB[r.side] + ' ' : '') + (XS ? XS.exam : '')) + ' with' + (cmp.some(function (x) { return x.p.other; }) ? ' the other side:' : ':') +
+      '<div class="pr cmpr">' + cmp.map(function (x) { return '<button type="button" data-k="' + x.k + '" class="' + (x.p.other ? 'oth' : '') + '" onclick="xpOpen(' + x.k + ')" title="' + (x.p.other ? 'Other side' : x.p.sameSide ? 'Same side' : 'Side not recorded') + '">' + (x.p.other ? '↔ ' : '') + esc(xpCmpLabel(x.p)) + '</button>'; }).join('') + '</div>';
+    var pri = (r.items || []).length;
+    if (pri) h += (cmp.length ? '<div style="margin-top:8px"></div>' : '') + '🕘 <b>' + pri + ' prior X-ray' + (pri === 1 ? '' : 's') + '</b> of this patient – tap to compare side by side' +
+      '<div class="pr">' + r.items.map(function (p, k) { return '<button type="button" data-k="' + k + '" onclick="xpOpen(' + k + ')">' + esc(p.exam) + (p.side ? ' · ' + SIDE_LAB[p.side] : '') + ' · ' + esc(p.dateLabel) + (p.status === 'Final' ? ' ✓' : '') + '</button>'; }).join('') + '</div>';
+    return h;
+  }
+  /** O hotkey / button: the other side (or the first compare study) */
+  function xpOther() {
+    if (XP.cur && XP.cur.cmp) return xpClose();
+    var k = -1; (XP.list || []).forEach(function (p, i) { if (k === -1 && p.cmp && p.other) k = i; });
+    if (k === -1) (XP.list || []).forEach(function (p, i) { if (k === -1 && p.cmp) k = i; });
+    if (k === -1) return xrToast(XS && (XS.paired || xrPairedOf(XS.exam)) ? 'No other ' + XS.exam.toLowerCase() + ' X-ray of this patient.' : 'Compare with the other side works for paired body parts (elbow, knee …).');
+    return POP.isPop ? popPrior(k) : xpOpen(k);
+  }
+  /** set / correct the side from the reading view header */
+  function xrSideSet(v) {
+    if (!XS || !v) return; var acc = XS.acc;
+    run('xrSetSide', token, acc, v).then(function (r) {
+      if (r.expired) return expired();
+      xrToast(r.msg || (r.ok ? 'Saved.' : 'Could not save.'));
+      if (r.ok && XS && XS.acc === acc) { XS.side = r.side; var sp = document.querySelector('#xrHead .xrpt span'); if (sp) sp.innerHTML = esc(XS.age) + ' ' + esc(XS.sex) + ' · ' + xrExSide(XS) + ' · ' + esc(XS.acc); xpClose(true); xrPriorsLoad(XS); }
+    }).catch(function (e) { xrToast((e && e.message) || 'Could not save.'); });
+  }
   function xpOpen(k) {
     if (POP.on && !POP.isPop) { popSend({ t: 'prior', k: k }); Array.prototype.forEach.call(document.querySelectorAll('#xrPriors .pr button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-k') === k); }); return; }
     var p = XP.list[k]; if (!p) return;
     XP.cur = p; XP.i = 0;
     Array.prototype.forEach.call(document.querySelectorAll('#xrPriors .pr button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-k') === k); });
-    $('xrPTitle').textContent = 'PRIOR · ' + p.exam + ' · ' + p.dateLabel + (p.status === 'Final' ? '' : ' · ' + p.status);
+    $('xrPTitle').textContent = (p.cmp ? (p.other ? '↔ OTHER SIDE · ' : '↔ COMPARE · ') + (p.side ? SIDE_LAB[p.side].toUpperCase() + ' · ' : p.unknown ? 'SIDE ? · ' : '') : 'PRIOR · ') + p.exam + ' · ' + (p.sameVisit ? 'same visit' : p.dateLabel) + (p.status === 'Final' ? '' : ' · ' + p.status);
+    XP.mir = false; $('xrPMir').classList.remove('on');
     $('xrPRpt').classList.toggle('hidden', !(p.reportName && p.status === 'Final'));
     $('xrPStrip').innerHTML = p.imageIds.length > 1 ? p.imageIds.map(function (id, i) { return '<button type="button" data-i="' + i + '" onclick="xpShow(' + i + ')">' + (i + 1) + '</button>'; }).join('') : '';
     var was = $('xrPrior').classList.contains('hidden');
@@ -3109,7 +3174,23 @@
     }).catch(function (e) { msg.textContent = (e && e.message) || 'Could not load the prior.'; });
   }
   function xpRefit() { setTimeout(function () { window.dispatchEvent(new Event('resize')); try { xvTool('fit'); } catch (e) {} if (XP.cur) xpFit(); }, 30); }
-  function xpApply() { var img = $('xrPImg'); img.style.transform = 'translate(' + XP.x + 'px,' + XP.y + 'px) scale(' + XP.z + ')'; img.style.filter = XP.inv ? 'invert(1)' : ''; }
+  function xpApply() { var img = $('xrPImg'), w = (img.naturalWidth || 0) * XP.z; img.style.transform = XP.mir ? 'translate(' + (XP.x + w) + 'px,' + XP.y + 'px) scale(' + (-XP.z) + ',' + XP.z + ')' : 'translate(' + XP.x + 'px,' + XP.y + 'px) scale(' + XP.z + ')'; img.style.filter = XP.inv ? 'invert(1)' : ''; }
+  function xpMirror() { XP.mir = !XP.mir; $('xrPMir').classList.toggle('on', XP.mir); xpApply(); if (XP.link) xpSync(); }
+  function xpSwap() { var on = !$('xrv').classList.contains('swap'); $('xrv').classList.toggle('swap', on); $('xrPSwap').classList.toggle('on', on); xpRefit(); }
+  function xpLink() { XP.link = !XP.link; $('xrPLink').classList.toggle('on', XP.link); if (XP.link) xpSync(); else xpFit(); xrToast(XP.link ? 'Zoom and pan move both images.' : 'Images move separately.'); }
+  /** 🔗 the compare image follows the main image: same zoom (relative to fit) and the same point in the middle (mirrored if one is flipped) */
+  function xpSync() {
+    if (!XP.link || !XP.cur || !XV || !XV.img) return;
+    var img = $('xrPImg'), w = img.naturalWidth, h = img.naturalHeight; if (!w) return;
+    var rot = XV.rot % 180 !== 0, mw = rot ? XV.img.height : XV.img.width, mh = rot ? XV.img.width : XV.img.height;
+    var fitM = Math.min(XV.cv.width / mw, XV.cv.height / mh) * 0.98, rel = XV.s / fitM;
+    var st = $('xrPStage').getBoundingClientRect(), fitP = Math.min(st.width / w, st.height / h);
+    var ox = -XV.x / (XV.s * mw), oy = -XV.y / (XV.s * mh);   // which point of the main image is in the middle (fraction from its centre)
+    if (!!XV.flip !== !!XP.mir) ox = -ox;
+    XP.z = fitP * rel;
+    XP.x = st.width / 2 - (0.5 + ox) * w * XP.z; XP.y = st.height / 2 - (0.5 + oy) * h * XP.z;
+    xpApply();
+  }
   function xpFit() {
     var st = $('xrPStage').getBoundingClientRect(), img = $('xrPImg'), w = img.naturalWidth || 1, h = img.naturalHeight || 1;
     XP.z = Math.min(st.width / w, st.height / h); XP.x = (st.width - w * XP.z) / 2; XP.y = (st.height - h * XP.z) / 2; xpApply();
@@ -3132,7 +3213,7 @@
   }
   function xpClose(quiet) {
     var was = !$('xrPrior').classList.contains('hidden');
-    $('xrPrior').classList.add('hidden'); XP.cur = null;
+    $('xrPrior').classList.add('hidden'); XP.cur = null; XP.mir = false; XP.link = false; ['xrPMir', 'xrPLink', 'xrPSwap'].forEach(function (id) { var b = $(id); if (b) b.classList.remove('on'); }); $('xrv').classList.remove('swap');
     if (XP.url) { URL.revokeObjectURL(XP.url); XP.url = ''; } $('xrPImg').removeAttribute('src');
     Array.prototype.forEach.call(document.querySelectorAll('#xrPriors .pr button'), function (b) { b.classList.remove('on'); });
     $('xrv').classList.remove('cmp');
@@ -3556,6 +3637,7 @@
     xvOver();
     $('xrZoom').textContent = Math.round(XV.s * 100 / (window.devicePixelRatio || 1)) + '%';
     if (GRID.link && !GRID.linking) vpLink();
+    if (XP.link && XP.cur && XV === VPS[0]) xpSync();
   }
   function xvFilter() {   // CSS filters work on every browser (incl. Safari)
     XV.cv.style.filter = 'brightness(' + (XV.b / 100) + ') contrast(' + (XV.c / 100) + ')' + (XV.inv ? ' invert(1)' : '');
@@ -5772,16 +5854,17 @@
     if (m.t === 'xr') {
       popUsStop(); popShowXr(true);
       var o = m.study; XS = Object.assign({}, o, { canEdit: false, cur: 0 });
-      $('xrHead').innerHTML = '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age || '') + ' ' + esc(o.sex || '') + ' · ' + esc(o.exam) + ' · ' + esc(o.acc) + '</span></div>' + xrPri(o.priority) + '<span class="poppri" id="popPri"></span>' + hkBtn();
+      $('xrHead').innerHTML = '<div class="xrpt"><b>' + esc(o.name) + '</b> <span>' + esc(o.age || '') + ' ' + esc(o.sex || '') + ' · ' + xrExSide(o) + ' · ' + esc(o.acc) + '</span></div>' + xrPri(o.priority) + '<span class="poppri" id="popPri"></span>' + hkBtn();
       var rf = xrRepeatFrom(o);
       $('xrStrip').innerHTML = o.imageIds.length > 1 ? o.imageIds.map(function (id, i) { return '<button type="button" data-i="' + i + '" onclick="xrShowImage(' + i + ')">' + (i + 1) + (rf > -1 && i >= rf ? ' 🔁' : '') + '</button>'; }).join('') : '';
       xvInit(); xpClose(true); xrShowImage(0);
       XS.imageIds.slice(1).forEach(function (id) { xrGetImg(id).catch(function () {}); });
       XP.list = [];
       run('xrPriors', token, o.acc).then(function (r) {
-        if (!XS || XS.acc !== o.acc || !r.ok || !r.items.length) return;
-        XP.list = r.items;
-        $('popPri').innerHTML = '🕘 Priors:' + r.items.map(function (p, k) { return '<button type="button" data-k="' + k + '" onclick="popPrior(' + k + ')">' + esc(p.exam) + ' · ' + esc(p.dateLabel) + '</button>'; }).join('');
+        if (!XS || XS.acc !== o.acc || !r.ok) return;
+        XP.list = xpMerge(r); if (!XP.list.length) return;
+        $('popPri').innerHTML = (r.items.length ? '🕘 Priors:' + r.items.map(function (p, k) { return '<button type="button" data-k="' + k + '" onclick="popPrior(' + k + ')">' + esc(p.exam) + ' · ' + esc(p.dateLabel) + '</button>'; }).join('') : '') +
+          XP.list.map(function (p, k) { return p.cmp && k >= r.items.length ? '<button type="button" data-k="' + k + '" onclick="popPrior(' + k + ')">↔ ' + esc(xpCmpLabel(p)) + '</button>' : ''; }).join('');
       }).catch(function () {});
       return;
     }
@@ -5820,7 +5903,7 @@
     ['cobb', 'Image tools', '⦣ Cobb angle', 'B', 'img'], ['reset', 'Image tools', 'Reset the image', '0', 'img'],
     ['nextImg', 'Image extras', 'Next image', ']', 'img'], ['prevImg', 'Image extras', 'Previous image', '[', 'img'],
     ['wl1', 'Image extras', 'Brightness / contrast: standard', 'Shift+1', 'img'], ['wl2', 'Image extras', 'Brightness / contrast: more contrast', 'Shift+2', 'img'],
-    ['wl3', 'Image extras', 'Brightness / contrast: softer', 'Shift+3', 'img'], ['prior', 'Image extras', 'Compare with the latest prior (again: close)', 'P', 'img'],
+    ['wl3', 'Image extras', 'Brightness / contrast: softer', 'Shift+3', 'img'], ['prior', 'Image extras', 'Compare with the latest prior (again: close)', 'P', 'img'], ['other', 'Image extras', '↔ Compare with the other side (again: close)', 'O', 'img'],
     ['layout', 'Image extras', '▦ Next layout (1 image → 1 × 2 → 2 × 1 → …)', 'G', 'img'], ['layout1', 'Image extras', '▦ Back to one image', 'Shift+G', 'img'],
     ['gridLink', 'Image extras', '🔗 Link / unlink the images in the grid', 'L', 'img'],
     ['popout', 'Image extras', '⧉ Pop out images / bring back', 'M', 'rd'],
@@ -5935,6 +6018,7 @@
     if (/^img\d$/.test(id)) { var i = +id.slice(3) - 1; if (i < n) xrShowImage(i); return; }
     var WL = { wl1: [100, 100], wl2: [160, 100], wl3: [70, 110] };
     if (WL[id]) { XV.c = WL[id][0]; XV.b = WL[id][1]; xvFilter(); return xrToast(id === 'wl1' ? 'Standard' : id === 'wl2' ? 'More contrast' : 'Softer'); }
+    if (id === 'other') return xpOther();
     if (id === 'prior') { if (XP.cur) return xpClose(); if (XP.list && XP.list.length) return POP.isPop ? popPrior(0) : xpOpen(0); return xrToast('No prior X-ray of this patient.'); }
   }
   /* the ⌨ panel */
@@ -6043,6 +6127,7 @@
       $('pdLast').value = d.last || ''; $('pdFirst').value = d.first || ''; $('pdMiddle').value = d.middle || ''; $('pdHosp').value = d.hospNo || '';
       $('pdDob').value = d.dob || ''; $('pdAge').value = d.age || ''; pdAgeLock(); pdSeg('pdSex', d.sex || ''); pdSeg('pdPri', d.priority || 'Routine');
       var cv = $('pdCivil'); if (d.civil && !Array.prototype.some.call(cv.options, function (o) { return o.value === d.civil; })) cv.insertAdjacentHTML('beforeend', '<option>' + esc(d.civil) + '</option>'); cv.value = d.civil || '';
+      $('pdSideW').classList.toggle('hidden', !r.paired); $('pdSide').value = r.side || '';
       $('pdAddr').value = d.address || ''; $('pdLoc').value = d.location || ''; $('pdLoc').disabled = !!r.site; $('pdPhys').value = d.physician || ''; $('pdClin').value = d.clinical || '';
       $('pdMsg').textContent = r.edited ? 'Last edited by ' + r.edited.byName + ' · ' + xrTime(r.edited.at) + ' (' + (r.edited.fields || []).join(', ') + ')' : '';
       $('pdSave').disabled = false; setTimeout(function () { $('pdLast').focus(); }, 30);
@@ -6052,7 +6137,8 @@
   function pdGo() {
     var d = { last: $('pdLast').value, first: $('pdFirst').value, middle: $('pdMiddle').value, hospNo: $('pdHosp').value, dob: $('pdDob').value, age: $('pdAge').value,
       sex: $('pdSex').getAttribute('data-v') || '', civil: $('pdCivil').value, address: $('pdAddr').value, location: $('pdLoc').value, priority: $('pdPri').getAttribute('data-v') || 'Routine',
-      physician: $('pdPhys').value, clinical: $('pdClin').value };
+      physician: $('pdPhys').value, clinical: $('pdClin').value, side: $('pdSide').value };
+    if (PD.mod === 'XR' && !$('pdSideW').classList.contains('hidden') && !d.side) { $('pdMsg').textContent = 'Choose the side (Right, Left or Both).'; return; }
     if (!d.last.trim() || !d.first.trim()) { $('pdMsg').textContent = 'Enter the last name and first name.'; return; }
     if (!d.dob && !d.hospNo.trim()) { $('pdMsg').textContent = 'Two identifiers are required: the date of birth or the ID no.'; return; }
     if (!d.sex) { $('pdMsg').textContent = 'Choose the sex.'; return; }
@@ -6304,6 +6390,7 @@
     <div class="wide"><label>Address</label><input type="text" id="pdAddr" maxlength="200"></div>
     <div><label>Location</label><input type="text" id="pdLoc" maxlength="60" list="pdLocList"><datalist id="pdLocList"></datalist></div>
     <div><label>Priority</label><div class="seg" id="pdPri"><button type="button" data-v="Routine" onclick="pdSeg('pdPri','Routine')">Routine</button><button type="button" data-v="Urgent" onclick="pdSeg('pdPri','Urgent')">Urgent</button><button type="button" data-v="STAT" onclick="pdSeg('pdPri','STAT')">STAT</button></div></div>
+    <div class="hidden" id="pdSideW"><label>Side (↔ paired body part)</label><select id="pdSide"><option value="">Choose…</option><option value="R">Right</option><option value="L">Left</option><option value="B">Both</option></select></div>
     <div class="wide"><label>Requesting physician</label><input type="text" id="pdPhys" maxlength="100"></div>
     <div class="wide"><label id="pdClinL">Clinical data</label><textarea id="pdClin" rows="3" maxlength="300"></textarea></div>
   </div>
