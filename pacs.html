@@ -1486,7 +1486,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 92;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 93;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2690,11 +2690,14 @@
     if (quiet === 'fresh') list.innerHTML = '<p class="sub">↻ Updating the worklist…</p>';
     else if (quiet !== true) list.innerHTML = '<p class="sub">Loading…</p>';
     var xrSc = { mine: 'myopen', all: 'open', queue: 'queue', myfinal: 'mine', final: 'final' }[sc], rpSc = sc === 'mine' || sc === 'all' ? 'pending' : 'final';
+    var finSc = sc === 'myfinal' || sc === 'final', ckey = [sc, mod, who].join('|');
+    if (WK.pageKey !== ckey) { WK.pageKey = ckey; WK.page = 1; }   // v106: finalized lists come in pages (Show more)
+    var pg = finSc ? (WK.page || 1) : 1;
     var jobs = [
-      wantXr ? run('xrWorklist', token, xrSc, 7) : Promise.resolve(null),
-      wantRpt ? run('rptList', token, rpSc, who) : Promise.resolve(null),
+      wantXr ? run('xrWorklist', token, xrSc, 7, 60 * pg) : Promise.resolve(null),
+      wantRpt ? run('rptList', token, rpSc, who, 40 * pg) : Promise.resolve(null),
       wantCtd ? run('ctdList', token, 7) : Promise.resolve(null)];
-    Promise.all(jobs).then(function (res) {
+    var show = function (res, cached) {
       if (seq !== WK.seq) return;
       var xr = res[0], rp = res[1], cd = res[2], errs = [];
       if ((xr && xr.expired) || (rp && rp.expired) || (cd && cd.expired)) return expired();
@@ -2734,7 +2737,22 @@
       if (sc === 'ctimg') { list.innerHTML += '<p class="sub">CT images (uploads) – choose All or CT.</p>'; return; }
       if (!rows.length) { list.innerHTML += '<p class="sub">' + (wkToRead() ? 'Nothing to read. 🎉' : sc === 'queue' ? 'No OPD X-rays waiting for a later day or an unused slot.' : 'Nothing here.') + '</p>'; return; }
       rows.forEach(function (x) { list.appendChild(x.kind === 'xr' ? xrRowEl(x.o, xr.me) : rptRowEl(x.o, rpSc)); });
-      wkMarkDevice(); pfTopAuto();
+      if (fin && ((xr && xr.more) || (rp && rp.more))) {
+        var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'btn alt'; mb.style.cssText = 'width:auto;margin:10px auto;display:block'; mb.textContent = 'Show more';
+        mb.onclick = function () { WK.page = (WK.page || 1) + 1; mb.disabled = true; mb.textContent = 'Loading…'; wkLoad(true); };
+        list.appendChild(mb);
+      }
+      if (cached) list.insertAdjacentHTML('afterbegin', '<p class="sub wkupd" style="margin:0 0 6px">↻ Updating…</p>');
+      else { wkMarkDevice(); pfTopAuto(); }
+    };
+    // v106: show the list from the last visit at once (kept in memory only, never on the device), then refresh it
+    WK.cache = WK.cache || {};
+    var hit = WK.cache[ckey + '|' + pg];
+    if (hit && quiet !== 'fresh' && Date.now() - hit.at < 15 * 60000) { try { show(hit.res, true); } catch (e) {} }
+    Promise.all(jobs).then(function (res) {
+      if (seq !== WK.seq) return;
+      WK.cache[ckey + '|' + pg] = { res: res, at: Date.now() };
+      show(res, false);
     }).catch(function (e) {
       if (seq !== WK.seq) return;
       var m = '<p class="sub err">Could not refresh the worklist: ' + esc((e && e.message) || e) + ' <button class="link" onclick="wkLoad()">↻ Try again</button></p>';

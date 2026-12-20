@@ -78,6 +78,9 @@
   .schedbar { display:flex; gap:8px; flex-wrap:wrap; }
   .chip { padding:9px 14px; border:1px solid var(--line); border-radius:99px; background:var(--bg); color:var(--ink); font-weight:600; font-size:14px; }
   .chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .tcat{margin:0 0 10px;border:1px solid var(--line,#dde3ea);border-radius:12px;padding:6px 10px}
+  .tcat>summary{cursor:pointer;padding:6px 2px}
+  .tcat .qmgt{font-size:13px;margin:10px 0 4px}
   .badge { background:#dc2626; color:#fff; border-radius:99px; font-size:11px; padding:1px 7px; margin-left:6px; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
   @media (max-width:520px) { .grid2 { grid-template-columns:1fr; } }
@@ -1181,6 +1184,11 @@
     </div>
     <div id="accCard" class="card panel pnl hidden toff" data-panel="access" data-tabs="admin" data-title="🔑 Roles &amp; access">
       <div id="accBody"><p class="sub">Loading…</p></div>
+    </div>
+    <div id="speedCard" class="card panel pnl hidden toff" data-panel="speed" data-tabs="admin" data-title="⏱ Speed">
+      <div class="phd"><h2>⏱ Speed</h2><span><select id="spdH" onchange="speedOpen(true)" style="width:auto;margin:0"><option value="1">Last hour</option><option value="6" selected>Last 6 hours</option></select> <button class="link" type="button" onclick="speedOpen(true)">↻ Refresh</button></span></div>
+      <p class="sub" style="margin:2px 0 8px">How long each kind of request takes in the portal and the PACS (slowest first). No patient data is kept – only the request name, the time and how long it took. Use it to find what to speed up next.</p>
+      <div id="spdBody"><p class="sub">Open this card to load.</p></div>
     </div>
     <div id="cfgCard" class="card panel pnl hidden toff" data-panel="config" data-tabs="admin" data-title="⚙ Settings (CONFIG)">
       <p class="sub" style="margin:0">Change portal settings here instead of in the spreadsheet. A change applies at once and is recorded in AUDIT.</p>
@@ -3364,7 +3372,7 @@
   function layoutReset() {
     try { localStorage.removeItem(layoutKey()); } catch (e) {}
     var box = $('panels');
-    ['tasks', 'tools', 'dash', 'access', 'config', 'duty', 'results'].forEach(function (id) { var p = box.querySelector(':scope > [data-panel="' + id + '"]'); if (p) box.appendChild(p); });
+    ['tasks', 'tools', 'dash', 'access', 'speed', 'config', 'duty', 'results'].forEach(function (id) { var p = box.querySelector(':scope > [data-panel="' + id + '"]'); if (p) box.appendChild(p); });
     layoutApply();
   }
 
@@ -3601,7 +3609,7 @@
     var tb = $('taskBadge'); if (tb) { tb.textContent = n || ''; tb.classList.toggle('hidden', !n); }
     if (b) { b.textContent = n || ''; b.classList.toggle('hidden', !n); }
     var num = function (id) { var e = $(id); return e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0; }, put = function (id, v) { var e = $(id); if (e) { e.textContent = v || ''; e.classList.toggle('hidden', !v); } };
-    put('hrBadge', num('lvBadge') + num('grBadge')); put('qmsAllBadge', num('qmsBadge') + num('fbBadge'));
+    put('hrBadge', num('lvBadge') + num('grBadge')); put('qmsAllBadge', num('fbBadge'));   // v104: QMS tasks are counted in 📌 My tasks
   }
   /** v89: Leaves and Grievances share the HR tab – a switch at the top of each */
   function hrSwDraw(cur) {
@@ -3630,7 +3638,8 @@
     tabVis('admin', !SITE && (IS_ADMIN || ACC_ON));
     $('accCard').classList.toggle('hidden', !!SITE || !ACC_ON);
     var ab = tabBtn('admin'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
-    tabVis('tasks', !SITE && HUB.filter(function (h) { return h !== 'tasks' && hubOk(h); }).length >= 2);   // one place for everything – only worth it when there is more than one sub-tab
+    var hubSubs = HUB.filter(function (h) { return h !== 'tasks' && hubOk(h); });
+    tabVis('tasks', !SITE && (hubSubs.length >= 2 || hubSubs.some(function (h) { return ['leave', 'grv', 'qms', 'queues', 'admin'].indexOf(h) !== -1; })));   // one place for every task – shown to anyone whose sub-tabs can give them tasks
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
@@ -3688,6 +3697,7 @@
     if (t === 'cal') calOpen();
     if (t === 'qms') qmsOpen();
     if (t === 'tasks') tasksOpen();
+    if (t === 'admin' && IS_ADMIN) { $('speedCard').classList.remove('hidden'); speedOpen(); }
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
   }
@@ -3696,28 +3706,36 @@
 
 
   /* ================= 🗂 QMS SUBMISSIONS (v85): SQMO-F01 monthly monitoring, SQMO-F06 meeting records, objectives, my tasks ================= */
-  var QMB = null, QMM = null, QMV = 'tasks', QMF = null, QME = null, QMQ = null;
+  var QMB = null, QMM = null, QMV = '', QMF = null, QME = null, QMQ = null;
   var QM_STEPS = ['Draft', 'Signed', 'Reviewed', 'Sent'], QM_STEP_LBL = { Draft: 'Prepared', Signed: 'Signed by the Head', Reviewed: 'Reviewed by the Division Head', Sent: 'Sent to the SQMO' };
   function qmsSetBadge(n) { var b = $('qmsBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); hubBadge(); }
   function qmMonthLbl(m) { if (!m) return ''; var d = new Date(m + '-01T12:00:00'); return d.toLocaleDateString([], { month: 'long', year: 'numeric' }); }
   function qmOpts(list, cur) { return list.map(function (x) { var v = Array.isArray(x) ? x[0] : x, l = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join(''); }
   function qmsOpen(force) {
-    if (QMM && !force) return qmsShow(QMV);
+    if (QMM && !force && $('qmsNav').children.length) return qmsShow(QMV);
+    if (QMM && !force) return qmsNavBuild(QMM);   // loaded by 📌 My tasks – no second fetch
     $('qmsBody').innerHTML = '<p class="sub">Loading…</p>'; $('qmsNav').innerHTML = '';
     run('qmsMeta', token).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      QMM = r; var nav = r.role.outside ? [] : [['tasks', 'My tasks']];
+      qmsNavBuild(r);
+    }).catch(function (e) { $('qmsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function qmsNavBuild(r) {
+    {
+      QMM = r; var nav = [];   // v104: the QMS tasks moved to 👥 Staff Hub → 📌 My tasks
       if (r.role.view) nav.push(['f01', '📋 F01 monitoring']);
       if (!r.role.outside) { nav.push(['f06', '🗓 F06 meetings']); nav.push(['f02', '🔁 F02 changes']); nav.push(['f21', '⚠ F21 nonconforming']); }
       if (r.role.view) nav.push(['f18', '🛠 F18 NCAR']);
       if (r.role.view) nav.push(['f03', '📚 F03 master list']);
       if (r.role.view) { nav.push(['f04', '📥 F04 external docs']); nav.push(['f05', '🗄 F05 retention']); }
       if (r.role.view) nav.push(['qo', '🎯 Objectives']);
+      if (r.role.view) nav.push(['acts', '✅ Meeting actions']);
       if (FBB) nav.push(['fb', '💬 Client feedback']);
       $('qmsNav').innerHTML = nav.map(function (x) { return '<button type="button" data-v="' + x[0] + '" onclick="qmsShow(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
+      if (!nav.length) { $('qmsBody').innerHTML = '<p class="sub">Your QMS tasks are in 📌 My tasks.</p>'; return; }
       qmsShow(nav.some(function (x) { return x[0] === QMV; }) ? QMV : nav[0][0]);
-    }).catch(function (e) { $('qmsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+    }
   }
   /** refresh the people / task lists in the background, without redrawing the screen */
   function qmsMetaBg() { run('qmsMeta', token).then(function (r) { if (r && r.ok) QMM = r; }).catch(function () {}); }
@@ -3734,9 +3752,12 @@
     if (v === 'f05') return qmF05();
     if (v === 'f21') return qmF21List(QMN ? QMN.month : '');
     if (v === 'f18') return qmF18List();
+    if (v === 'acts') { $('qmsBody').innerHTML = '<h3 class="qmgt">Open actions agreed at meetings</h3>' + qmActList(QMM.actions.filter(function (a) { return a.status === 'Open'; }), false); return; }
+    if (v === 'tasks' || !v) return qmsShow(QMM.role.view ? 'f01' : 'f06');   // the old My tasks view is now 👥 Staff Hub → 📌 My tasks
     if (v === 'fb') { $('qmsBody').innerHTML = '<div class="lvnav" id="fbNav" role="tablist" aria-label="Client feedback sections"></div><div id="fbBody"><p class="sub">Loading…</p></div>'; FBH = null; return fbOpenTab(); }
-    qmTasks();
+    qmsShow(QMM.role.view ? 'f01' : 'f06');
   }
+  function tasksGo() { tabGo('tasks'); }
   function qmPrint(id) {
     var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
     w.document.write('<p style="font-family:Arial">Preparing…</p>');
@@ -3747,11 +3768,11 @@
     });
   }
 
-  /* ---- My tasks ---- */
-  function qmTasks() {
+  /* ---- QMS part of 📌 My tasks (v104: shown in the Staff Hub's My tasks, not in the QMS tab) ---- */
+  function qmTasksHtml() {
     var r = QMM, h = '';
     if (r.role.prepare && !r.lastF01) h += '<div class="req"><div class="rh"><b>Monitoring starts with ' + esc(r.startLabel) + '</b></div><div class="d">The first F01 (' + esc(r.startLabel) + ') is due to the SQMO by ' + esc(r.firstDue) + '. Set or check the objectives now.</div><button type="button" class="btn alt" style="width:auto" onclick="qmsShow(\'qo\')">🎯 Objectives</button></div>';
-    if (r.role.prepare && r.lastF01) {
+    if (r.role.prepare && r.lastF01 && r.lastF01.status !== 'Sent') {   // a sent F01 is done – not a task
       var f = r.lastF01, late = f.status !== 'Sent' && r.today > f.due;
       h += '<div class="req' + (late ? ' fbover' : '') + '"><div class="rh"><b>F01 for ' + esc(f.label) + '</b><span class="pill">' + esc(f.status) + '</span></div><div class="d">' + (f.status === 'Sent' ? 'Sent to the SQMO.' : (late ? '⚠ Overdue – ' : '') + 'Due to the SQMO by ' + esc(f.due) + ', reviewed by the Division Head and with the minutes of the monthly section meeting (HO 04).') + '</div>' +
         '<button type="button" class="btn alt" style="width:auto" onclick="QMF=null;qmsShow(\'f01\')">Open F01</button></div>';
@@ -3765,26 +3786,27 @@
     if (r.ncNew) h += '<div class="req"><div class="rh"><b>Nonconforming outputs to review (F21)</b><span class="pill">' + r.ncNew + '</span></div><div class="d">Reported by staff. Decide for each: close it (the correction is enough), open an NCAR, or mark it not a nonconformity.</div><button type="button" class="btn alt" style="width:auto" onclick="qmsShow(\'f21\')">Open F21</button></div>';
     var f18c = (r.f18 || []).filter(function (x) { return x.status === 'Issued' && x.actStatus === 'Done'; });
     if (r.role.prepare && f18c.length) h += '<h3 class="qmgt">NCARs to check (did the action work?)</h3>' + f18c.map(function (x) { return '<div class="req"><div class="rh"><b>' + esc(x.title) + '</b><span class="pill">Action done</span></div><div class="d">' + esc(x.id) + ' · ' + esc(x.respName) + '</div><button type="button" class="btn alt" style="width:auto" onclick="QMV=\'f18\';qmF18Open(\'' + esc(x.id) + '\')">Record the check</button></div>'; }).join('');
-    h += '<h3 class="qmgt">Meetings to confirm</h3>' + (r.attend.length ? r.attend.map(function (x) {
+    if (r.attend.length) h += '<h3 class="qmgt">Meetings to confirm</h3>' + r.attend.map(function (x) {
       return '<div class="req"><div class="rh"><b>' + (x.type === 'orientation' ? 'Orientation: ' + esc(x.title) : 'Monthly section meeting') + '</b><span class="d">' + esc(x.date) + '</span></div>' +
-        '<div class="d">You are listed as present. Confirming here takes the place of your signature on SQMO-F06.</div><button type="button" class="btn" style="width:auto" onclick="qmAttend(\'' + esc(x.id) + '\', this)">✓ I attended</button></div>'; }).join('') : '<p class="sub">Nothing to confirm.</p>');
-    h += '<h3 class="qmgt">My actions</h3>' + qmActList(r.myActions, true);
-    if (r.role.view) h += '<h3 class="qmgt">All actions agreed at meetings</h3>' + qmActList(r.actions.filter(function (a) { return a.status === 'Open'; }), false);
-    $('qmsBody').innerHTML = h;
+        '<div class="d">You are listed as present. Confirming here takes the place of your signature on SQMO-F06.</div><button type="button" class="btn" style="width:auto" data-stay onclick="qmAttend(\'' + esc(x.id) + '\', this)">✓ I attended</button></div>'; }).join('');
+    var mine = (r.myActions || []).filter(function (a) { return a.status === 'Open'; });
+    if (mine.length) h += '<h3 class="qmgt">My actions (from meetings and NCARs)</h3>' + qmActList(mine, true);
+    return h;
   }
   function qmActList(list, mine) {
     if (!list.length) return '<p class="sub">' + (mine ? 'No actions assigned to you.' : 'No open actions.') + '</p>';
     return list.map(function (a) {
       var late = a.status === 'Open' && a.target && a.target < QMM.today;
       return '<div class="req' + (late ? ' fbover' : '') + '"><div class="rh"><b>' + esc(a.action) + '</b><span class="pill">' + esc(a.status) + '</span></div><div class="d">' + (mine ? '' : esc(a.respName || a.resp) + ' · ') + (a.target ? (late ? '⚠ Overdue – target ' : 'Target ') + esc(a.target) : 'No target date') +
-        (a.doneNote ? ' · ' + esc(a.doneNote) : '') + '</div>' + (a.status === 'Open' && (mine || QMM.role.prepare) ? '<button type="button" class="btn alt" style="width:auto" onclick="qmActDone(\'' + esc(a.id) + '\', this)">✓ Done</button>' : '') + '</div>';
+        (a.doneNote ? ' · ' + esc(a.doneNote) : '') + '</div>' + (a.status === 'Open' && (mine || QMM.role.prepare) ? '<button type="button" class="btn alt" style="width:auto" data-stay onclick="qmActDone(\'' + esc(a.id) + '\', this)">✓ Done</button>' : '') + '</div>';
     }).join('');
   }
-  function qmAttend(id, b) { b.disabled = true; run('qmsAttend', token, id).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return alert(r.msg); } QMV = 'tasks'; qmsOpen(true); qmsBadgeRefresh(); }); }
+  function qmAttend(id, b) { b.disabled = true; run('qmsAttend', token, id).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return alert(r.msg); } qmsAfterTask(); }); }
   function qmActDone(id, b) {
     var note = prompt('What was done? (optional)', ''); if (note === null) return;
-    b.disabled = true; run('qmsActDone', token, id, note).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return alert(r.msg); } qmsOpen(true); qmsBadgeRefresh(); });
+    b.disabled = true; run('qmsActDone', token, id, note).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return alert(r.msg); } qmsAfterTask(); });
   }
+  function qmsAfterTask() { qmsBadgeRefresh(); if (TAB === 'tasks') { QMM = null; tasksOpen(true); } else qmsOpen(true); }
   function qmsBadgeRefresh() { run('startupInfo', token).then(function (r) { if (r && r.ok) { QMB = r.qms || null; qmsSetBadge(QMB ? QMB.n : 0); } }).catch(function () {}); }
 
   /* ---- F01 ---- */
@@ -6260,6 +6282,22 @@
   }
   /* ================= /MACHINE DOWNTIME ================= */
 
+  /* ================= ⏱ SPEED (v106, admins) ================= */
+  var SPD_AT = 0;
+  function speedOpen(force) {
+    if (!force && Date.now() - SPD_AT < 60000) return;
+    SPD_AT = Date.now(); var box = $('spdBody'); box.innerHTML = '<p class="sub">Loading…</p>';
+    run('perfReport', token, Number($('spdH').value)).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { box.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      var sec = function (ms) { return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s'; }, col = function (ms) { return ms > 8000 ? 'err' : ms > 4000 ? 'warn' : ''; };
+      box.innerHTML = !r.items.length ? '<p class="sub">No requests logged yet (the log keeps the last ' + r.hours + ' hours).</p>' :
+        '<p class="sub" style="margin:0 0 6px">' + r.total + ' requests in the last ' + r.hours + ' h. <b>90%</b> = 9 out of 10 requests were at least this fast.</p>' +
+        '<div style="overflow-x:auto"><table class="tbl" style="width:100%;font-size:13px"><thead><tr><th style="text-align:left">Request</th><th>Count</th><th>Average</th><th>90%</th><th>Slowest</th><th>Errors</th></tr></thead><tbody>' +
+        r.items.map(function (x) { return '<tr><td>' + esc(x.fn) + '</td><td style="text-align:center">' + x.n + '</td><td style="text-align:center">' + sec(x.avg) + '</td><td style="text-align:center" class="' + col(x.p90) + '"><b>' + sec(x.p90) + '</b></td><td style="text-align:center" class="' + col(x.max) + '">' + sec(x.max) + '</td><td style="text-align:center">' + (x.err || '') + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' + (r.slow.length ? '<details class="info" style="margin-top:8px"><summary>Requests over 8 s (' + r.slow.length + ')</summary><div class="hist">' + r.slow.map(function (x) { return '<div><b>' + esc(new Date(x.at).toLocaleString()) + '</b> · ' + esc(x.fn) + ' · ' + sec(x.ms) + '</div>'; }).join('') + '</div></details>' : '');
+    }).catch(function (e) { box.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
   /* ================= 📌 MY TASKS (v104) ================= */
   var TASKX = 0, TASKS = null;   // TASKX = My-tasks items that have no badge of their own in the hub
   /** the same counts as the server's list, straight from the startup info (for the badge before the tab is opened) */
@@ -6276,21 +6314,61 @@
     box.innerHTML = '<p class="sub">Loading…</p>';
     run('hubTasks', token).then(function (r) {
       if (r.expired) return expired();
-      if (!r.ok) { box.innerHTML = '<p class="sub err">' + esc(r.msg || 'Could not load.') + '</p>'; return; }
+      if (!r.ok) r = { ok: true, items: [], at: Date.now(), err: r.msg || 'Could not load the task list.' };   // still show the QMS tasks
       TASKS = r; tasksDraw(r);
     }).catch(function (e) { box.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
+  /** v104 categories – which group each task goes in (by the server's key) */
+  var TASK_CATS = [
+    ['pt', '🩻 Patients & reading', ['crit', 'xr']],
+    ['rq', '📋 Requests & queues', ['ctr', 'peer', 'rp', 'ex', 'admin', 'docs']],
+    ['eq', '🛠 Equipment', ['dt', 'joClear', 'joEng']],
+    ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'qms', 'fb']],
+    ['hr', '🧑‍💼 HR', ['lv', 'grv']]
+  ];
+  function taskCat(key) { for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
   function tasksDraw(r) {
     var box = $('taskBody');
     TASKX = r.items.filter(function (x) { return ['xr', 'crit', 'lv', 'grv', 'qms', 'fb'].indexOf(x.key) === -1; }).reduce(function (a, x) { return a + x.n; }, 0); hubBadge();
-    box.innerHTML = r.items.length ? r.items.map(function (x, k) {
+    var qmsOn = hubOk('qms') && !!QMB, line = function (x) {
+      var k = r.items.indexOf(x);
       return '<div class="req"><div class="rh"><b>' + x.icon + ' ' + esc(x.title) + '</b><span class="badge" style="position:static">' + x.n + '</span></div>' +
         (x.detail ? '<div class="d">' + esc(x.detail) + '</div>' : '') + '<button class="btn alt" type="button" style="width:auto" onclick="taskGo(' + k + ')">Open</button></div>';
-    }).join('') : '<p class="sub">Nothing waiting for you. 🎉</p>';
+    };
+    var h = TASK_CATS.map(function (c) {
+      var its = r.items.filter(function (x) { return taskCat(x.key) === c[0] && !(qmsOn && x.key === 'qms'); });   // the QMS line is replaced by the QMS tasks themselves
+      var qn = c[0] === 'ql' && qmsOn ? (QMB.n || 0) : 0;
+      var n = its.reduce(function (a, x) { return a + x.n; }, 0) + qn;
+      var extra = c[0] === 'ql' && qmsOn ? '<div id="taskQms"></div>' : '';
+      if (!its.length && !extra) return '';
+      return '<details class="tcat" data-cat="' + c[0] + '" open><summary><b>' + c[1] + '</b>' + (n ? ' <span class="badge" style="position:static">' + n + '</span>' : '') + '</summary>' + its.map(line).join('') + extra + '</details>';
+    }).join('');
+    box.innerHTML = (r.err ? '<p class="sub err">' + esc(r.err) + '</p>' : '') + (h || '<p class="sub">Nothing waiting for you. 🎉</p>');
+    if ($('taskQms')) tasksQms();
   }
+  /** the QMS tasks, in full, inside My tasks (loads the QMS data once) */
+  function tasksQms() {
+    var el = $('taskQms'); if (!el) return;
+    var draw = function () {
+      var x = $('taskQms'); if (!x) return;
+      var h = qmTasksHtml(), cat = x.closest('details');
+      x.innerHTML = h ? '<div class="qmtask">' + h + '</div>' : '';
+      if (!h && cat && !cat.querySelector('.req')) cat.remove();
+      if (!$('taskBody').querySelector('details')) $('taskBody').insertAdjacentHTML('beforeend', '<p class="sub">Nothing waiting for you. 🎉</p>');
+    };
+    if (QMM) return draw();
+    el.innerHTML = '<p class="sub">Loading QMS tasks…</p>';
+    run('qmsMeta', token).then(function (m) { if (m && m.ok) { QMM = m; draw(); } else el.innerHTML = '<p class="sub err">' + esc((m && m.msg) || 'Could not load the QMS tasks.') + '</p>'; }).catch(function () { el.innerHTML = '<p class="sub err">Could not load the QMS tasks.</p>'; });
+  }
+  /* a QMS button inside My tasks opens the QMS tab first (except ✓ I attended / ✓ Done, which work in place) */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#taskQms button'); if (!b || b.hasAttribute('data-stay')) return;
+    tabGo('qms');
+  }, true);
   function taskGo(k) {
     var x = TASKS && TASKS.items[k]; if (!x) return; var o = x.open || {};
     if (o.tab === 'pacs') return openPacs();
+    if (o.qmv === 'tasks') return;   // already here
     if (o.qmv) { QMV = o.qmv; }
     if (o.filter && $('cxFilter')) { var f = $('cxFilter'); if (![].some.call(f.options, function (op) { return op.value === o.filter; })) f.insertAdjacentHTML('beforeend', '<option value="' + esc(o.filter) + '">' + esc(o.filter) + '</option>'); f.value = o.filter; }
     tabGo(o.tab);
