@@ -6772,7 +6772,6 @@
   }
   /** v104 categories – which group each task goes in (by the server's key) */
   var TASK_CATS = [
-    ['pt', '🩻 Patients & reading', ['crit', 'xr']],
     ['rq', '📋 Requests & queues', ['ctr', 'peer', 'rp', 'ex', 'admin', 'docs']],
     ['eq', '🛠 Equipment', ['dt', 'joClear', 'joEng']],
     ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'qms', 'fb']],
@@ -6780,7 +6779,7 @@
   ];
   function taskCat(key) { for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
   function tasksDraw(r) {
-    var box = $('taskBody');
+    var box = $('taskBody'); r.items = r.items.filter(function (x) { return x.key !== 'xr' && x.key !== 'crit'; });   // v110: office work only – reading is on the PACS badge, critical findings in the red bar
     TASKX = r.items.filter(function (x) { return ['xr', 'crit', 'lv', 'grv', 'qms', 'fb'].indexOf(x.key) === -1; }).reduce(function (a, x) { return a + x.n; }, 0); hubBadge();
     var qmsOn = hubOk('qms') && !!QMB, line = function (x) {
       var k = r.items.indexOf(x);
