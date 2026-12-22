@@ -600,12 +600,13 @@
     <div id="authMsg" class="msg"></div>
     <div id="support" class="support hidden"></div>
     <p style="text-align:center;margin:10px 0 0"><a class="link manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" style="text-decoration:none">📖 How to use the portal (user manual)</a></p>
+    <p class="sub pver" style="text-align:center;margin:8px 0 0;font-size:12px"></p>
   </div>
 
   <!-- RESULTS -->
   <div id="app" class="hidden">
     <div class="top">
-      <div><h1 id="resTitle">Patient Results</h1><div class="sub" id="who" style="margin:0"></div></div>
+      <div><h1 id="resTitle">Patient Results</h1><div class="sub" id="who" style="margin:0;display:inline"></div><span class="sub pver" style="margin:0"></span></div>
       <div><span class="fsz" role="group" aria-label="Text size"><button type="button" data-fs="s" onclick="fsSet('s')" title="Small text">A</button><button type="button" data-fs="m" onclick="fsSet('m')" title="Medium text">A</button><button type="button" data-fs="l" onclick="fsSet('l')" title="Large text">A</button></span><a class="link manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" style="text-decoration:none" title="How to use the portal – opens the user manual">📖 Manual</a><button class="link" onclick="layoutReset()" title="Put the panels back in their original order and size">↺ Reset layout</button><button class="link" onclick="togglePw()">Change password</button><button class="link" onclick="doLogout()">Log out</button></div>
     </div>
     <div id="pwPanel" class="card panel hidden">
@@ -625,7 +626,6 @@
     </nav>
     <nav id="hubNav" class="hubnav hidden" role="tablist" aria-label="Staff Hub sections">
       <button type="button" role="tab" data-tab="tasks" class="hidden" onclick="tabGo('tasks')">📌 My tasks<span id="taskBadge" class="badge hidden"></span></button>
-      <button type="button" role="tab" data-tab="dash" class="hidden" onclick="tabGo('dash')">📊 TAT</button>
       <button type="button" role="tab" data-tab="stats" class="hidden" onclick="tabGo('stats')">📈 Statistics</button>
       <button type="button" role="tab" data-tab="ar" class="hidden" onclick="tabGo('ar')">📄 Accomplishment</button>
       <button type="button" role="tab" data-tab="hr" data-alias="leave grv" class="hidden" onclick="tabGo('hr')">🧑‍💼 HR<span id="hrBadge" class="badge hidden"></span></button>
@@ -1173,15 +1173,8 @@
       <div id="odList"></div>
     </div>
 
-    <div id="dashCard" class="card panel pnl toff" data-panel="dash" data-tabs="dash" data-title="📊 Turnaround time (TAT)">
-      <div class="dctl"><select id="dRange" onchange="dashOpen()" style="width:auto;margin:0"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom…</option></select>
-        <span id="dCustom" class="hidden"><input type="date" id="dFrom" style="width:auto;margin:0"> to <input type="date" id="dTo" style="width:auto;margin:0"> <button class="link" onclick="dashOpen(true)">Show</button></span>
-        <button class="link" onclick="dashOpen(true)">↻ Refresh</button><button class="link" id="dCsv" onclick="dashCsv()">⬇ Download log (CSV)</button></div>
-      <div id="dBody"></div>
-      <div id="edStatsBox"></div>
-    </div>
     <div id="statCard" class="card panel pnl toff" data-panel="stats" data-tabs="stats" data-title="📈 Statistics">
-      <div class="calseg" id="stSeg" role="group" aria-label="Statistics section"><button type="button" data-v="ov" onclick="statView('ov')">Overview</button><button type="button" data-v="tb" onclick="statView('tb')">Build a table</button><button type="button" data-v="rep" onclick="statView('rep')">🔁 Repeats</button><button type="button" data-v="hist" id="stHistBtn" class="hidden" onclick="statView('hist')">Older totals</button></div>
+      <div class="calseg" id="stSeg" role="group" aria-label="Statistics section"><button type="button" data-v="ov" onclick="statView('ov')">Overview</button><button type="button" data-v="tat" id="stTatBtn" class="hidden" onclick="statView('tat')">📊 TAT</button><button type="button" data-v="tb" onclick="statView('tb')">Build a table</button><button type="button" data-v="rep" onclick="statView('rep')">🔁 Repeats</button><button type="button" data-v="hist" id="stHistBtn" class="hidden" onclick="statView('hist')">Older totals</button></div>
       <div class="dctl" id="stCtl" style="margin-top:10px"><select id="stPer" aria-label="Period" onchange="statLoad()" style="width:auto;margin:0"><option value="today">Today</option><option value="7">Last 7 days</option><option value="month" selected>This month</option><option value="lastmonth">Last month</option><option value="quarter">This quarter</option><option value="lastquarter">Last quarter</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="12">Last 12 months</option><option value="custom">Choose dates…</option></select>
         <span id="stCustom" class="hidden"><input type="date" id="stFrom" aria-label="From" style="width:auto;margin:0"> to <input type="date" id="stTo" aria-label="To" style="width:auto;margin:0"> <button class="link" type="button" onclick="statLoad()">Show</button></span>
         <span id="stModW"><select id="stMod" aria-label="Modality" onchange="statLoad()" style="width:auto;margin:0"><option value="">All modalities</option><option value="XR">X-ray</option><option value="CT">CT</option><option value="US">Ultrasound</option></select></span>
@@ -1189,6 +1182,13 @@
         <button class="link" type="button" onclick="statLoad(true)">↻ Refresh</button><button class="link" type="button" onclick="statCsv()">⬇ Download for Excel (CSV)</button><button class="link" type="button" onclick="statPrint()">🖨 Print / PDF</button></div>
       <div id="stMsg" class="msg err"></div>
       <div id="stV_ov"><div id="stBody"></div></div>
+      <div id="stV_tat" class="hidden"><!-- v111: the 📊 TAT tab moved in here -->
+      <div class="dctl" style="margin-top:10px"><select id="dRange" onchange="dashOpen()" style="width:auto;margin:0"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom…</option></select>
+        <span id="dCustom" class="hidden"><input type="date" id="dFrom" style="width:auto;margin:0"> to <input type="date" id="dTo" style="width:auto;margin:0"> <button class="link" onclick="dashOpen(true)">Show</button></span>
+        <button class="link" onclick="dashOpen(true)">↻ Refresh</button><button class="link" id="dCsv" onclick="dashCsv()">⬇ Download log (CSV)</button></div>
+      <div id="dBody"></div>
+      <div id="edStatsBox"></div>
+      </div>
       <div id="stV_tb" class="hidden">
         <div id="tbSaved" class="tbsaved"></div>
         <div class="grid2" style="margin-top:8px"><div><label for="tbRow">Rows</label><select id="tbRow"></select></div><div><label for="tbCol">Columns</label><select id="tbCol"></select></div><div><label for="tbMeas">Count</label><select id="tbMeas"></select></div><div><label for="tbAdd">Filters</label><select id="tbAdd" onchange="tbAddF(this)"></select></div></div>
@@ -1299,9 +1299,27 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
+  var PORTAL_VER = 111;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
+  /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so a tab that was
+     preloaded or just visited opens at once. Any request that changes something, and every ↻ button, empties it. */
+  var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  function preClear() { PRE = {}; }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
-    var args = Array.prototype.slice.call(arguments, 1);
+    var args = Array.prototype.slice.call(arguments, 1), ttl = Object.prototype.hasOwnProperty.call(PRE_TTL, fn) ? PRE_TTL[fn] : 0;
+    if (!ttl) { var w = runSend(fn, args); if (!PRE_READ.test(fn)) { preClear(); w.then(preClear, preClear); } return w; }
+    var key = JSON.stringify([fn, args]), c = PRE[key];
+    if (c && Date.now() - c.at < ttl) return c.p.then(JSON.parse, function () { return runSend(fn, args); });
+    c = PRE[key] = { at: Date.now() };
+    var drop = function () { if (PRE[key] === c) delete PRE[key]; }, raw = runSend(fn, args);
+    c.p = raw.then(function (r) { if (!r || !r.ok) drop(); return JSON.stringify(r); });   // a copy: the screens may change what they get
+    c.p.catch(drop);
+    return raw;
+  }
+  function runSend(fn, args) {
     return new Promise(function (res, rej) { RUNQ.push({ fn: fn, args: args, res: res, rej: rej, tries: 0 }); runNext(); });
   }
   function runNext() {
@@ -1489,7 +1507,7 @@
 
   function doLogout() {
     try { indexedDB.deleteDatabase('simc_pacs_img'); } catch (e) {}   // v95: images kept on this device by the PACS
-    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; FBB = null; FBH = null; QMB = null; QMM = null; showAuth(); });
+    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; FBB = null; FBH = null; QMB = null; QMM = null; warmReset(); showAuth(); });
   }
 
   function doRequestReset() {
@@ -1536,7 +1554,7 @@
   }
   addEyes();
 
-  function expired() { try { indexedDB.deleteDatabase('simc_pacs_img'); } catch (e) {} clearTok(); token = null; showAuth(); msg('Session expired. Please log in again.'); }
+  function expired() { try { indexedDB.deleteDatabase('simc_pacs_img'); } catch (e) {} clearTok(); token = null; warmReset(); showAuth(); msg('Session expired. Please log in again.'); }
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
@@ -1635,7 +1653,9 @@
       ACC_ON = !!r.acc;
       CAL_URL = (r.cal && r.cal.url) || '';
       if (r.demo && !$('demoChip')) $('who').insertAdjacentHTML('afterend', '<span id="demoChip" class="demochip" title="Demo / training account: its cases are not counted in the TAT">DEMO account</span>');
+      WARM.ready = token;
       try { tabsRefresh(); } catch (e) { console.error(e); }
+      hubWarmSoon();
     }).catch(function () {});
   }
 
@@ -3552,7 +3572,7 @@
   function layoutReset() {
     try { localStorage.removeItem(layoutKey()); } catch (e) {}
     var box = $('panels');
-    ['tasks', 'tools', 'dash', 'access', 'speed', 'config', 'duty', 'results'].forEach(function (id) { var p = box.querySelector(':scope > [data-panel="' + id + '"]'); if (p) box.appendChild(p); });
+    ['tasks', 'tools', 'access', 'speed', 'config', 'duty', 'results'].forEach(function (id) { var p = box.querySelector(':scope > [data-panel="' + id + '"]'); if (p) box.appendChild(p); });
     layoutApply();
   }
 
@@ -3768,7 +3788,7 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], queues: ['adm'] }, SITE = null;   // v104: the radiology queues live in 👥 Staff Hub → 🧰 Queues   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['tasks', 'dash', 'stats', 'ar', 'leave', 'grv', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
+  var HUB = ['tasks', 'stats', 'ar', 'leave', 'grv', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
   /* v87: narrow window with a mouse: the wheel and click-and-drag also scroll the tab strips sideways */
   function hScrollable(el) {
     if (!el || el._hs) return; el._hs = 1;
@@ -3806,8 +3826,7 @@
     var rad = !!(PACS_ACC && PACS_ACC.rad);
     $('ptabs').classList.remove('hidden');
     tabVis('pacs', !$('stPacs').classList.contains('hidden'));
-    tabVis('dash', !SITE && (IS_ADMIN || rad));
-    tabVis('stats', !SITE && !!STATS);
+    tabVis('stats', !SITE && (!!STATS || (WARM.ready === token && (IS_ADMIN || rad))));   // v111: with the TAT section
     tabVis('ar', !SITE && (IS_ADMIN || rad));
     tabVis('leave', !SITE && !!(LVB && LVB.on));
     tabVis('grv', !SITE && !!(GRB && GRB.on));
@@ -3826,10 +3845,41 @@
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
     if (TAB) tabGo(TAB, true);
   }
+  /* ---- v111: the Staff Hub tabs load in the background after login: one request at a time, only the tabs this person has,
+     and only while nothing else is loading. Coming back to the hub refreshes what is older than its time. ---- */
+  var WARM = { ready: '', on: false, last: {}, t: 0 };
+  function hubWarmSoon() { clearTimeout(WARM.t); WARM.t = setTimeout(hubWarm, 1500); }
+  function hubWarm() {
+    if (WARM.on || !token || WARM.ready !== token || SITE || !HUB.some(hubOk)) return;
+    if (navigator.connection && navigator.connection.saveData) return;   // the phone's Data Saver is on
+    var tk = token, jobs = [], add = function (k, on, every, fn) { if (on && Date.now() - (WARM.last[k] || 0) >= every) jobs.push([k, fn]); };
+    if (CAL_URL && hubOk('cal') && !$('calPre')) document.head.insertAdjacentHTML('beforeend', '<link id="calPre" rel="preconnect" href="https://calendar.google.com">');
+    add('tasks', hubOk('tasks'), 3e5, function () { return run('hubTasks', tk); });
+    add('leave', hubOk('leave'), 3e5, function () { return run('lvMeta', tk).then(function (m) {
+      if (!m || !m.ok) return; var r = m.role || {};
+      return r.staff ? run('lvMine', tk) : r.sched ? run('lvQueue', tk, 'sched') : r.head ? run('lvQueue', tk, 'head') : m.today ? run('lvCalendar', tk, m.today.slice(0, 7)) : null; }); });
+    add('grv', hubOk('grv'), 3e5, function () { return run('grMeta', tk).then(function (m) { return m && m.ok ? run('grList', tk) : null; }); });
+    add('qms', hubOk('qms') && !!QMB, 3e5, function () { return run('qmsMeta', tk).then(function (m) { return m && m.ok && m.role && m.role.view && m.lastMonth ? run('qmsF01Get', tk, m.lastMonth < m.start ? m.start : m.lastMonth) : null; }); });
+    add('ar', hubOk('ar') && !AR.list, 3e5, function () { return run('arList', tk, AR.who); });
+    add('acc', hubOk('admin') && ACC_ON && !ACC, 3e5, function () { return run('accList', tk); });
+    add('stat', hubOk('stats') && !!STATS, 9e5, function () { var r = stRange(); return r.from && r.to ? run('statOverview', tk, r.from, r.to, $('stSite').value, $('stMod').value) : null; });
+    add('tat', hubOk('stats') && statTat(), 9e5, function () { var r = dashRange(); return r.from && r.to ? run('tatStats', tk, r.from, r.to).then(function (d) { return d && d.ok ? run('edStats', tk, r.from, r.to) : null; }) : null; });
+    if (!jobs.length) return;
+    WARM.on = true;
+    var step = function () {
+      if (token !== tk || !jobs.length) { WARM.on = false; return; }
+      if (document.hidden || RUNNING || RUNQ.length) return void setTimeout(step, 800);   // what the person is doing comes first
+      var j = jobs.shift(); WARM.last[j[0]] = Date.now();
+      Promise.resolve().then(j[1]).catch(function () {}).then(step);
+    };
+    step();
+  }
+  function warmReset() { preClear(); clearTimeout(WARM.t); WARM.ready = ''; WARM.last = {}; TASKS = null; LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
   function tabsInit() {
     TAB = '';
     tabsRefresh();
     var want = ''; try { want = sessionStorage.getItem('portal_tab') || ''; } catch (e) {}
+    if (want === 'dash') { ST.v = 'tat'; want = 'stats'; }
     tabGo(want || (IS_ADMIN ? 'tasks' : 'viewer'));
     TAB_WANT = want && want !== TAB ? want : '';
   }
@@ -3839,8 +3889,9 @@
     if (t === 'pacs') { openPacs(); return; }
     if (t === 'staff') {   // the Staff Hub opens on the sub-tab used last, else the first one this person has
       var last = ''; try { last = sessionStorage.getItem('hub_sub') || ''; } catch (e) {}
-      t = hubOk(last) ? last : (HUB.filter(hubOk)[0] || 'viewer');
+      t = last === 'dash' || hubOk(last) ? last : (HUB.filter(hubOk)[0] || 'viewer');
     }
+    if (t === 'dash') { ST.v = 'tat'; t = 'stats'; }   // v111: TAT is a section of Statistics
     if (t === 'hr') { var hl = ''; try { hl = sessionStorage.getItem('hr_sub') || ''; } catch (e) {} t = (hl && hubOk(hl)) ? hl : (hubOk('leave') ? 'leave' : 'grv'); }
     if (t === 'fb') { QMV = 'fb'; t = 'qms'; }   // client feedback is a section of QMS
     if (t === 'leave' || t === 'grv') { try { sessionStorage.setItem('hr_sub', t); } catch (e) {} }
@@ -3869,7 +3920,7 @@
       var name = VIEWS.filter(function (n) { return n.toLowerCase() === curView; })[0], chip = name && $('st' + name), g = chip && chip.closest('.tgroup');
       if (g && groups.indexOf(g.getAttribute('data-g')) === -1) schedView(curView);
     }
-    if (t === 'dash') dashOpen();
+    if (inHub) hubWarmSoon();
     if (t === 'stats') statOpen();
     if (t === 'ar') arOpen();
     if (t === 'leave') lvOpen();
@@ -6484,13 +6535,17 @@
       v === 'lastmonth' ? { from: D(y, m - 1, 1), to: D(y, m, 0) } : v === 'quarter' ? { from: D(y, q, 1), to: t } : v === 'lastquarter' ? { from: D(y, q - 3, 1), to: D(y, q, 0) } : v === 'lastyear' ? { from: D(y - 1, 0, 1), to: D(y - 1, 11, 31) } :
       v === '12' ? { from: D(y, m - 11, 1), to: t } : { from: D(y, 0, 1), to: t };
   }
+  function statTat() { return !SITE && (IS_ADMIN || !!(PACS_ACC && PACS_ACC.rad)); }   // TAT: radiologists and admins, as before
   function statOpen() { statView(ST.v === 'hist' && !(STATS && STATS.team) ? 'ov' : ST.v); }
   function statView(v) {
-    ST.v = v; $('stHistBtn').classList.toggle('hidden', !(STATS && STATS.team));
+    if (v === 'tat' && !statTat()) v = 'ov'; if (v !== 'tat' && !STATS) { if (!statTat()) return; v = 'tat'; }
+    ST.v = v; $('stTatBtn').classList.toggle('hidden', !statTat());
+    ['ov', 'tb', 'rep'].forEach(function (k) { $('stSeg').querySelector('[data-v="' + k + '"]').classList.toggle('hidden', !STATS); });
+    $('stHistBtn').classList.toggle('hidden', !(STATS && STATS.team));
     Array.prototype.forEach.call($('stSeg').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); b.setAttribute('aria-pressed', b.getAttribute('data-v') === v ? 'true' : 'false'); });
     $('stCtl').classList.toggle('hidden', v !== 'ov' && v !== 'tb'); $('stModW').classList.toggle('hidden', v !== 'ov');
-    ['ov', 'tb', 'rep', 'hist'].forEach(function (k) { $('stV_' + k).classList.toggle('hidden', k !== v); });
-    if (v === 'rep') return rrsOpen(); if (v === 'hist') return statHistOpen();
+    ['ov', 'tat', 'tb', 'rep', 'hist'].forEach(function (k) { $('stV_' + k).classList.toggle('hidden', k !== v); });
+    if (v === 'tat') return dashOpen(); if (v === 'rep') return rrsOpen(); if (v === 'hist') return statHistOpen();
     statLoad();
   }
   function statLoad(force) {
