@@ -254,6 +254,18 @@
   .dday { flex:0 0 auto; width:34px; text-align:center; } .dcol { height:120px; display:flex; gap:2px; align-items:flex-end; justify-content:center; border-bottom:1px solid var(--line); }
   .dcol .b { width:8px; border-radius:2px 2px 0 0; display:block; } .dlab { font-size:10px; color:var(--muted); margin-top:2px; }
   .b.XR, .k.XR { background:#475569; } .b.CT, .k.CT { background:#7c3aed; } .b.US, .k.US { background:#0f766e; }
+  /* 📈 statistics (v109): the three modality colours were checked for colour-blind readers in light and dark */
+  #statCard { --sXR:#257de0; --sCT:#f47230; --sUS:#00b894; }
+  @media (prefers-color-scheme: dark) { #statCard { --sXR:#338ced; --sCT:#e76624; --sUS:#00a888; } }
+  #statCard .k { width:10px; height:10px; border-radius:2px; display:inline-block; } #statCard .k.XR { background:var(--sXR); } #statCard .k.CT { background:var(--sCT); } #statCard .k.US { background:var(--sUS); }
+  #statCard .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; } #statCard tfoot th { border-top:2px solid var(--line); color:var(--ink); } #stSeg { max-width:100%; overflow-x:auto; } #stSeg button { white-space:nowrap; }
+  #stMsg:empty { display:none; } .stgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:4px 28px; align-items:start; } .stsec { min-width:0; } .stleg { display:flex; gap:14px; font-size:13px; margin:0 0 4px; }
+  .stbt { width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; } .stbt th { width:42%; text-align:left; font-weight:400; padding:4px 8px 4px 0; overflow-wrap:anywhere; } .stbt td { padding:4px 0; } .stbt .num { width:56px; } .stbt .stp { color:var(--muted); }
+  .stb i { display:block; height:12px; min-width:2px; border-radius:0 4px 4px 0; background:var(--sXR); }
+  .sttrend { position:relative; } .sttrend svg { display:block; touch-action:pan-y; } .sttrend text { font-size:11px; fill:var(--muted); } .sttrend .g { stroke:var(--line); } .sttrend .XR { fill:var(--sXR); } .sttrend .CT { fill:var(--sCT); } .sttrend .US { fill:var(--sUS); }
+  .sttrend .hit { fill:transparent; } .sttrend .hit.on { fill:var(--ink); fill-opacity:.07; } .sttip { position:absolute; top:0; pointer-events:none; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:12.5px; box-shadow:0 4px 14px rgba(0,0,0,.18); white-space:nowrap; }
+  .stheat { border-collapse:separate; border-spacing:2px; font-size:11px; min-width:640px; width:100%; } .stheat th { font-weight:400; color:var(--muted); text-align:center; } .stheat td { text-align:center; height:24px; border-radius:3px; } .stheat td.f { background:color-mix(in srgb, var(--sXR) var(--a), var(--card)); color:var(--ink); } .stheat td.f.d { color:#fff; } .stheat .stall { font-weight:700; }
+  .tbsaved { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:12px; } .tbsaved .chip { font-size:13px; padding:6px 11px; } .tbf { border:1px solid var(--line); border-radius:10px; margin:8px 0 0; padding:6px 10px; max-height:190px; overflow:auto; } .tbf label { display:inline-flex; gap:5px; align-items:center; margin:2px 14px 2px 0; font-weight:400; font-size:13.5px; } .tbf input { width:auto; margin:0; }
   .dscroll { overflow-x:auto; } .dfail td { vertical-align:top; } .dfail .ds { font-size:11px; color:var(--muted); }
   .cfgg { border:1px solid var(--line); border-radius:10px; margin-top:8px; padding:6px 12px; } .cfgg summary { cursor:pointer; font-weight:600; padding:4px 0; }
   .cfgrow { border-top:1px solid var(--line); padding:10px 0; } .cfgg summary + .cfgrow { border-top:0; }
@@ -614,6 +626,7 @@
     <nav id="hubNav" class="hubnav hidden" role="tablist" aria-label="Staff Hub sections">
       <button type="button" role="tab" data-tab="tasks" class="hidden" onclick="tabGo('tasks')">📌 My tasks<span id="taskBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="dash" class="hidden" onclick="tabGo('dash')">📊 TAT</button>
+      <button type="button" role="tab" data-tab="stats" class="hidden" onclick="tabGo('stats')">📈 Statistics</button>
       <button type="button" role="tab" data-tab="ar" class="hidden" onclick="tabGo('ar')">📄 Accomplishment</button>
       <button type="button" role="tab" data-tab="hr" data-alias="leave grv" class="hidden" onclick="tabGo('hr')">🧑‍💼 HR<span id="hrBadge" class="badge hidden"></span></button>
       <button type="button" data-tab="leave" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
@@ -1167,6 +1180,35 @@
       <div id="dBody"></div>
       <div id="edStatsBox"></div>
     </div>
+    <div id="statCard" class="card panel pnl toff" data-panel="stats" data-tabs="stats" data-title="📈 Statistics">
+      <div class="calseg" id="stSeg" role="group" aria-label="Statistics section"><button type="button" data-v="ov" onclick="statView('ov')">Overview</button><button type="button" data-v="tb" onclick="statView('tb')">Build a table</button><button type="button" data-v="rep" onclick="statView('rep')">🔁 Repeats</button><button type="button" data-v="hist" id="stHistBtn" class="hidden" onclick="statView('hist')">Older totals</button></div>
+      <div class="dctl" id="stCtl" style="margin-top:10px"><select id="stPer" aria-label="Period" onchange="statLoad()" style="width:auto;margin:0"><option value="today">Today</option><option value="7">Last 7 days</option><option value="month" selected>This month</option><option value="lastmonth">Last month</option><option value="quarter">This quarter</option><option value="lastquarter">Last quarter</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="12">Last 12 months</option><option value="custom">Choose dates…</option></select>
+        <span id="stCustom" class="hidden"><input type="date" id="stFrom" aria-label="From" style="width:auto;margin:0"> to <input type="date" id="stTo" aria-label="To" style="width:auto;margin:0"> <button class="link" type="button" onclick="statLoad()">Show</button></span>
+        <span id="stModW"><select id="stMod" aria-label="Modality" onchange="statLoad()" style="width:auto;margin:0"><option value="">All modalities</option><option value="XR">X-ray</option><option value="CT">CT</option><option value="US">Ultrasound</option></select></span>
+        <select id="stSite" aria-label="Facility" onchange="statLoad()" style="width:auto;margin:0"><option value="simc">SIMC</option><option value="out">Outside facilities</option><option value="all">SIMC + outside</option></select>
+        <button class="link" type="button" onclick="statLoad(true)">↻ Refresh</button><button class="link" type="button" onclick="statCsv()">⬇ Download for Excel (CSV)</button><button class="link" type="button" onclick="statPrint()">🖨 Print / PDF</button></div>
+      <div id="stMsg" class="msg err"></div>
+      <div id="stV_ov"><div id="stBody"></div></div>
+      <div id="stV_tb" class="hidden">
+        <div id="tbSaved" class="tbsaved"></div>
+        <div class="grid2" style="margin-top:8px"><div><label for="tbRow">Rows</label><select id="tbRow"></select></div><div><label for="tbCol">Columns</label><select id="tbCol"></select></div><div><label for="tbMeas">Count</label><select id="tbMeas"></select></div><div><label for="tbAdd">Filters</label><select id="tbAdd" onchange="tbAddF(this)"></select></div></div>
+        <div id="tbFlt"></div>
+        <div class="row2" style="margin-top:8px"><button type="button" class="btn" id="tbBtn" style="width:auto" onclick="tbGo()">Make the table</button><button type="button" class="btn alt" style="width:auto" onclick="tbSave()">⭐ Save these choices</button></div>
+        <div id="stTbMsg"></div><div id="tbOut"></div>
+      </div>
+      <div id="stV_rep" class="hidden">
+        <p class="sub" style="margin:10px 0 8px">Every repeat requested by a radiologist and every repeat a technologist logged at upload. Repeat rate = studies repeated with a new exposure ÷ studies done. Re-sends (better photo, missing images) cost no dose and are counted apart.</p>
+        <div class="dctl"><select id="rrsRange" aria-label="Period" onchange="rrsOpen()" style="width:auto;margin:0"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 365 days</option><option value="custom">Custom…</option></select>
+          <span id="rrsCustom" class="hidden"><input type="date" id="rrsFrom" aria-label="From" style="width:auto;margin:0"> to <input type="date" id="rrsTo" aria-label="To" style="width:auto;margin:0"> <button class="link" type="button" onclick="rrsOpen(true)">Show</button></span>
+          <button class="link" type="button" onclick="rrsOpen(true)">↻ Refresh</button><button class="link" type="button" onclick="rrsCsv()">⬇ Download log (CSV)</button></div>
+        <div id="rrsBody"></div>
+      </div>
+      <div id="stV_hist" class="hidden">
+        <p class="sub" style="margin:10px 0 8px">Monthly totals from logbooks or old census sheets, so the yearly comparison goes back before the portal. Enter only studies that are <b>not</b> in the portal – the two are added together. They count in whole months, quarters and years (not in days, hours or exam types).</p>
+        <div class="dctl"><label for="shYear" class="sub" style="margin:0">Year</label><input type="number" id="shYear" min="1990" max="2100" style="width:110px;margin:0" onchange="statHistOpen()"></div>
+        <div id="shMsg" class="msg"></div><div id="shBody"></div>
+      </div>
+    </div>
     <div id="arCard" class="card panel pnl toff" data-panel="ar" data-tabs="ar" data-title="📄 Accomplishment report">
       <p class="sub" style="margin:0 0 8px">Made from your finalized X-ray, CT and ultrasound reports, outside-facility reads and the duty roster, valued at the PF rates in Settings. It is a Google Doc in the accomplishment reports folder – edit it here or in Google Docs. A draft for last month is made automatically on the 1st.</p>
       <div class="dctl">
@@ -1533,7 +1575,7 @@
     $('adminBadge').classList.add('hidden'); $('prBadge').classList.add('hidden');
     $('rpBadge').classList.add('hidden'); $('rpMineBadge').classList.add('hidden');
     $('stIncNew').classList.toggle('hidden', !cOn); $('stIncMine').classList.toggle('hidden', !cOn);
-    $('stCapa').classList.toggle('hidden', !(cOn && IS_ADMIN)); $('capaBadge').classList.add('hidden'); CAPAM = null; CAPA_TEAM = IS_ADMIN;
+    $('stCapa').classList.toggle('hidden', !(cOn && IS_ADMIN)); $('capaBadge').classList.add('hidden'); CAPAM = null; CAPA_TEAM = IS_ADMIN; STATS = null; ST = { v: 'ov', ov: null, tb: null, flt: [], saved: null }; RRS = { data: null, at: 0 };
     $('stGuide').classList.toggle('hidden', !dOn); $('stDocs').classList.toggle('hidden', !(dOn && IS_ADMIN)); $('docBadge').classList.add('hidden');
     $('stDuty').classList.add('hidden'); $('odCard').classList.add('hidden'); DME = null; DY_EMAIL = '';
     $('stExNew').classList.toggle('hidden', !xOn); $('stExMine').classList.toggle('hidden', !xOn); $('stExQ').classList.toggle('hidden', !(xOn && IS_ADMIN)); $('exBadge').classList.add('hidden');
@@ -1587,6 +1629,7 @@
       critDraw(r.crit || []);
       LVB = r.lv || null; lvBadge(LVB ? LVB.n : 0);
       GRB = r.grv || null; grBadge(GRB ? GRB.n : 0);
+      STATS = r.stats || null;   // 📈 v109
       FBB = r.fb || null; fbSetBadge(FBB ? FBB.n : 0);
       QMB = r.qms || null; qmsSetBadge(QMB ? QMB.n : 0);
       ACC_ON = !!r.acc;
@@ -3725,7 +3768,7 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], queues: ['adm'] }, SITE = null;   // v104: the radiology queues live in 👥 Staff Hub → 🧰 Queues   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['tasks', 'dash', 'ar', 'leave', 'grv', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
+  var HUB = ['tasks', 'dash', 'stats', 'ar', 'leave', 'grv', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
   /* v87: narrow window with a mouse: the wheel and click-and-drag also scroll the tab strips sideways */
   function hScrollable(el) {
     if (!el || el._hs) return; el._hs = 1;
@@ -3764,6 +3807,7 @@
     $('ptabs').classList.remove('hidden');
     tabVis('pacs', !$('stPacs').classList.contains('hidden'));
     tabVis('dash', !SITE && (IS_ADMIN || rad));
+    tabVis('stats', !SITE && !!STATS);
     tabVis('ar', !SITE && (IS_ADMIN || rad));
     tabVis('leave', !SITE && !!(LVB && LVB.on));
     tabVis('grv', !SITE && !!(GRB && GRB.on));
@@ -3826,6 +3870,7 @@
       if (g && groups.indexOf(g.getAttribute('data-g')) === -1) schedView(curView);
     }
     if (t === 'dash') dashOpen();
+    if (t === 'stats') statOpen();
     if (t === 'ar') arOpen();
     if (t === 'leave') lvOpen();
     if (t === 'grv') grOpenTab();
@@ -6418,6 +6463,275 @@
     }).catch(function (e) { list.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
   /* ================= /MACHINE DOWNTIME ================= */
+
+  /* ================= 📈 STATISTICS (v109): counts only – see statOverview / statQuery on the server ================= */
+  var STATS = null, ST = { v: 'ov', ov: null, tb: null, flt: [], saved: null }, ST_M = { XR: 'X-ray', CT: 'CT', US: 'Ultrasound' };
+  function stN(n) { return n === null || n === undefined ? '–' : typeof n === 'number' ? n.toLocaleString('en-US') : String(n); }
+  function stPct(a, b) { if (!b) return '–'; var p = a / b * 100; return (p > 0 && p < 0.1 ? '<0.1' : p.toFixed(1).replace(/\.0$/, '')) + '%'; }
+  function stYmd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function stDate(ymd, o) { return new Date(ymd + 'T12:00:00').toLocaleDateString('en-US', o || { month: 'short', day: 'numeric', year: 'numeric' }); }
+  /** the label of a time key: 2027-03-01, 2027-03, 2027 Q1, 09:00 … */
+  function stKey(k, dim, short) {
+    if (dim === 'day' && /^\d{4}-\d\d-\d\d$/.test(k)) return stDate(k, short ? { month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    if (dim === 'week' && /^\d{4}-\d\d-\d\d$/.test(k)) return (short ? '' : 'Week of ') + stDate(k, short ? { month: 'short', day: 'numeric' } : null);
+    if (dim === 'month' && /^\d{4}-\d\d$/.test(k)) return stDate(k + '-15', short ? { month: 'short', year: '2-digit' } : { month: 'long', year: 'numeric' });
+    return k;
+  }
+  function stRange() {
+    var v = $('stPer').value, n = new Date(), y = n.getFullYear(), m = n.getMonth(), q = Math.floor(m / 3) * 3, D = function (a, b, c) { return stYmd(new Date(a, b, c)); }, t = stYmd(n);
+    $('stCustom').classList.toggle('hidden', v !== 'custom');
+    return v === 'custom' ? { from: $('stFrom').value, to: $('stTo').value } : v === 'today' ? { from: t, to: t } : v === '7' ? { from: D(y, m, n.getDate() - 6), to: t } : v === 'month' ? { from: D(y, m, 1), to: t } :
+      v === 'lastmonth' ? { from: D(y, m - 1, 1), to: D(y, m, 0) } : v === 'quarter' ? { from: D(y, q, 1), to: t } : v === 'lastquarter' ? { from: D(y, q - 3, 1), to: D(y, q, 0) } : v === 'lastyear' ? { from: D(y - 1, 0, 1), to: D(y - 1, 11, 31) } :
+      v === '12' ? { from: D(y, m - 11, 1), to: t } : { from: D(y, 0, 1), to: t };
+  }
+  function statOpen() { statView(ST.v === 'hist' && !(STATS && STATS.team) ? 'ov' : ST.v); }
+  function statView(v) {
+    ST.v = v; $('stHistBtn').classList.toggle('hidden', !(STATS && STATS.team));
+    Array.prototype.forEach.call($('stSeg').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); b.setAttribute('aria-pressed', b.getAttribute('data-v') === v ? 'true' : 'false'); });
+    $('stCtl').classList.toggle('hidden', v !== 'ov' && v !== 'tb'); $('stModW').classList.toggle('hidden', v !== 'ov');
+    ['ov', 'tb', 'rep', 'hist'].forEach(function (k) { $('stV_' + k).classList.toggle('hidden', k !== v); });
+    if (v === 'rep') return rrsOpen(); if (v === 'hist') return statHistOpen();
+    statLoad();
+  }
+  function statLoad(force) {
+    var r = stRange(); if (!r.from || !r.to) return; if (r.from > r.to) { $('stMsg').textContent = 'The first date is after the last one.'; return; }
+    $('stMsg').textContent = '';
+    var mod = ST.v === 'ov' ? $('stMod').value : '', key = [r.from, r.to, $('stSite').value, mod].join('|');
+    if (!force && ST.ov && ST.key === key && Date.now() - ST.at < 300000) return ST.v === 'ov' ? statDraw() : statTb();
+    var box = $(ST.v === 'ov' ? 'stBody' : 'stTbMsg'), seq = ST.seq = (ST.seq || 0) + 1; box.innerHTML = '<p class="sub">Counting…</p>'; if (ST.v === 'ov') $('stBody').setAttribute('aria-busy', 'true');
+    run('statOverview', token, r.from, r.to, $('stSite').value, mod).then(function (d) {
+      if (seq !== ST.seq) return; if (d.expired) return expired(); $('stBody').removeAttribute('aria-busy');
+      if (!d.ok) { box.innerHTML = '<p class="sub err">' + esc(d.msg) + '</p>'; return; }
+      ST.ov = d; ST.key = key; ST.at = Date.now(); $('stTbMsg').innerHTML = '';
+      if (ST.v === 'ov') statDraw(); else if (ST.v === 'tb') statTb();
+    }).catch(function (e) { if (seq === ST.seq) box.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function stSiteLab(s) { return s === 'all' ? 'SIMC and outside facilities' : s === 'out' ? 'Outside facilities only' : 'SIMC'; }
+  function stChange(n, was, what) { if (was === null || was === undefined) return ''; var d = n - was; return '<div class="ds">' + (d === 0 ? '= same as' : (d > 0 ? '▲ ' : '▼ ') + stN(Math.abs(d)) + (was ? ' (' + (d > 0 ? '+' : '−') + stPct(Math.abs(d), was) + ')' : '') + ' vs') + ' ' + what + ': ' + stN(was) + '</div>'; }
+  function stBars(title, list, total, note, dim, max) {
+    list = (list || []).filter(function (x) { return x.n || dim === 'age'; }); if (!list.some(function (x) { return x.n; })) return '';
+    var top = Math.max.apply(null, list.map(function (x) { return x.n; })), cut = max && list.length > max ? list.slice(max) : [], row = function (x) {
+      return '<tr><th scope="row">' + esc(stKey(x.k, dim)) + '</th><td class="stb">' + (x.n ? '<i style="width:' + (x.n / top * 100).toFixed(1) + '%"></i>' : '') + '</td><td class="num">' + stN(x.n) + '</td><td class="num stp">' + stPct(x.n, total) + '</td></tr>'; };
+    return '<section class="stsec"><h3 class="dh">' + title + '</h3>' + (note ? '<p class="hint" style="margin:0 0 4px">' + note + '</p>' : '') + '<table class="stbt">' + (cut.length ? list.slice(0, max) : list).map(row).join('') + '</table>' +
+      (cut.length ? '<details class="info"><summary>' + cut.length + ' more</summary><table class="stbt">' + cut.map(row).join('') + '</table></details>' : '') + '</section>';
+  }
+  function stTotal(d) { return d.tiles.reduce(function (a, x) { return a + x.n; }, 0); }
+  function statDraw() {
+    var d = ST.ov, tot = stTotal(d), h = '', mods = d.tiles.map(function (x) { return x.mod; }), rg = stDate(d.from) + (d.to !== d.from ? ' – ' + stDate(d.to) : '');
+    h += '<p class="sub" style="margin:10px 0 0"><b>' + esc(rg) + '</b> · ' + esc(stSiteLab(d.site)) + (d.full ? '' : ' · <b>only the studies you read</b>') + '</p>';
+    if (!tot) { $('stBody').innerHTML = h + '<p class="sub" style="margin-top:12px">No studies in this period.</p>'; return; }
+    h += '<div class="dtiles">' + (d.tiles.length > 1 ? '<div class="dtile"><div class="dt">All exams</div><div class="dv">' + stN(tot) + '</div>' + (d.logbook ? '<div class="ds">' + stN(d.logbook) + ' of them from the logbook totals</div>' : '') + '</div>' : '') + d.tiles.map(function (x) {
+      return '<div class="dtile"><div class="dt"><span class="k ' + x.mod + '"></span> ' + x.name + '</div><div class="dv">' + stN(x.n) + '</div>' +
+        (x.avg !== null ? '<div class="ds">' + stN(x.avg) + ' a day' + (x.first > d.from ? ' (since ' + esc(stDate(x.first)) + ')' : '') + '</div>' : '') + (x.busy ? '<div class="ds">busiest: ' + esc(stDate(x.busy.d, { month: 'short', day: 'numeric' })) + ' – ' + stN(x.busy.n) + '</div>' : '') +
+        '<div class="ds">' + stN(x.visits) + ' visit' + (x.visits === 1 ? '' : 's') + (x.images !== null ? ' · ' + stN(x.images) + ' images · ' + stN(x.patients) + ' different patients' : '') + '</div>' +
+        stChange(x.n, x.prev, d.prev[0].slice(0, 7) === d.prev[1].slice(0, 7) ? stDate(d.prev[0], { month: 'short', day: 'numeric' }) + '–' + Number(d.prev[1].slice(8)) : 'the period before') + stChange(x.n, x.year, 'a year earlier') + '</div>'; }).join('') +
+      (d.outside || []).map(function (x) { return '<div class="dtile"><div class="dt">🏥 ' + esc(x.name) + '</div><div class="dv">' + stN(x.n) + '</div><div class="ds">read for them – not in the SIMC counts</div></div>'; }).join('') + '</div>';
+    h += '<section class="stsec wide"><h3 class="dh">Exams per ' + d.unit + '</h3>' + (mods.length > 1 ? '<div class="stleg">' + mods.map(function (m) { return '<span><span class="k ' + m + '"></span> ' + ST_M[m] + '</span>'; }).join('') + '</div>' : '') + '<div id="stTrend" class="sttrend"></div>' +
+      '<details class="info"><summary>Show as a table</summary><div class="dscroll"><table class="dtab"><tr><th>' + d.unit.replace(/^./, function (c) { return c.toUpperCase(); }) + '</th>' + mods.map(function (m) { return '<th class="num">' + ST_M[m] + '</th>'; }).join('') + '<th class="num">Total</th></tr>' +
+      d.keys.map(function (k, i) { return '<tr><td>' + esc(stKey(k, d.unit)) + '</td>' + mods.map(function (m) { return '<td class="num">' + stN(d.series[m][i]) + '</td>'; }).join('') + '<td class="num"><b>' + stN(mods.reduce(function (a, m) { return a + d.series[m][i]; }, 0)) + '</b></td></tr>'; }).join('') + '</table></div></details></section>';
+    if (d.timed) h += '<section class="stsec wide"><h3 class="dh">When studies come in</h3><p class="hint" style="margin:0 0 6px">Hour the study was put in the portal, by day of the week. The scan itself is a little earlier. Office hours: ' + esc(d.office) + '.</p>' + stHeat(d.heat) + '</section>';
+    h += '<div class="stgrid">' + stBars('Office / after hours', d.shift, d.timed, 'Holidays are not taken out.') + stBars('Source', d.source, tot) + stBars('Priority', d.priority, tot) + stBars('Body region', d.region, tot) +
+      d.exam.map(function (x) { return stBars(x.name + ' exams', x.list, x.list.reduce(function (a, y) { return a + y.n; }, 0), '', '', 10); }).join('') + stBars('Age group', d.age, tot, 'Years; babies under 1 are in the first group.', 'age') + stBars('Sex', d.sex, tot) +
+      stBars('CT contrast', d.contrast, d.contrast.reduce(function (a, x) { return a + x.n; }, 0)) + stBars('Side (paired X-rays)', d.side, d.side.reduce(function (a, x) { return a + x.n; }, 0)) + '</div>';
+    var per = function (t, l, note) { return l && l.length ? '<section class="stsec wide"><h3 class="dh">' + t + '</h3>' + (note ? '<p class="hint" style="margin:0 0 4px">' + note + '</p>' : '') + '<div class="dscroll"><table class="dtab"><tr><th></th>' + mods.map(function (m) { return '<th class="num">' + ST_M[m] + '</th>'; }).join('') + (mods.length > 1 ? '<th class="num">Total</th>' : '') + '<th class="num">Share</th></tr>' +
+      l.map(function (x) { return '<tr><td>' + esc(x.k) + '</td>' + x.m.map(function (n) { return '<td class="num">' + stN(n) + '</td>'; }).join('') + (mods.length > 1 ? '<td class="num"><b>' + stN(x.n) + '</b></td>' : '') + '<td class="num">' + stPct(x.n, d.timed) + '</td></tr>'; }).join('') + '</table></div></section>' : ''; };
+    h += per('Per technologist', d.tech, 'Who put the study in the portal. Workload, not performance.') + per('Per radiologist', d.reader, 'Who made the final report.');
+    if (d.other && d.other.length) h += '<section class="stsec wide"><h3 class="dh">Quality and service in the same period</h3><div class="dtiles" style="margin-top:4px">' + d.other.map(function (x) { return '<div class="dtile"><div class="dt">' + esc(x.t) + '</div><div class="dv">' + stN(x.n) + '</div>' + (x.s ? '<div class="ds">' + esc(x.s) + '</div>' : '') + '</div>'; }).join('') + '</div></section>';
+    h += '<details class="info" style="margin-top:14px"><summary>How these are counted</summary><p class="sub" style="margin:6px 0">Each exam counts as one: chest + elbow in one visit are 2 exams and 1 visit. Repeat uploads, cancelled and unfinished uploads and training accounts are left out. The day and hour are when the study was put in the portal. Ultrasound and CT reports made outside the portal forms are counted once they are finalized, with their details as “Not recorded”. “Different patients” is known for X-ray only. Turnaround times are in 📊 TAT.</p></details>';
+    $('stBody').innerHTML = h; stTrendDraw();
+  }
+  function stHeat(H) {
+    var max = 1, D = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; H.forEach(function (r) { r.forEach(function (n) { if (n > max) max = n; }); });
+    return '<div class="dscroll"><table class="stheat"><tr><th></th>' + H[0].map(function (_, i) { return '<th scope="col">' + pad(i) + '</th>'; }).join('') + '<th scope="col">All</th></tr>' + H.map(function (r, i) {
+      return '<tr><th scope="row">' + D[i] + '</th>' + r.map(function (n, j) { var a = n ? 0.12 + 0.88 * n / max : 0; return '<td title="' + D[i] + ' ' + pad(j) + ':00–' + pad(j) + ':59 · ' + n + ' exam' + (n === 1 ? '' : 's') + '" style="' + (n ? '--a:' + (a * 100).toFixed(0) + '%' : '') + '" class="' + (n ? (a > 0.8 ? 'f d' : 'f') : '') + '">' + (n || '') + '</td>'; }).join('') + '<td class="stall">' + stN(r.reduce(function (x, y) { return x + y; }, 0)) + '</td></tr>'; }).join('') + '</table></div>';
+  }
+  /** stacked bars, drawn at the real width of the card (readable on a phone), with a tooltip on hover / tap / keyboard */
+  function stTrendDraw() {
+    var box = $('stTrend'), d = ST.ov; if (!box || !d || !box.clientWidth) return;
+    var W = box.clientWidth, H = 220, L = 38, B = 24, T = 8, mods = d.tiles.map(function (x) { return x.mod; }), n = d.keys.length, tot = d.keys.map(function (_, i) { return mods.reduce(function (a, m) { return a + d.series[m][i]; }, 0); });
+    var top = Math.max.apply(null, tot.concat([1])), st = Math.pow(10, Math.floor(Math.log10(top))), step = [1, 2, 5, 10].map(function (k) { return k * st / 2; }).filter(function (k) { return k >= 1 && top / k <= 4; })[0] || Math.max(1, Math.ceil(top / 4)), Y = Math.ceil(top / step) * step;
+    var y = function (v) { return T + (H - T - B) * (1 - v / Y); }, slot = (W - L) / n, bw = Math.max(2, Math.min(24, slot - (slot > 6 ? 2 : 1))), s = '';
+    for (var g = 0; g <= Y; g += step) s += '<line x1="' + L + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" class="g"/><text x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + stN(g) + '</text>';
+    var every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((W - L) / 58))));
+    d.keys.forEach(function (k, i) {
+      var x = L + slot * i + (slot - bw) / 2, base = 0;
+      var last = mods.filter(function (m) { return d.series[m][i]; }).pop();
+      mods.forEach(function (m) { var v = d.series[m][i]; if (!v) return; var y1 = y(base + v), hh = Math.max(1, y(base) - y1 - (base ? 2 : 0)); if (m === last) { var r = Math.min(4, bw / 2, hh); s += '<path class="' + m + '" d="M' + x + ',' + (y1 + hh) + 'v' + -(hh - r) + 'q0,' + -r + ' ' + r + ',' + -r + 'h' + (bw - 2 * r) + 'q' + r + ',0 ' + r + ',' + r + 'v' + (hh - r) + 'z"/>'; } else s += '<rect class="' + m + '" x="' + x + '" y="' + y1 + '" width="' + bw + '" height="' + hh + '"/>'; base += v; });
+      if (i % every === 0 && (i + every <= n || every === 1 || n - i > every / 2)) s += '<text x="' + Math.min(W - 18, L + slot * (i + 0.5)) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(stKey(k, d.unit, true)) + '</text>';
+      s += '<rect class="hit" data-i="' + i + '" x="' + (L + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + (H - T - B) + '"/>';
+    });
+    box.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" tabindex="0" aria-label="Exams per ' + d.unit + '. The same numbers are in the table below; use the left and right arrow keys to read them one by one.">' + s + '</svg><div class="sttip hidden" role="status"></div>';
+    var tip = box.querySelector('.sttip'), at = -1, show = function (i) {
+      if (i < 0 || i >= n) return; at = i; Array.prototype.forEach.call(box.querySelectorAll('.hit'), function (r, j) { r.classList.toggle('on', j === i); });
+      tip.innerHTML = '<b>' + esc(stKey(d.keys[i], d.unit)) + '</b>' + mods.map(function (m) { return '<div><span class="k ' + m + '"></span> ' + ST_M[m] + ' <b>' + stN(d.series[m][i]) + '</b></div>'; }).join('') + (mods.length > 1 ? '<div>Total <b>' + stN(tot[i]) + '</b></div>' : '');
+      tip.classList.remove('hidden'); tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, L + slot * (i + 0.5) - tip.offsetWidth / 2)) + 'px';
+    }, hide = function () { at = -1; tip.classList.add('hidden'); Array.prototype.forEach.call(box.querySelectorAll('.hit.on'), function (r) { r.classList.remove('on'); }); }, svg = box.querySelector('svg');
+    svg.onpointermove = svg.onpointerdown = function (e) { var i = Math.floor((e.clientX - svg.getBoundingClientRect().left - L) / slot); if (i >= 0 && i < n) show(i); };
+    svg.onpointerleave = function (e) { if (e.pointerType === 'mouse') hide(); }; svg.onblur = hide;
+    svg.onkeydown = function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); show(Math.min(n - 1, at + 1)); } if (e.key === 'ArrowLeft') { e.preventDefault(); show(Math.max(0, at === -1 ? n - 1 : at - 1)); } if (e.key === 'Escape') hide(); };
+  }
+  window.addEventListener('resize', function () { clearTimeout(ST.rs); ST.rs = setTimeout(function () { if (TAB === 'stats' && ST.v === 'ov') stTrendDraw(); }, 200); });
+
+  /* ---- 🧮 build a table ---- */
+  var ST_PRE = [['Monthly census', { range: 'year', row: 'month', col: 'modality' }], ['Busy hours by day', { range: '12', row: 'hour', col: 'dow' }], ['Exams by source', { range: 'year', row: 'exam', col: 'source' }], ['Age groups', { range: 'year', row: 'age', col: 'modality' }]];
+  function statTb() {
+    var d = ST.ov, opt = function (id, list, none) { var s = $(id), v = s.value; s.innerHTML = (none ? '<option value="">' + none + '</option>' : '') + list.map(function (x) { return '<option value="' + x.k + '">' + esc(x.label) + '</option>'; }).join(''); if (v && list.some(function (x) { return x.k === v; })) s.value = v; };
+    var fresh = !$('tbRow').options.length; opt('tbRow', d.dims); opt('tbCol', d.dims, 'No columns (totals only)'); opt('tbMeas', d.measures); if (fresh) { $('tbRow').value = 'month'; $('tbCol').value = 'modality'; }
+    stFltDraw(); stSavedDraw();
+    if (ST.saved === null) { ST.saved = []; run('statTables', token, 'list').then(function (r) { if (r.ok) { ST.saved = r.items; stSavedDraw(); } }).catch(function () { ST.saved = null; }); }
+    if (ST.runAfter) { ST.runAfter = false; tbGo(); }
+  }
+  function stFltDraw() {
+    var d = ST.ov, dims = d.dims.filter(function (x) { return d.values[x.k] && d.values[x.k].length; });
+    $('tbFlt').innerHTML = ST.flt.map(function (f, i) {
+      var vals = (d.values[f.k] || []).slice(); f.v.forEach(function (v) { if (vals.indexOf(v) === -1) vals.push(v); }); var lab = (dims.filter(function (x) { return x.k === f.k; })[0] || d.dims.filter(function (x) { return x.k === f.k; })[0] || { label: f.k }).label;
+      return '<fieldset class="tbf"><legend>' + esc(lab) + ' <button type="button" class="link" onclick="ST.flt.splice(' + i + ', 1); stFltDraw()" aria-label="Remove the filter ' + esc(lab) + '">✕</button></legend>' + vals.map(function (v) { return '<label><input type="checkbox" data-f="' + i + '" value="' + esc(v) + '"' + (f.v.indexOf(v) !== -1 ? ' checked' : '') + '> ' + esc(v) + '</label>'; }).join('') + '</fieldset>'; }).join('');
+    Array.prototype.forEach.call($('tbFlt').querySelectorAll('input'), function (c) { c.onchange = function () { var f = ST.flt[+c.getAttribute('data-f')]; f.v = f.v.filter(function (v) { return v !== c.value; }); if (c.checked) f.v.push(c.value); }; });
+    $('tbAdd').innerHTML = '<option value="">+ Add a filter…</option>' + dims.filter(function (x) { return !ST.flt.some(function (f) { return f.k === x.k; }); }).map(function (x) { return '<option value="' + x.k + '">' + esc(x.label) + '</option>'; }).join('');
+  }
+  function tbAddF(s) { if (s.value) { ST.flt.push({ k: s.value, v: [] }); stFltDraw(); } }
+  function tbQ() { var r = stRange(), f = {}; ST.flt.forEach(function (x) { if (x.v.length) f[x.k] = x.v; }); return { range: $('stPer').value, from: r.from, to: r.to, site: $('stSite').value, row: $('tbRow').value, col: $('tbCol').value, measure: $('tbMeas').value, filters: f }; }
+  function tbGo() {
+    var q = tbQ(), b = $('tbBtn'); b.disabled = true; $('stTbMsg').innerHTML = '<p class="sub">Counting…</p>'; $('tbOut').innerHTML = '';
+    run('statQuery', token, q).then(function (r) {
+      b.disabled = false; if (r.expired) return expired();
+      if (!r.ok) { ST.tb = null; $('stTbMsg').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      $('stTbMsg').innerHTML = ''; ST.tb = r; $('tbOut').innerHTML = '<h3 class="dh">' + esc(tbTitle(r)) + '</h3><p class="hint" style="margin:0 0 6px">' + esc(tbSub(r)) + '</p>' + (r.total ? '<div class="dscroll">' + tbHtml(r) + '</div>' + tbNote(r) : '<p class="sub">Nothing matches.</p>');
+    }).catch(function (e) { b.disabled = false; $('stTbMsg').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function tbTitle(r) { return r.measureLabel + ' by ' + r.rowLabel.toLowerCase() + (r.colLabel ? ' and ' + r.colLabel.toLowerCase() : ''); }
+  function tbSub(r) { return stDate(r.from) + ' – ' + stDate(r.to) + ' · ' + stSiteLab(r.site) + (r.full ? '' : ' · only the studies you read') + (r.filters.length ? ' · ' + r.filters.join(' · ') : ''); }
+  function tbHtml(r) {
+    var mix = r.measure === 'patients' || r.measure === 'visits';
+    return '<table class="dtab"><thead><tr><th>' + esc(r.rowLabel) + '</th>' + r.cols.map(function (c) { return '<th class="num">' + esc(stKey(c, r.col)) + '</th>'; }).join('') + '<th class="num">' + (r.col ? 'Total' : esc(r.measureLabel)) + '</th>' + (mix ? '' : '<th class="num">Share</th>') + '</tr></thead><tbody>' +
+      r.rows.map(function (k, i) { return '<tr><td>' + esc(stKey(k, r.row)) + '</td>' + r.cells[i].map(function (n) { return '<td class="num">' + (n ? stN(n) : '<span class="ds">0</span>') + '</td>'; }).join('') + '<td class="num"><b>' + stN(r.rowTot[i]) + '</b></td>' + (mix ? '' : '<td class="num">' + stPct(r.rowTot[i], r.total) + '</td>') + '</tr>'; }).join('') +
+      '</tbody><tfoot><tr><th>Total</th>' + r.colTot.map(function (n) { return '<th class="num">' + stN(n) + '</th>'; }).join('') + '<th class="num">' + stN(r.total) + '</th>' + (mix ? '' : '<th></th>') + '</tr></tfoot></table>';
+  }
+  function tbNote(r) {
+    var n = []; if (r.measure === 'patients' || r.measure === 'visits') n.push('The same ' + (r.measure === 'patients' ? 'patient' : 'visit') + ' can be in more than one row, so the rows can add up to more than the total.');
+    if (r.measure === 'patients' || r.measure === 'images') n.push('X-ray only.'); if (r.left) n.push(stN(r.left) + ' stud' + (r.left === 1 ? 'y does' : 'ies do') + ' not apply to these rows or columns (e.g. contrast is for CT only) and ' + (r.left === 1 ? 'is' : 'are') + ' left out.');
+    if (r.logbook) n.push(stN(r.logbook) + ' come from the logbook totals.'); if (r.cut) n.push(r.cut + ' more rows are not shown.');
+    return n.length ? '<p class="hint" style="margin-top:6px">' + esc(n.join(' ')) + '</p>' : '';
+  }
+  function tbLoad(q) {
+    $('stPer').value = q.range || 'custom'; if (q.range === 'custom') { $('stFrom').value = q.from; $('stTo').value = q.to; } $('stSite').value = q.site || 'simc';
+    $('tbRow').value = q.row; $('tbCol').value = q.col || ''; $('tbMeas').value = q.measure || 'exams'; ST.flt = Object.keys(q.filters || {}).map(function (k) { return { k: k, v: q.filters[k].slice() }; });
+    ST.runAfter = true; statLoad();
+  }
+  function stSavedDraw() {
+    $('tbSaved').innerHTML = '<span class="sub" style="margin:0">Ready-made:</span> ' + ST_PRE.map(function (x, i) { return '<button type="button" class="chip" onclick="tbLoad(ST_PRE[' + i + '][1])">' + esc(x[0]) + '</button>'; }).join(' ') +
+      (ST.saved && ST.saved.length ? ' <span class="sub" style="margin:0 0 0 6px">Yours:</span> ' + ST.saved.map(function (x, i) { return '<span class="tbsv"><button type="button" class="chip" onclick="tbLoad(ST.saved[' + i + '].q)">⭐ ' + esc(x.name) + '</button><button type="button" class="link" aria-label="Delete ' + esc(x.name) + '" onclick="tbDel(' + i + ')">✕</button></span>'; }).join(' ') : '');
+  }
+  function tbSave() { var n = window.prompt('Name of this table (e.g. Monthly census for MCC):'); if (!n || !n.trim()) return; run('statTables', token, 'save', { name: n, q: tbQ() }).then(function (r) { if (r.expired) return expired(); if (!r.ok) return dashAlert(r.msg); ST.saved = r.items; stSavedDraw(); }).catch(function () { dashAlert('Could not save the table. Please try again.'); }); }
+  function tbDel(i) { var x = ST.saved[i]; if (!x || !confirm('Delete the saved table "' + x.name + '"?')) return; run('statTables', token, 'del', { name: x.name }).then(function (r) { if (r.ok) { ST.saved = r.items; stSavedDraw(); } }).catch(function () { dashAlert('Could not delete it. Please try again.'); }); }
+
+  /* ---- downloads and printing ---- */
+  function stCsvSave(name, rows) {
+    var q = function (v) { if (v === null || v === undefined) v = ''; if (typeof v !== 'number') { v = String(v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; } v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function (r) { return r.map(q).join(','); }).join('\r\n')], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function stOvTables(d) {   // every breakdown as [title, header, rows] – for the download and the printed report
+    var tot = stTotal(d), mods = d.tiles.map(function (x) { return x.mod; }), names = mods.map(function (m) { return ST_M[m]; }), one = function (t, l, sum) { return l && l.some(function (x) { return x.n; }) ? [t, [t, 'Exams', 'Share'], l.filter(function (x) { return x.n; }).map(function (x) { return [x.k, x.n, stPct(x.n, sum || tot)]; })] : null; };
+    var s = function (l) { return l.reduce(function (a, x) { return a + x.n; }, 0); }, per = function (t, l) { return l && l.length ? [t, [t].concat(names, ['Total']), l.map(function (x) { return [x.k].concat(x.m, [x.n]); })] : null; };
+    return [['Totals', ['Modality', 'Exams', 'Average a day', 'Visits', 'X-ray images', 'Different X-ray patients', 'Period before', 'A year earlier'], d.tiles.map(function (x) { return [x.name, x.n, x.avg, x.visits, x.images, x.patients, x.prev, x.year]; })],
+      ['Exams per ' + d.unit, [d.unit].concat(names, ['Total']), d.keys.map(function (k, i) { return [stKey(k, d.unit)].concat(mods.map(function (m) { return d.series[m][i]; }), [mods.reduce(function (a, m) { return a + d.series[m][i]; }, 0)]); })],
+      one('Office / after hours', d.shift, d.timed), one('Source', d.source), one('Priority', d.priority), one('Body region', d.region)].concat(d.exam.map(function (x) { return one(x.name + ' exam', x.list, s(x.list)); }), [one('Age group', d.age), one('Sex', d.sex), one('CT contrast', d.contrast, s(d.contrast)), one('Side', d.side, s(d.side)),
+      per('Technologist', d.tech), per('Radiologist (final report)', d.reader), d.outside && d.outside.length ? ['Outside facilities (not in the counts above)', ['Facility', 'Exams'], d.outside.map(function (x) { return [x.name, x.n]; })] : null, d.other && d.other.length ? ['Quality and service', ['', 'Number', 'Details'], d.other.map(function (x) { return [x.t.replace(/^[^A-Za-z]+/, ''), x.n, x.s]; })] : null]).filter(Boolean);
+  }
+  function statCsv() {
+    if (ST.v === 'tb') { var r = ST.tb; if (!r) return dashAlert('Make a table first.'); return stCsvSave('statistics_' + r.row + (r.col ? '_by_' + r.col : '') + '_' + r.from + '_to_' + r.to + '.csv', [[tbTitle(r)], [tbSub(r)], [], [r.rowLabel].concat(r.cols.map(function (c) { return stKey(c, r.col); }), ['Total'])].concat(r.rows.map(function (k, i) { return [stKey(k, r.row)].concat(r.cells[i], [r.rowTot[i]]); }), [['Total'].concat(r.colTot, [r.total])])); }
+    var d = ST.ov; if (!d) return; var rows = [['SIMC Radiology statistics'], [d.from + ' to ' + d.to, stSiteLab(d.site) + (d.full ? '' : ' - only the studies read by ' + d.by)]];
+    stOvTables(d).forEach(function (t) { rows.push([], t[1]); t[2].forEach(function (x) { rows.push(x); }); }); stCsvSave('statistics_' + d.from + '_to_' + d.to + '.csv', rows);
+  }
+  function statPrint() {
+    var tb = ST.v === 'tb', d = tb ? ST.tb : ST.ov; if (!d) return dashAlert(tb ? 'Make a table first.' : 'Nothing to print yet.');
+    var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
+    var cell = function (v, i) { return '<td' + (i ? ' class="num"' : '') + '>' + esc(typeof v === 'number' ? stN(v) : v === null || v === undefined ? '–' : v) + '</td>'; };
+    var body = tb ? '<h2>' + esc(tbTitle(d)) + '</h2>' + tbHtml(d) + tbNote(d) : stOvTables(d).map(function (t) { return '<section><h2>' + esc(t[0]) + '</h2><table class="' + (t[1].length < 4 ? 'nar' : '') + '"><thead><tr>' + t[1].map(function (x, i) { return '<th' + (i ? ' class="num"' : '') + '>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + t[2].map(function (r) { return '<tr>' + r.map(cell).join('') + '</tr>'; }).join('') + '</tbody></table></section>'; }).join('');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>SIMC Radiology statistics ' + d.from + ' to ' + d.to + '</title><style>@page{margin:15mm}body{font:12px/1.4 Arial,sans-serif;color:#111;margin:20px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:16px 0 4px;break-after:avoid}p{margin:3px 0}table{border-collapse:collapse;width:100%;font-size:11px}table.nar{width:auto;min-width:50%}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}th{background:#eee}.num{text-align:right}tr{break-inside:avoid}thead{display:table-header-group}.f{margin-top:16px;border-top:1px solid #999;padding-top:6px;font-size:10.5px;color:#444}</style></head><body>' +
+      '<p>SIARGAO ISLAND MEDICAL CENTER · Radiology Department</p><h1>Radiology statistics</h1><p><b>' + esc(tb ? tbSub(d) : stDate(d.from) + ' – ' + stDate(d.to) + ' · ' + stSiteLab(d.site) + (d.full ? '' : ' · only the studies read by ' + d.by)) + '</b></p>' + body +
+      '<p class="f">Generated from the SIMC Radiology Portal on ' + esc(new Date().toLocaleString()) + ' by ' + esc(d.by) + '. Counts only, no patient data. One exam = one study; repeat, cancelled and unfinished uploads are not counted. Dates and hours are when the study was put in the portal. Office hours: ' + esc(d.office) + '.' + (d.logbook ? ' ' + stN(d.logbook) + ' studies are monthly totals entered from the logbooks.' : '') + '</p></body></html>');
+    w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 300);
+  }
+
+  /* ---- 📒 older monthly totals (from logbooks) ---- */
+  function statHistOpen(save) {
+    var y = $('shYear'); if (!y.value) y.value = new Date().getFullYear(); var d = null;
+    if (save) { d = {}; Array.prototype.forEach.call($('shBody').querySelectorAll('input[data-k]'), function (i) { if (i.value.trim() !== i.getAttribute('data-was')) d[i.getAttribute('data-k')] = i.value.trim(); }); }
+    var yr = save ? ST.shY : y.value; if (!save) $('shBody').innerHTML = '<p class="sub">Loading…</p>'; $('shMsg').textContent = save ? 'Saving…' : ''; $('shMsg').className = 'msg';
+    run('statHist', token, yr, d).then(function (r) {
+      if (r.expired) return expired(); if (!r.ok) { $('shMsg').textContent = r.msg; $('shMsg').className = 'msg err'; if (!save) $('shBody').innerHTML = ''; return; }
+      ST.shY = r.year; y.value = r.year; if (save) ST.ov = null; $('shMsg').textContent = r.msg || ''; $('shMsg').className = 'msg ok';
+      $('shBody').innerHTML = '<div class="dscroll"><table class="dtab"><tr><th>' + esc(r.year) + '</th><th>X-ray</th><th>CT</th><th>Ultrasound</th></tr>' + Array.from({ length: 12 }, function (_, i) {
+        var ym = r.year + '-' + pad(i + 1); return '<tr><td>' + esc(stKey(ym, 'month')) + '</td>' + ['XR', 'CT', 'US'].map(function (m) { var k = ym + '|' + m, v = r.vals[k] || ''; return '<td><input type="text" inputmode="numeric" maxlength="7" style="width:90px;margin:0;padding:6px 8px" data-k="' + k + '" data-was="' + v + '" value="' + v + '" aria-label="' + ST_M[m] + ' ' + esc(stKey(ym, 'month')) + '">' + (r.portal[k] ? '<div class="ds">+ ' + stN(r.portal[k]) + ' in the portal</div>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
+        '</table></div><button type="button" class="btn" style="width:auto" onclick="statHistOpen(true)">Save ' + esc(r.year) + '</button>';
+    }).catch(function (e) { $('shMsg').textContent = 'Could not ' + (save ? 'save' : 'load') + ': ' + ((e && e.message) || e); $('shMsg').className = 'msg err'; if (!save) $('shBody').innerHTML = ''; });
+  }
+
+  /* ---- 🔁 Repeats: repeat / reject analysis (moved here from the PACS, v109) ---- */
+  var RRS = { data: null, at: 0 };
+  function rrsRange() {
+    var v = $('rrsRange').value, iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+    $('rrsCustom').classList.toggle('hidden', v !== 'custom');
+    if (v === 'custom') return { from: $('rrsFrom').value, to: $('rrsTo').value };
+    var t = new Date(), f = new Date(t.getTime() - (Number(v) - 1) * 864e5); return { from: iso(f), to: iso(t) };
+  }
+  function rrsOpen(force) {
+    var rg = rrsRange(), key = rg.from + '|' + rg.to;
+    if ($('rrsRange').value === 'custom' && (!rg.from || !rg.to)) return;
+    if (!force && RRS.data && RRS.key === key && Date.now() - RRS.at < 300000) return rrsDraw();
+    $('rrsBody').innerHTML = '<p class="sub">Loading…</p>';
+    run('repeatStats', token, rg.from, rg.to).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { $('rrsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      RRS = { data: r, key: key, at: Date.now() }; rrsDraw();
+    }).catch(function (e) { $('rrsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function rrsDraw() {
+    var r = RRS.data, rows = r.rows.filter(function (x) { return !x.site; }), siteRows = r.rows.filter(function (x) { return x.site; }), pct = function (a, b) { return b ? (Math.round(a / b * 1000) / 10) + '%' : '–'; };
+    var dose = rows.filter(function (x) { return !/^Re-send/.test(x.type) && x.status !== 'Withdrawn'; });
+    var countDose = function (mod) { return dose.filter(function (x) { return x.mod === mod; }).reduce(function (a, x) { return a + (x.source === 'Tech (at upload)' ? (x.exposures || 1) : (x.status === 'Done' ? (x.exposures || 1) : 0)); }, 0); };
+    var studiesRep = function (mod) { var s = {}; dose.forEach(function (x) { if (x.mod === mod && (x.source === 'Tech (at upload)' || x.status === 'Done')) s[x.ref] = 1; }); return Object.keys(s).length; };
+    var reqs = rows.filter(function (x) { return x.source === 'Radiologist request'; }), open = reqs.filter(function (x) { return x.status === 'Requested'; });
+    var tile = function (t, v, s) { return '<div class="dtile"><div class="dt">' + t + '</div><div class="dv">' + v + '</div><div class="ds">' + s + '</div></div>'; };
+    var h = '<div class="dtiles">' +
+      tile('X-ray repeat rate', pct(studiesRep('XR'), r.studies.XR), studiesRep('XR') + ' of ' + r.studies.XR + ' studies repeated · ' + countDose('XR') + ' extra exposure' + (countDose('XR') === 1 ? '' : 's')) +
+      tile('CT repeat rate', pct(studiesRep('CT'), r.studies.CT), studiesRep('CT') + ' of ' + r.studies.CT + ' studies rescanned · ' + countDose('CT') + ' extra scan' + (countDose('CT') === 1 ? '' : 's')) +
+      (r.studies.US != null ? tile('Ultrasound repeat-scan rate', pct(studiesRep('US'), r.studies.US), studiesRep('US') + ' of ' + r.studies.US + ' ultrasounds re-scanned (no radiation)') : '') +
+      tile('Radiologist requests', reqs.length, reqs.filter(function (x) { return x.status === 'Done'; }).length + ' repeated · ' + reqs.filter(function (x) { return x.status === 'Unable'; }).length + ' couldn’t · ' + reqs.filter(function (x) { return x.status === 'Withdrawn'; }).length + ' withdrawn · ' + rows.filter(function (x) { return /^Re-send/.test(x.type); }).length + ' re-sends (no dose)') +
+      tile('Logged by technologists', rows.filter(function (x) { return x.source === 'Tech (at upload)'; }).length, 'repeats taken before upload') +
+      tile('📭 Sent back as incomplete', ((r.incomplete || {}).XR || 0) + ((r.incomplete || {}).CT || 0) + ((r.incomplete || {}).US || 0), 'missing images – not counted as repeats (X-ray ' + ((r.incomplete || {}).XR || 0) + ' · CT ' + ((r.incomplete || {}).CT || 0) + ')') +
+      tile('Waiting now', open.length, open.length ? 'oldest ' + esc(dtWhen(Math.min.apply(null, open.map(function (x) { return x.at; })))) : 'no open requests') +
+      Object.keys(r.siteStudies || {}).concat(siteRows.map(function (x) { return x.site; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (sc) {
+        var sr = siteRows.filter(function (x) { return x.site === sc; }); return tile('🏥 ' + esc(sc) + ' (outside, not in our rate)', sr.length, sr.length + ' repeat' + (sr.length === 1 ? '' : 's') + ' · ' + ((r.siteStudies || {})[sc] || 0) + ' X-rays done');
+      }).join('') + '</div>';
+    // by reason
+    var lab = {}; ['XR', 'CT', 'US'].forEach(function (m) { (r.criteria[m] || []).forEach(function (g) { g.items.forEach(function (it) { lab[it[0]] = { t: it[1], g: g.g }; }); }); });
+    var by = function (key) { var o = {}; rows.forEach(function (x) { if (x.status === 'Withdrawn') return; (key(x) || []).forEach(function (k) { if (k) o[k] = (o[k] || 0) + 1; }); }); return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }); };
+    var counted = rows.filter(function (x) { return x.status !== 'Withdrawn'; }).length;
+    var table = function (title, list, fmt) { return '<h3 style="margin:16px 0 6px;font-size:15px">' + title + '</h3>' + (list.length ? '<div class="dscroll"><table class="dtab"><tr><th></th><th>Repeats</th><th>Share</th></tr>' + list.map(function (x) { return '<tr><td>' + fmt(x[0]) + '</td><td>' + x[1] + '</td><td>' + pct(x[1], counted) + '</td></tr>'; }).join('') + '</table></div>' : '<p class="sub">None in this period.</p>'); };
+    h += table('By reason', by(function (x) { return x.codes; }), function (k) { var l = lab[k]; return l ? '<b>' + esc(l.g) + '</b> – ' + esc(l.t) : esc(k); });
+    h += table('By technologist', by(function (x) { return [x.tech || '—']; }), esc);
+    h += table('By exam', by(function (x) { return [x.mod + ' · ' + (x.exam || '—')]; }), esc);
+    h += table('Requests by radiologist', by(function (x) { return x.source === 'Radiologist request' ? [x.by || '—'] : []; }), esc);
+    // the log
+    h += '<h3 style="margin:16px 0 6px;font-size:15px">All repeats (' + r.rows.length + ')</h3>' + (r.rows.length ? '<div class="dscroll"><table class="dtab dfail"><tr><th>Logged</th><th>Study</th><th>Source</th><th>Type</th><th>Reasons</th><th>By / tech</th><th>Status</th><th></th></tr>' +
+      r.rows.map(function (x, i) { return '<tr><td>' + esc(dtWhen(x.at)) + '</td><td>' + esc(x.mod) + ' · ' + esc(x.exam) + (x.site ? ' <span class="chipk">🏥 ' + esc(x.site) + '</span>' : '') + '<div class="ds">' + esc(x.ref) + (x.location ? ' · ' + esc(x.location) : '') + '</div></td><td>' + esc(x.source) + '</td><td>' + esc(x.type) + (x.exposures ? '<div class="ds">' + x.exposures + ' extra</div>' : '') + '</td>' +
+        '<td>' + esc(x.reasons) + (x.views ? '<div class="ds">Repeat: ' + esc(x.views) + '</div>' : '') + '</td><td>' + esc(x.by) + (x.tech && x.tech !== x.by ? '<div class="ds">tech: ' + esc(x.tech) + '</div>' : '') + '</td>' +
+        '<td>' + esc(x.status) + (x.wait != null && x.source === 'Radiologist request' && x.status !== 'Requested' ? '<div class="ds">' + esc(stDur(x.wait)) + '</div>' : '') + (x.outcome ? '<div class="ds">' + esc(x.outcome) + '</div>' : '') + '</td>' +
+        '<td>' + (x.mod === 'XR' && (IS_ADMIN || (STATS && STATS.rad)) ? '<button class="link" onclick="rrsOpenCase(' + i + ')">Open</button>' : '') + '</td></tr>'; }).join('') + '</table></div>' : '<p class="sub">No repeats logged in this period. 🎉</p>');
+    $('rrsBody').innerHTML = h;
+  }
+  function stDur(min) { min = Math.round(min || 0); return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + (min % 60) + ' min'; }
+  function rrsOpenCase(i) { var x = RRS.data && RRS.data.rows[i]; if (x && x.mod === 'XR') location.href = 'pacs.html#xr=' + encodeURIComponent(x.ref); }
+  function rrsCsv() {
+    if (!RRS.data) return;
+    var q = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var head = ['RepeatID', 'Logged', 'Modality', 'Ref', 'Exam', 'Location', 'Source', 'Type', 'Reasons', 'Codes', 'Views', 'By', 'Tech', 'Status', 'Resolved', 'Exposures', 'WaitMin', 'Outcome'];
+    var lines = [head.join(',')].concat(RRS.data.rows.map(function (x) { return [x.id, new Date(x.at).toISOString(), x.mod, x.ref, x.exam, x.location, x.source, x.type, x.reasons, x.codes.join(' '), x.views, x.by, x.tech, x.status, x.resolvedAt ? new Date(x.resolvedAt).toISOString() : '', x.exposures, x.wait, x.outcome].map(q).join(','); }));
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' })); a.download = 'repeats_' + RRS.data.from + '_to_' + RRS.data.to + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  /* ================= /STATISTICS ================= */
 
   /* ================= ⏱ SPEED (v106, admins) ================= */
   var SPD_AT = 0;

@@ -792,7 +792,6 @@
     <button id="tabUp" class="hidden" onclick="schedView('xrup')">📤 Upload</button>
     <button id="tabRead" class="hidden" onclick="schedView('xrread')">🗂 Worklist <span id="xrBadge" class="badge hidden"></span></button>
     <button id="tabEd" class="hidden" onclick="schedView('ed')">📝 Edit reports <span id="edBadge" class="badge hidden"></span></button>
-    <button id="tabRep" class="hidden" onclick="schedView('rep')">🔁 Repeats</button>
     <button id="tabTf" class="hidden" onclick="schedView('tf')">🎓 Teaching</button>
   </div>
   <button type="button" class="pback" style="background:none;border:0;cursor:pointer;font:inherit" onclick="hkOpen()" title="Keyboard shortcuts – change them to suit you">⌨<span class="pbt"> Hotkeys</span></button>
@@ -999,14 +998,6 @@
           <div id="tfList"><p class="sub">Loading…</p></div>
         </div>
         <div id="tfView" class="hidden"></div>
-      </div>
-      <div id="vRep" class="hidden pcard">
-        <h2 style="margin:0 0 6px;font-size:18px">🔁 Repeats (reject / repeat analysis)</h2>
-        <p class="sub" style="margin:0 0 8px">Every repeat requested by a radiologist and every repeat a technologist logged at upload. Repeat rate = studies repeated with a new exposure ÷ studies done. Re-sends (better photo, missing images) cost no dose and are counted apart.</p>
-        <div class="dctl"><select id="rrsRange" onchange="rrsOpen()" style="width:auto;margin:0"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom…</option></select>
-          <span id="rrsCustom" class="hidden"><input type="date" id="rrsFrom" style="width:auto;margin:0"> to <input type="date" id="rrsTo" style="width:auto;margin:0"> <button class="link" onclick="rrsOpen(true)">Show</button></span>
-          <button class="link" onclick="rrsOpen(true)">↻ Refresh</button><button class="link" onclick="rrsCsv()">⬇ Download log (CSV)</button></div>
-        <div id="rrsBody"></div>
       </div>
 </div>
 <!-- Ultrasound / CT report editor (full screen) -->
@@ -1498,7 +1489,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 94;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 95;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2414,70 +2405,7 @@
     $('ctBtn').textContent = 'Upload the repeat';
   }
 
-  /* 🔁 Repeats tab: repeat / reject analysis */
-  var RRS = { data: null, at: 0 };
-  function rrsRange() {
-    var v = $('rrsRange').value, iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
-    $('rrsCustom').classList.toggle('hidden', v !== 'custom');
-    if (v === 'custom') return { from: $('rrsFrom').value, to: $('rrsTo').value };
-    var t = new Date(), f = new Date(t.getTime() - (Number(v) - 1) * 864e5); return { from: iso(f), to: iso(t) };
-  }
-  function rrsOpen(force) {
-    var rg = rrsRange(), key = rg.from + '|' + rg.to;
-    if ($('rrsRange').value === 'custom' && (!rg.from || !rg.to)) return;
-    if (!force && RRS.data && RRS.key === key && Date.now() - RRS.at < 300000) return rrsDraw();
-    $('rrsBody').innerHTML = '<p class="sub">Loading…</p>';
-    run('repeatStats', token, rg.from, rg.to).then(function (r) {
-      if (r.expired) return expired();
-      if (!r.ok) { $('rrsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      RRS = { data: r, key: key, at: Date.now() }; rrsDraw();
-    }).catch(function (e) { $('rrsBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
-  }
-  function rrsDraw() {
-    var r = RRS.data, rows = r.rows.filter(function (x) { return !x.site; }), siteRows = r.rows.filter(function (x) { return x.site; }), pct = function (a, b) { return b ? (Math.round(a / b * 1000) / 10) + '%' : '–'; };
-    var dose = rows.filter(function (x) { return !/^Re-send/.test(x.type) && x.status !== 'Withdrawn'; });
-    var countDose = function (mod) { return dose.filter(function (x) { return x.mod === mod; }).reduce(function (a, x) { return a + (x.source === 'Tech (at upload)' ? (x.exposures || 1) : (x.status === 'Done' ? (x.exposures || 1) : 0)); }, 0); };
-    var studiesRep = function (mod) { var s = {}; dose.forEach(function (x) { if (x.mod === mod && (x.source === 'Tech (at upload)' || x.status === 'Done')) s[x.ref] = 1; }); return Object.keys(s).length; };
-    var reqs = rows.filter(function (x) { return x.source === 'Radiologist request'; }), open = reqs.filter(function (x) { return x.status === 'Requested'; });
-    var tile = function (t, v, s) { return '<div class="dtile"><div class="dt">' + t + '</div><div class="dv">' + v + '</div><div class="ds">' + s + '</div></div>'; };
-    var h = '<div class="dtiles">' +
-      tile('X-ray repeat rate', pct(studiesRep('XR'), r.studies.XR), studiesRep('XR') + ' of ' + r.studies.XR + ' studies repeated · ' + countDose('XR') + ' extra exposure' + (countDose('XR') === 1 ? '' : 's')) +
-      tile('CT repeat rate', pct(studiesRep('CT'), r.studies.CT), studiesRep('CT') + ' of ' + r.studies.CT + ' studies rescanned · ' + countDose('CT') + ' extra scan' + (countDose('CT') === 1 ? '' : 's')) +
-      (r.studies.US != null ? tile('Ultrasound repeat-scan rate', pct(studiesRep('US'), r.studies.US), studiesRep('US') + ' of ' + r.studies.US + ' ultrasounds re-scanned (no radiation)') : '') +
-      tile('Radiologist requests', reqs.length, reqs.filter(function (x) { return x.status === 'Done'; }).length + ' repeated · ' + reqs.filter(function (x) { return x.status === 'Unable'; }).length + ' couldn’t · ' + reqs.filter(function (x) { return x.status === 'Withdrawn'; }).length + ' withdrawn · ' + rows.filter(function (x) { return /^Re-send/.test(x.type); }).length + ' re-sends (no dose)') +
-      tile('Logged by technologists', rows.filter(function (x) { return x.source === 'Tech (at upload)'; }).length, 'repeats taken before upload') +
-      tile('📭 Sent back as incomplete', ((r.incomplete || {}).XR || 0) + ((r.incomplete || {}).CT || 0) + ((r.incomplete || {}).US || 0), 'missing images – not counted as repeats (X-ray ' + ((r.incomplete || {}).XR || 0) + ' · CT ' + ((r.incomplete || {}).CT || 0) + ')') +
-      tile('Waiting now', open.length, open.length ? 'oldest ' + esc(xrTime(Math.min.apply(null, open.map(function (x) { return x.at; })))) : 'no open requests') +
-      Object.keys(r.siteStudies || {}).concat(siteRows.map(function (x) { return x.site; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (sc) {
-        var sr = siteRows.filter(function (x) { return x.site === sc; }); return tile('🏥 ' + esc(sc) + ' (outside, not in our rate)', sr.length, sr.length + ' repeat' + (sr.length === 1 ? '' : 's') + ' · ' + ((r.siteStudies || {})[sc] || 0) + ' X-rays done');
-      }).join('') + '</div>';
-    // by reason
-    var lab = {}; ['XR', 'CT', 'US'].forEach(function (m) { (r.criteria[m] || []).forEach(function (g) { g.items.forEach(function (it) { lab[it[0]] = { t: it[1], g: g.g }; }); }); });
-    var by = function (key) { var o = {}; rows.forEach(function (x) { if (x.status === 'Withdrawn') return; (key(x) || []).forEach(function (k) { if (k) o[k] = (o[k] || 0) + 1; }); }); return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }); };
-    var counted = rows.filter(function (x) { return x.status !== 'Withdrawn'; }).length;
-    var table = function (title, list, fmt) { return '<h3 style="margin:16px 0 6px;font-size:15px">' + title + '</h3>' + (list.length ? '<div class="dscroll"><table class="dtab"><tr><th></th><th>Repeats</th><th>Share</th></tr>' + list.map(function (x) { return '<tr><td>' + fmt(x[0]) + '</td><td>' + x[1] + '</td><td>' + pct(x[1], counted) + '</td></tr>'; }).join('') + '</table></div>' : '<p class="sub">None in this period.</p>'); };
-    h += table('By reason', by(function (x) { return x.codes; }), function (k) { var l = lab[k]; return l ? '<b>' + esc(l.g) + '</b> – ' + esc(l.t) : esc(k); });
-    h += table('By technologist', by(function (x) { return [x.tech || '—']; }), esc);
-    h += table('By exam', by(function (x) { return [x.mod + ' · ' + (x.exam || '—')]; }), esc);
-    h += table('Requests by radiologist', by(function (x) { return x.source === 'Radiologist request' ? [x.by || '—'] : []; }), esc);
-    // the log
-    h += '<h3 style="margin:16px 0 6px;font-size:15px">All repeats (' + r.rows.length + ')</h3>' + (r.rows.length ? '<div class="dscroll"><table class="dtab dfail"><tr><th>Logged</th><th>Study</th><th>Source</th><th>Type</th><th>Reasons</th><th>By / tech</th><th>Status</th><th></th></tr>' +
-      r.rows.map(function (x, i) { return '<tr><td>' + esc(xrTime(x.at)) + '</td><td>' + esc(x.mod) + ' · ' + esc(x.exam) + (x.site ? ' <span class="chipk">🏥 ' + esc(x.site) + '</span>' : '') + '<div class="ds">' + esc(x.ref) + (x.location ? ' · ' + esc(x.location) : '') + '</div></td><td>' + esc(x.source) + '</td><td>' + esc(x.type) + (x.exposures ? '<div class="ds">' + x.exposures + ' extra</div>' : '') + '</td>' +
-        '<td>' + esc(x.reasons) + (x.views ? '<div class="ds">Repeat: ' + esc(x.views) + '</div>' : '') + '</td><td>' + esc(x.by) + (x.tech && x.tech !== x.by ? '<div class="ds">tech: ' + esc(x.tech) + '</div>' : '') + '</td>' +
-        '<td>' + esc(x.status) + (x.wait != null && x.source === 'Radiologist request' && x.status !== 'Requested' ? '<div class="ds">' + esc(tatFmt(x.wait)) + '</div>' : '') + (x.outcome ? '<div class="ds">' + esc(x.outcome) + '</div>' : '') + '</td>' +
-        '<td>' + (x.mod === 'XR' ? '<button class="link" onclick="rrsOpenCase(' + i + ')">Open</button>' : '') + '</td></tr>'; }).join('') + '</table></div>' : '<p class="sub">No repeats logged in this period. 🎉</p>');
-    $('rrsBody').innerHTML = h;
-  }
   function tatFmt(min) { min = Math.round(min || 0); return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + (min % 60) + ' min'; }
-  function rrsOpenCase(i) { var x = RRS.data && RRS.data.rows[i]; if (x && x.mod === 'XR') { schedView('xrread'); xrOpenStudy(x.ref); } }
-  function rrsCsv() {
-    if (!RRS.data) return;
-    var q = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var head = ['RepeatID', 'Logged', 'Modality', 'Ref', 'Exam', 'Location', 'Source', 'Type', 'Reasons', 'Codes', 'Views', 'By', 'Tech', 'Status', 'Resolved', 'Exposures', 'WaitMin', 'Outcome'];
-    var lines = [head.join(',')].concat(RRS.data.rows.map(function (x) { return [x.id, new Date(x.at).toISOString(), x.mod, x.ref, x.exam, x.location, x.source, x.type, x.reasons, x.codes.join(' '), x.views, x.by, x.tech, x.status, x.resolvedAt ? new Date(x.resolvedAt).toISOString() : '', x.exposures, x.wait, x.outcome].map(q).join(','); }));
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' })); a.download = 'repeats_' + RRS.data.from + '_to_' + RRS.data.to + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  }
-
 
   /* ---------- ⏱ ER / STAT initial reading (initial ≤ 4 h, final ≤ 12 h) ---------- */
   function iniT() { return (XR_META && XR_META.tat) || { fastH: 4, finalH: 12 }; }
@@ -6065,7 +5993,7 @@
   /* ---------- page start: same login as the portal ---------- */
   function gate(text, showBtn) {
     $('gate').classList.remove('hidden'); $('gateMsg').textContent = text; $('gateBtn').style.display = showBtn ? '' : 'none';
-    ['vXrUp', 'vXrRead', 'vRep', 'vEd'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['vXrUp', 'vXrRead', 'vEd'].forEach(function (id) { $(id).classList.add('hidden'); });
   }
   function expired() { pfCancel(); dcWipe(); gate('Your session has ended. Log in again in the portal, then open the PACS.', true); }
   /* ---------- ✏️ edit patient details & clinical data before sign-out (v78): techs and admins; X-ray, CT, ultrasound ---------- */
@@ -6328,13 +6256,13 @@
   }
   function schedView(v) {
     var rd = XR_ROLE.rad || XR_ROLE.admin, edr = !!(XR_ROLE.ed && XR_ROLE.ed.length), first = rd ? 'xrread' : XR_ROLE.tech ? 'xrup' : 'ed';
-    if (v === 'xrup' && !XR_ROLE.tech) v = first; if (v === 'rpt') v = 'xrread'; if (v === 'tat' || v === 'ar') v = first;   // TAT and the accomplishment report moved to the portal's 👥 Staff Hub (v71)
+    if (v === 'xrup' && !XR_ROLE.tech) v = first; if (v === 'rpt') v = 'xrread'; if (v === 'tat' || v === 'ar' || v === 'rep') v = first;   // TAT and the accomplishment report (v71) and the repeat analysis (v109, 📈 Statistics) are in the portal's 👥 Staff Hub
     if ((v === 'xrread' || v === 'tat' || v === 'rep' || v === 'ar') && !rd) v = XR_ROLE.tech ? 'xrup' : 'ed';
     if (v === 'tf' && !tfCanSee()) v = first; if (v === 'print') v = XR_ROLE.tech ? 'xrup' : 'xrread';
     if (v === 'ed' && !edr) v = first; if (v === 'xrup' && !XR_ROLE.tech) v = edr ? 'ed' : 'xrread';
     curView = v;
-    $('vXrUp').classList.toggle('hidden', v !== 'xrup'); $('vXrRead').classList.toggle('hidden', v !== 'xrread'); $('vRep').classList.toggle('hidden', v !== 'rep'); $('vEd').classList.toggle('hidden', v !== 'ed'); $('tabEd').classList.toggle('on', v === 'ed');
-    $('tabRep').classList.toggle('on', v === 'rep'); $('vTf').classList.toggle('hidden', v !== 'tf'); $('tabTf').classList.toggle('on', v === 'tf');
+    $('vXrUp').classList.toggle('hidden', v !== 'xrup'); $('vXrRead').classList.toggle('hidden', v !== 'xrread'); $('vEd').classList.toggle('hidden', v !== 'ed'); $('tabEd').classList.toggle('on', v === 'ed');
+    $('vTf').classList.toggle('hidden', v !== 'tf'); $('tabTf').classList.toggle('on', v === 'tf');
     $('tabUp').classList.toggle('on', v === 'xrup'); $('tabRead').classList.toggle('on', v === 'xrread');
     try { sessionStorage.setItem('pacs_tab', v); } catch (e) {}
     if (v === 'xrup') {
@@ -6343,7 +6271,6 @@
       var um = lsGet('up_mode'); upMode(um === 'ct' || um === 'us' ? um : 'xr');
     }
     if (v === 'xrread') wkOpen();
-    if (v === 'rep') rrsOpen();
     if (v === 'tf') tfOpen();
     if (v === 'ed') edLoad();
   }
@@ -6361,7 +6288,6 @@
       $('pWho').textContent = m.me.name + (m.role.rad ? ' · Radiologist' : m.role.tech ? ' · X-ray technologist' : m.role.ed && m.role.ed.length ? ' · Report editor' : '') + (m.site ? ' · ' + m.site.name : '') + (m.onDuty ? ' · On duty for X-ray: ' + m.onDuty.name : '') + ' · v' + PACS_VER + (m.me.demo ? ' · DEMO account (not in TAT)' : '');
       document.body.classList.toggle('siteuser', !!m.site);
       $('tabUp').classList.toggle('hidden', !m.role.tech); $('tabRead').classList.toggle('hidden', !(m.role.rad || m.role.admin));
-      $('tabRep').classList.toggle('hidden', !((m.role.rad || m.role.admin) && m.repeat));
       $('tabEd').classList.toggle('hidden', !(m.role.ed && m.role.ed.length));
       $('tabTf').classList.toggle('hidden', !tfCanSee());
       if (m.role.ed && m.role.ed.length) edLoad(true);   // the badge
