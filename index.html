@@ -1043,6 +1043,27 @@
 
       <!-- DUTY SCHEDULE (radiologists & admins) -->
       <div id="vDuty" class="hidden">
+        <!-- 📥 v108: import the schedule (duty scheduler / admins) -->
+        <div id="dyImp" class="hidden">
+          <div class="sec">📥 Import schedule</div>
+          <p class="sub" style="margin:6px 0 0">Upload the schedule as an <b>Excel</b> or <b>CSV</b> file, or copy the cells from Excel / Google Sheets and paste them below. The first row names the columns. Four layouts work:
+            <b>one row per day</b> (Date · Modality · Radiologist), <b>blocks</b> (From · To · Modality · Radiologist), <b>month + days</b> (Month · Days · Modality · Radiologist, days like 1-10 or 3, 4, 5) or a <b>grid</b> (Date · X-ray · Ultrasound … with names under them).
+            Telerad counts as X-ray (CT follows it). Times are optional – without them each duty is <b id="diShift">08:00 to 08:00 the next day</b>.</p>
+          <div class="row2">
+            <input type="file" id="diFile" accept=".xlsx,.xls,.csv,.txt" onchange="diFilePicked()">
+            <select id="diTpl" onchange="diTemplate(this)" style="width:auto"><option value="">📄 Download a template…</option><option value="list">One row per day</option><option value="range">Blocks (From – To)</option><option value="month">Month + days</option><option value="grid">Grid (dates × modalities)</option></select>
+          </div>
+          <div id="diSheetW" class="hidden"><label>Sheet</label><select id="diSheet" onchange="diSheetPicked()"></select></div>
+          <textarea id="diPaste" rows="4" placeholder="…or paste the cells here (from Excel or Google Sheets)" oninput="DI.grid = null"></textarea>
+          <div class="grid2">
+            <div><label>Year for dates without one</label><input type="number" id="diYear" min="2020" max="2100"></div>
+            <div><label>When importing</label><select id="diMode"><option value="replace">Replace the schedule for those dates</option><option value="add">Add to what is already there</option></select></div>
+          </div>
+          <button class="btn" id="diBtn" onclick="diCheck()">Check the schedule</button>
+          <div id="diMsg" class="msg"></div>
+          <div id="diOut"></div>
+          <div id="diLast"></div>
+        </div>
         <div id="dyWho" class="hidden">
           <label>Radiologist</label>
           <div class="row2" style="margin-top:0"><select id="dyRad" onchange="dyPick()"></select><button class="btn alt" onclick="dyNew()">＋ Add radiologist</button></div>
@@ -3086,7 +3107,7 @@
     return run('dutyMe', token).then(function (r) {
       if (r.expired) return expired();
       DME = r.ok ? r : null;
-      var show = !!(DME && (DME.isRad || DME.admin));
+      var show = !!(DME && (DME.isRad || DME.admin || DME.mgr));
       $('stDuty').classList.toggle('hidden', !show);
       if (show) dyInit(selectEmail);
     }).catch(function () {});
@@ -3101,14 +3122,15 @@
     }).join('');
     if (!DYCAL) DYCAL = new Cal('dyCal', function (mo) { $('dyMonth').value = mo; dyLoadMonth(); });
     $('dyMonth').value = DYCAL.month(); DYCAL.render();
-    $('dyWho').classList.toggle('hidden', !DME.admin);
+    $('dyWho').classList.toggle('hidden', !(DME.admin || DME.mgr));
+    $('dyImp').classList.toggle('hidden', !DME.mgr); if (DME.mgr) diInit();
     var fk = Object.keys(fol);
     $('dyFollowHint').textContent = fk.length ? fk.map(function (m) { return m + ' follows ' + fol[m] + ' duty: on days ' + m + ' is operating, the ' + fol[m] + ' radiologist covers it automatically.'; }).join(' ') : '';
     $('dyFollowHint').classList.toggle('hidden', !fk.length);
     $('dyAdmin').classList.toggle('hidden', !DME.admin);
     if (DME.admin) adminDutyInit();
     $('dyActiveBox').classList.toggle('hidden', !DME.admin); $('dyNotesBox').classList.toggle('hidden', !DME.admin);
-    if (DME.admin) {
+    if (DME.admin || DME.mgr) {
       var rads = DME.radiologists || [];
       $('dyRad').innerHTML = rads.length ? rads.map(function (p) {
         return '<option value="' + esc(p.email) + '">' + esc(p.name || p.email) + (p.active ? '' : ' (inactive)') + '</option>';
@@ -3158,6 +3180,121 @@
 
   function checked(id) { return Array.prototype.filter.call($(id).querySelectorAll('input'), function (e) { return e.checked; }).map(function (e) { return e.value; }); }
 
+  /* ================= 📥 IMPORT SCHEDULE (v108) ================= */
+  var DI = { grid: null, wb: null, alias: {}, res: null };
+  function diInit() {
+    if (!$('diYear').value) { var d = new Date(); $('diYear').value = d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0); }
+    var sh = DME.shift || {}; $('diShift').textContent = sh.start ? sh.start + ' to ' + sh.end + (sh.end <= sh.start ? ' the next day' : '') : 'the whole day';
+    diLastDraw(DME.lastImport);
+  }
+  function diLastDraw(l) {
+    $('diLast').innerHTML = l ? '<div class="incbox" style="margin-top:10px">Last import: <b>' + esc(l.from) + ' to ' + esc(l.to) + '</b> · ' + l.added + ' duties' + (l.removed ? ' (' + l.removed + ' replaced)' : '') + ' · by ' + esc(l.by) + ', ' + esc(new Date(l.at).toLocaleString()) +
+      ' <button class="link" type="button" onclick="diUndo(\'' + esc(l.batch) + '\', this)">↶ Undo this import</button></div>' : '';
+  }
+  function diLib() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = function () { ok(window.XLSX); }; s.onerror = function () { no(new Error('Could not load the Excel reader – check the internet connection, or save the file as CSV.')); }; document.head.appendChild(s); });
+  }
+  function diCsv(text) {
+    var delim = text.indexOf('\t') !== -1 ? '\t' : (text.split('\n')[0].split(';').length > text.split('\n')[0].split(',').length ? ';' : ','), rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; continue; }
+      if (ch === '"' && cur === '') { q = true; continue; }
+      if (ch === delim) { row.push(cur); cur = ''; continue; }
+      if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; continue; }
+      cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim(); }); });
+  }
+  function diYmd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function diSheetRows(ws) {
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }).map(function (r) { return r.map(function (c) { return c instanceof Date ? (c.getHours() || c.getMinutes()) && c.getFullYear() < 1901 ? ('0' + c.getHours()).slice(-2) + ':' + ('0' + c.getMinutes()).slice(-2) : diYmd(new Date(c.getTime() + 300000)) : String(c); }); })
+      .filter(function (r) { return r.some(function (c) { return String(c).trim(); }); });
+  }
+  function diFilePicked() {
+    var f = $('diFile').files[0]; DI.grid = null; DI.wb = null; $('diSheetW').classList.add('hidden'); $('diOut').innerHTML = ''; setMsg('diMsg', '');
+    if (!f) return;
+    if (/\.(csv|txt)$/i.test(f.name)) { var rd = new FileReader(); rd.onload = function () { DI.grid = diCsv(String(rd.result)); setMsg('diMsg', DI.grid.length + ' rows read from ' + f.name + '. Tap Check.', 'ok'); }; rd.readAsText(f); return; }
+    setMsg('diMsg', 'Reading ' + f.name + '…');
+    diLib().then(function (X) {
+      var rd = new FileReader();
+      rd.onload = function () {
+        try {
+          DI.wb = X.read(new Uint8Array(rd.result), { type: 'array', cellDates: true });
+          var names = DI.wb.SheetNames.filter(function (n) { return diSheetRows(DI.wb.Sheets[n]).length > 1; });
+          $('diSheet').innerHTML = names.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+          $('diSheetW').classList.toggle('hidden', names.length < 2);
+          diSheetPicked();
+        } catch (e) { setMsg('diMsg', 'Could not read this file: ' + (e.message || e)); }
+      };
+      rd.readAsArrayBuffer(f);
+    }).catch(function (e) { setMsg('diMsg', e.message); });
+  }
+  function diSheetPicked() { if (!DI.wb) return; var n = $('diSheet').value || DI.wb.SheetNames[0]; DI.grid = diSheetRows(DI.wb.Sheets[n]); setMsg('diMsg', DI.grid.length + ' rows read' + (DI.wb.SheetNames.length > 1 ? ' from the sheet "' + n + '"' : '') + '. Tap Check.', 'ok'); }
+  function diTemplate(sel) {
+    var v = sel.value; sel.value = ''; if (!v) return;
+    run('dutyTemplate', token, v).then(function (r) {
+      if (!r.ok) return setMsg('diMsg', r.msg);
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + r.csv], { type: 'text/csv' })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+  function diGrid() { if (DI.grid && DI.grid.length) return DI.grid; var t = $('diPaste').value; return t.trim() ? diCsv(t) : null; }
+  function diCheck(commit) {
+    var g = diGrid(); if (!g) return setMsg('diMsg', 'Choose a file or paste the schedule first.');
+    var b = commit ? $('diGo') : $('diBtn'); if (b) b.disabled = true;
+    setMsg('diMsg', commit ? 'Importing…' : 'Checking…');
+    run('dutyImport', token, { grid: g, year: Number($('diYear').value) || 0, aliases: DI.alias, mode: $('diMode').value, preview: !commit }).then(function (r) {
+      if (b) b.disabled = false; if (r.expired) return expired();
+      if (commit && r.ok) { setMsg('diMsg', r.msg, 'ok'); $('diOut').innerHTML = ''; DI.grid = null; $('diFile').value = ''; $('diPaste').value = ''; DI.alias = {}; if (DME) DME.lastImport = r.last; diLastDraw(r.last); try { dyLoadMonth(); } catch (e) {} return; }
+      if (!r.ok && !r.format && r.count === undefined) return setMsg('diMsg', r.msg);
+      setMsg('diMsg', r.ok ? '' : r.msg, r.ok ? '' : 'err');
+      DI.res = r; diDraw(r);
+    }).catch(function (e) { if (b) b.disabled = false; setMsg('diMsg', 'Something went wrong: ' + ((e && e.message) || e)); });
+  }
+  var DI_FMT = { list: 'one row per day', range: 'blocks (From – To)', month: 'month + days', grid: 'grid (dates × modalities)' };
+  function diDraw(r) {
+    var unk = r.unknown || [], opts = '<option value="">Choose the radiologist…</option>' + (r.radiologists || []).map(function (p) { return '<option value="' + esc(p.email) + '">' + esc(p.name) + '</option>'; }).join('');
+    var h = '<div class="sec">Check</div><div class="kv"><b>Layout</b>' + esc(DI_FMT[r.format] || r.format || '—') + '</div>' +
+      (r.count ? '<div class="kv"><b>Dates</b>' + esc(r.from) + ' to ' + esc(r.to) + ' · ' + r.count + ' duties · ' + esc((r.mods || []).join(', ')) + '</div>' : '') +
+      ((r.byRad || []).length ? '<div class="kv"><b>Per radiologist</b>' + r.byRad.map(function (x) { return esc(x.name) + ' ' + Object.keys(x.mods).map(function (m) { return x.mods[m] + ' ' + esc(m); }).join(' + '); }).join(' · ') + '</div>' : '');
+    if (unk.length) h += '<div class="incbox" style="margin-top:8px"><b>❓ ' + unk.length + ' name' + (unk.length === 1 ? '' : 's') + ' not matched</b> – choose who each one is (the portal remembers it for next time):' +
+      unk.map(function (u, k) { return '<div class="row2" style="margin-top:6px;align-items:center"><span style="min-width:140px"><b>' + esc(u.name) + '</b> <span class="sub">(' + u.n + ' row' + (u.n === 1 ? '' : 's') + ')</span></span><select data-unk="' + k + '">' + opts + '</select></div>'; }).join('') + '</div>';
+    var warn = function (icon, title, list) { return list.length ? '<details class="info" style="margin-top:8px"' + (list.length < 8 ? ' open' : '') + '><summary>' + icon + ' ' + title + '</summary><div class="hist">' + list.join('') + '</div></details>' : ''; };
+    h += warn('⚠', (r.issuesN || 0) + ' row' + (r.issuesN === 1 ? '' : 's') + ' left out', (r.issues || []).map(function (x) { return '<div>' + (x.line ? 'Row ' + x.line + ': ' : '') + esc(x.msg) + '</div>'; }));
+    h += warn('🏖', (r.leave || []).length + ' dut' + ((r.leave || []).length === 1 ? 'y' : 'ies') + ' on approved leave (they will not show as on duty – find a reliever)', (r.leave || []).map(function (x) { return '<div>' + esc(x.date) + ' · ' + esc(x.modality) + ' · ' + esc(x.name) + '</div>'; }));
+    h += warn('🕳', (r.gapsN || 0) + ' day' + (r.gapsN === 1 ? '' : 's') + ' with no ' + esc((r.required || []).join(' / ')) + ' radiologist', (r.gaps || []).map(function (x) { return '<div>' + esc(x.date) + ' · ' + esc(x.modality) + '</div>'; }));
+    h += warn('👥', (r.doubles || []).length + ' day' + ((r.doubles || []).length === 1 ? '' : 's') + ' with two radiologists on the same modality', (r.doubles || []).map(function (x) { return '<div>' + esc(x.date) + ' · ' + esc(x.modality) + ' · ' + esc(x.names.join(' and ')) + '</div>'; }));
+    if ((r.duties || []).length) h += '<details class="info" style="margin-top:8px"><summary>📅 See the schedule (' + r.duties.length + ' duties)</summary>' + diCalHtml(r) + '</details>';
+    h += '<div class="row2" style="margin-top:10px"><button class="btn" id="diGo" type="button" onclick="diCheck(true)"' + (unk.length || !r.count ? ' disabled' : '') + '>📥 Import ' + (r.count || 0) + ' duties (' + ($('diMode').value === 'add' ? 'add' : 'replace ' + esc(r.from) + ' to ' + esc(r.to)) + ')</button>' +
+      (unk.length ? '<button class="btn alt" type="button" onclick="diCheck()">Check again</button>' : '') + '</div>';
+    $('diOut').innerHTML = h;
+    Array.prototype.forEach.call($('diOut').querySelectorAll('[data-unk]'), function (sel) {
+      var u = unk[+sel.getAttribute('data-unk')]; if (DI.alias[u.name]) sel.value = DI.alias[u.name];
+      sel.onchange = function () { if (sel.value) DI.alias[u.name] = sel.value; else delete DI.alias[u.name]; var all = unk.every(function (x) { return DI.alias[x.name]; }); if (all) diCheck(); };
+    });
+  }
+  function diCalHtml(r) {
+    var mods = r.mods || [], by = {};
+    r.duties.forEach(function (x) { var k = x.date + '|' + x.modality; (by[k] = by[k] || []).push(x); });
+    var gap = {}; (r.gaps || []).forEach(function (x) { gap[x.date + '|' + x.modality] = 1; });
+    var h = '<div style="overflow-x:auto;max-height:420px"><table class="tbl" style="width:100%;font-size:12.5px"><thead><tr><th style="text-align:left">Date</th>' + mods.map(function (m) { return '<th style="text-align:left">' + esc(m) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    for (var d = r.from, k = 0; d && d <= r.to && k < 400; k++) {
+      var dt = new Date(d + 'T12:00:00');
+      h += '<tr><td>' + esc(dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</td>' + mods.map(function (m) {
+        var l = by[d + '|' + m] || [];
+        return '<td' + (gap[d + '|' + m] ? ' style="background:#fde2e2"' : '') + '>' + l.map(function (x) { return esc(x.name) + (x.leave ? ' 🏖' : '') + (x.note ? ' <span class="sub">(' + esc(x.note) + ')</span>' : ''); }).join(', ') + '</td>';
+      }).join('') + '</tr>';
+      dt.setDate(dt.getDate() + 1); d = diYmd(dt);
+    }
+    return h + '</tbody></table></div><p class="sub" style="margin:4px 0 0">🏖 = on approved leave · red = nobody (required modality). Shift: ' + esc(r.shift && r.shift.start ? r.shift.start + ' to ' + r.shift.end : 'whole day') + ' unless the file gives times.</p>';
+  }
+  function diUndo(batch, b) {
+    if (!confirm('Undo this import? Its duties are removed and the duties it replaced come back.')) return;
+    b.disabled = true;
+    run('dutyImportUndo', token, batch).then(function (r) { b.disabled = false; if (r.expired) return expired(); setMsg('diMsg', r.msg, r.ok ? 'ok' : 'err'); if (r.ok) { if (DME) DME.lastImport = null; diLastDraw(null); try { dyLoadMonth(); } catch (e) {} } });
+  }
   function dyAdd() {
     var b = $('dyABtn'); setMsg('dyAMsg', '');
     var mods = checked('dyMods'), dates = DYCAL.selected();
@@ -6306,6 +6443,7 @@
     if (r.capa) n += b.capa || 0;
     n += (r.ctQueue ? b.ctr || 0 : 0) + (b.peer || 0) + (b.rp || 0) + (b.ex || 0) + (b.admin || 0) + (b.docs || 0) + (r.dt ? b.dt || 0 : 0);
     if (r.jo) n += (r.jo.toClear || 0) + (r.jo.engOpen || 0);
+    if (r.duty) (r.duty.items || []).forEach(function (x) { n += x.n || 0; });   // 🗓 v108
     return n;   // leaves, grievances, QMS and feedback already count through their own badges
   }
   function tasksOpen(force) {
@@ -6324,7 +6462,7 @@
     ['rq', '📋 Requests & queues', ['ctr', 'peer', 'rp', 'ex', 'admin', 'docs']],
     ['eq', '🛠 Equipment', ['dt', 'joClear', 'joEng']],
     ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'qms', 'fb']],
-    ['hr', '🧑‍💼 HR', ['lv', 'grv']]
+    ['hr', '🧑‍💼 HR & scheduling', ['lv', 'grv', 'dutyGap', 'dutyNext', 'dutyLeave']]
   ];
   function taskCat(key) { for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
   function tasksDraw(r) {
