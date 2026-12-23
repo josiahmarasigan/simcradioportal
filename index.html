@@ -637,6 +637,7 @@
       <button type="button" role="tab" data-tab="queues" class="hidden" onclick="tabGo('queues')">🧰 Queues</button>
       <button type="button" role="tab" data-tab="admin" class="hidden" onclick="tabGo('admin')">⚙ Admin</button>
     </nav>
+    <p id="hubWait" class="sub hidden" style="margin:14px 2px" role="status"></p>
     <div id="tabPolicy" class="policy hidden"></div>
     <div id="panels" class="panels">
     <div id="schedCard" class="card panel pnl hidden" data-panel="tools" data-tabs="viewer requests queues" data-title="Requests &amp; tools">
@@ -1299,11 +1300,11 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 111;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 112;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
-  /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so a tab that was
-     preloaded or just visited opens at once. Any request that changes something, and every ↻ button, empties it. */
+  /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
+     that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
   var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
   var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
@@ -1575,6 +1576,7 @@
   var PRM = null, PR_SEL = null, PR_SRC = 'listed', UID = 0, QSEQ = 0, ASEQ = 0;
   var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Forms', 'Docs', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ', 'Jo'];
 
+  var START_NOW = null;
   function schedInit() {
     var sOn = CONF.schedulerEnabled === true, pOn = CONF.peerReviewEnabled === true, rOn = !!(CONF.reprint && CONF.reprint.enabled), cOn = !!(CONF.capa && CONF.capa.enabled), dOn = !!(CONF.docs && CONF.docs.enabled), yOn = !!(CONF.duty && CONF.duty.enabled), xOn = !!(CONF.expedite && CONF.expedite.enabled), tOn = !!CONF.downtimeEnabled, ctOn = !!(CONF.ctReferral && CONF.ctReferral.enabled), xrOn = !!(CONF.pacs && CONF.pacs.enabled);
     $('schedCard').classList.toggle('hidden', !(sOn || pOn || rOn || cOn || dOn || yOn || xOn || ctOn || xrOn));
@@ -1613,7 +1615,8 @@
     if (rOn) rpInit();
     if (cOn) icInit();
     curView = 'x'; schedView(null);
-    setTimeout(function () { if (token) { try { schedInitLater(sOn, pOn, rOn, cOn, dOn, yOn, xOn, tOn); } catch (e) { console.error(e); } } }, 2500);
+    var sent = false; START_NOW = function () { if (sent || !token) return; sent = true; try { schedInitLater(sOn, pOn, rOn, cOn, dOn, yOn, xOn, tOn); } catch (e) { console.error(e); } };
+    setTimeout(START_NOW, 2500);   // v112: or at once, when a tab that needs it is clicked
     if (yOn) odInit();
     if (xOn) exInit();
   }
@@ -1653,10 +1656,9 @@
       ACC_ON = !!r.acc;
       CAL_URL = (r.cal && r.cal.url) || '';
       if (r.demo && !$('demoChip')) $('who').insertAdjacentHTML('afterend', '<span id="demoChip" class="demochip" title="Demo / training account: its cases are not counted in the TAT">DEMO account</span>');
-      WARM.ready = token;
+      HUB_RDY = token; hubWaitMsg('');
       try { tabsRefresh(); } catch (e) { console.error(e); }
-      hubWarmSoon();
-    }).catch(function () {});
+    }).catch(function () { if (HUB.indexOf(TAB) !== -1 && HUB_LATE.indexOf(TAB) !== -1) hubWaitMsg('Could not load. Please reload the page.'); });
   }
 
   /** ⚠ critical-finding alerts addressed to me (shown after login; acknowledged one by one) */
@@ -3826,7 +3828,7 @@
     var rad = !!(PACS_ACC && PACS_ACC.rad);
     $('ptabs').classList.remove('hidden');
     tabVis('pacs', !$('stPacs').classList.contains('hidden'));
-    tabVis('stats', !SITE && (!!STATS || (WARM.ready === token && (IS_ADMIN || rad))));   // v111: with the TAT section
+    tabVis('stats', !SITE && (!!STATS || (HUB_RDY === token && (IS_ADMIN || rad))));   // v111: with the TAT section
     tabVis('ar', !SITE && (IS_ADMIN || rad));
     tabVis('leave', !SITE && !!(LVB && LVB.on));
     tabVis('grv', !SITE && !!(GRB && GRB.on));
@@ -3838,6 +3840,7 @@
     tabVis('admin', !SITE && (IS_ADMIN || ACC_ON));
     $('accCard').classList.toggle('hidden', !!SITE || !ACC_ON);
     var ab = tabBtn('admin'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
+    if (HUB_RDY !== token) hubTitles().forEach(function (id) { tabVis(id, true); }); else hubTitles(true);
     var hubSubs = HUB.filter(function (h) { return h !== 'tasks' && hubOk(h); });
     tabVis('tasks', !SITE && (hubSubs.length >= 2 || hubSubs.some(function (h) { return ['leave', 'grv', 'qms', 'queues', 'admin'].indexOf(h) !== -1; })));   // one place for every task – shown to anyone whose sub-tabs can give them tasks
     tabVis('staff', HUB.some(hubOk)); hubBadge();
@@ -3845,36 +3848,18 @@
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
     if (TAB) tabGo(TAB, true);
   }
-  /* ---- v111: the Staff Hub tabs load in the background after login: one request at a time, only the tabs this person has,
-     and only while nothing else is loading. Coming back to the hub refreshes what is older than its time. ---- */
-  var WARM = { ready: '', on: false, last: {}, t: 0 };
-  function hubWarmSoon() { clearTimeout(WARM.t); WARM.t = setTimeout(hubWarm, 1500); }
-  function hubWarm() {
-    if (WARM.on || !token || WARM.ready !== token || SITE || !HUB.some(hubOk)) return;
-    if (navigator.connection && navigator.connection.saveData) return;   // the phone's Data Saver is on
-    var tk = token, jobs = [], add = function (k, on, every, fn) { if (on && Date.now() - (WARM.last[k] || 0) >= every) jobs.push([k, fn]); };
-    if (CAL_URL && hubOk('cal') && !$('calPre')) document.head.insertAdjacentHTML('beforeend', '<link id="calPre" rel="preconnect" href="https://calendar.google.com">');
-    add('tasks', hubOk('tasks'), 3e5, function () { return run('hubTasks', tk); });
-    add('leave', hubOk('leave'), 3e5, function () { return run('lvMeta', tk).then(function (m) {
-      if (!m || !m.ok) return; var r = m.role || {};
-      return r.staff ? run('lvMine', tk) : r.sched ? run('lvQueue', tk, 'sched') : r.head ? run('lvQueue', tk, 'head') : m.today ? run('lvCalendar', tk, m.today.slice(0, 7)) : null; }); });
-    add('grv', hubOk('grv'), 3e5, function () { return run('grMeta', tk).then(function (m) { return m && m.ok ? run('grList', tk) : null; }); });
-    add('qms', hubOk('qms') && !!QMB, 3e5, function () { return run('qmsMeta', tk).then(function (m) { return m && m.ok && m.role && m.role.view && m.lastMonth ? run('qmsF01Get', tk, m.lastMonth < m.start ? m.start : m.lastMonth) : null; }); });
-    add('ar', hubOk('ar') && !AR.list, 3e5, function () { return run('arList', tk, AR.who); });
-    add('acc', hubOk('admin') && ACC_ON && !ACC, 3e5, function () { return run('accList', tk); });
-    add('stat', hubOk('stats') && !!STATS, 9e5, function () { var r = stRange(); return r.from && r.to ? run('statOverview', tk, r.from, r.to, $('stSite').value, $('stMod').value) : null; });
-    add('tat', hubOk('stats') && statTat(), 9e5, function () { var r = dashRange(); return r.from && r.to ? run('tatStats', tk, r.from, r.to).then(function (d) { return d && d.ok ? run('edStats', tk, r.from, r.to) : null; }) : null; });
-    if (!jobs.length) return;
-    WARM.on = true;
-    var step = function () {
-      if (token !== tk || !jobs.length) { WARM.on = false; return; }
-      if (document.hidden || RUNNING || RUNQ.length) return void setTimeout(step, 800);   // what the person is doing comes first
-      var j = jobs.shift(); WARM.last[j[0]] = Date.now();
-      Promise.resolve().then(j[1]).catch(function () {}).then(step);
-    };
-    step();
+  /* ---- v112: only the tab TITLES are ready at login (the ones this person had last time, kept on the device as plain tab names);
+     a tab's content is fetched when it is clicked. The startup info then corrects the titles. ---- */
+  var HUB_RDY = '', HUB_LATE = ['stats', 'cal', 'qms', 'queues', 'admin'];   // HUB_LATE: these need the startup info before they can open
+  function hubTitles(save) {
+    var me = $('who').textContent;
+    try {
+      if (save) return void localStorage.setItem('hub_titles', JSON.stringify({ who: me, ids: ['stats', 'ar', 'leave', 'grv', 'cal', 'fb', 'qms', 'hr', 'queues', 'admin'].filter(hubOk) }));
+      var o = JSON.parse(localStorage.getItem('hub_titles') || 'null'); return o && o.who === me && Array.isArray(o.ids) ? o.ids : [];
+    } catch (e) { return []; }
   }
-  function warmReset() { preClear(); clearTimeout(WARM.t); WARM.ready = ''; WARM.last = {}; TASKS = null; LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
+  function hubWaitMsg(text) { var w = $('hubWait'); w.textContent = text || ''; w.classList.toggle('hidden', !text); }
+  function warmReset() { preClear(); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
   function tabsInit() {
     TAB = '';
     tabsRefresh();
@@ -3920,7 +3905,8 @@
       var name = VIEWS.filter(function (n) { return n.toLowerCase() === curView; })[0], chip = name && $('st' + name), g = chip && chip.closest('.tgroup');
       if (g && groups.indexOf(g.getAttribute('data-g')) === -1) schedView(curView);
     }
-    if (inHub) hubWarmSoon();
+    var late = HUB_RDY !== token && HUB_LATE.indexOf(t) !== -1; hubWaitMsg(late ? 'Loading…' : '');
+    if (late) { if (START_NOW) START_NOW(); if (changed && !quiet) window.scrollTo(0, 0); return; }   // opens by itself when the startup info arrives (tabsRefresh)
     if (t === 'stats') statOpen();
     if (t === 'ar') arOpen();
     if (t === 'leave') lvOpen();
