@@ -80,6 +80,14 @@
   .chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
   .tcat{margin:0 0 10px;border:1px solid var(--line,#dde3ea);border-radius:12px;padding:6px 10px}
   .tcat>summary{cursor:pointer;padding:6px 2px}
+  .tmtiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; }
+  .tmtile { text-align:left; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); padding:10px 12px; font:inherit; cursor:pointer; } .tmtile b { display:block; font-size:24px; line-height:1.15; } .tmtile span { font-size:12.5px; color:var(--muted); }
+  .tmtile.bad b { color:var(--err); } .tmtile.warn b { color:#b45309; } .tmtile.info b { color:var(--brand); } .tmtile.on { border-color:var(--brand); box-shadow:inset 0 0 0 1px var(--brand); }
+  @media (prefers-color-scheme: dark) { .tmtile.warn b { color:#fbbf24; } }
+  .tmit.late { border-left:4px solid var(--err); } .tmlate { color:var(--err) !important; font-weight:600; } .tmtx { white-space:pre-line; overflow-wrap:anywhere; }
+  .tmacts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .tmacts .btn { width:auto; margin:8px 0 0; padding:8px 12px; font-size:14px; } .tmacts .link { margin-top:8px; }
+  .tmform { margin-bottom:14px; } .tmform > .btn { margin-top:12px; } .tmwho { border:1px solid var(--line); border-radius:10px; padding:8px 12px; max-height:260px; overflow:auto; } .tmsec + .tmsec { border-top:1px solid var(--line); margin-top:6px; padding-top:6px; }
+  .tmc { display:flex; gap:8px; align-items:center; margin:5px 0; font-weight:400; font-size:15px; color:var(--ink); } .tmc input { width:auto; margin:0; }
   .tcat .qmgt{font-size:13px;margin:10px 0 4px}
   .badge { background:#dc2626; color:#fff; border-radius:99px; font-size:11px; padding:1px 7px; margin-left:6px; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
@@ -626,6 +634,7 @@
     </nav>
     <nav id="hubNav" class="hubnav hidden" role="tablist" aria-label="Staff Hub sections">
       <button type="button" role="tab" data-tab="tasks" class="hidden" onclick="tabGo('tasks')">📌 My tasks<span id="taskBadge" class="badge hidden"></span></button>
+      <button type="button" role="tab" data-tab="team" class="hidden" onclick="tabGo('team')">👁 Team follow-up</button>
       <button type="button" role="tab" data-tab="stats" class="hidden" onclick="tabGo('stats')">📈 Statistics</button>
       <button type="button" role="tab" data-tab="ar" class="hidden" onclick="tabGo('ar')">📄 Accomplishment</button>
       <button type="button" role="tab" data-tab="hr" data-alias="leave grv" class="hidden" onclick="tabGo('hr')">🧑‍💼 HR<span id="hrBadge" class="badge hidden"></span></button>
@@ -1246,6 +1255,12 @@
       <p class="sub" style="margin:2px 0 8px">Everything waiting for you – what you are in charge of, or asked to do. Tap <b>Open</b> to go straight to it.</p>
       <div id="taskBody"><p class="sub">Loading…</p></div>
     </div>
+    <div id="teamCard" class="card panel pnl toff" data-panel="team" data-tabs="team" data-title="👁 Team follow-up">
+      <div class="phd"><h2>👁 Team follow-up</h2><button class="link" type="button" onclick="teamOpen(true)">↻ Refresh</button></div>
+      <p class="sub" style="margin:2px 0 8px">What the radiology staff and radiologists owe: tasks you assigned, and what the portal already tracks.</p>
+      <div id="tmTop"></div><div id="tmMsg" class="msg" role="status"></div><div id="tmSee"></div><div id="tmFormBox"></div>
+      <div id="tmBody"><p class="sub">Loading…</p></div>
+    </div>
     <div id="accCard" class="card panel pnl hidden toff" data-panel="access" data-tabs="admin" data-title="🔑 Roles &amp; access">
       <div id="accBody"><p class="sub">Loading…</p></div>
     </div>
@@ -1300,13 +1315,13 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 112;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 113;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
      that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
-  var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
-  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
@@ -1643,7 +1658,7 @@
       if (xOn && IS_ADMIN) setExBadge({ fresh: bd.ex || 0 });
       if (tOn && r.dt) { $('stDown').classList.remove('hidden'); setDtBadge(bd.dt || 0); }
       if (r.jo && r.jo.eng) { $('stJo').classList.remove('hidden'); setJoBadge(r.jo.engOpen || 0); } else $('stJo').classList.add('hidden');
-      TASKX = taskCount(r); TASKS = null;
+      TMN = r.team || null; TASKX = taskCount(r); TASKS = null;
       if (r.ctQueue) { $('stCtQ').classList.remove('hidden'); setCtBadge(bd.ctr || 0); }
       if (CONF.pacs && CONF.pacs.enabled && r.xr) { $('stPacs').classList.toggle('hidden', !(r.xr.tech || r.xr.rad || r.xr.ed)); if (r.xr.rad) xrSetBadge(bd.xr || 0); }
       SITE = r.site || null; document.body.classList.toggle('siteuser', !!SITE);
@@ -3790,7 +3805,7 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], queues: ['adm'] }, SITE = null;   // v104: the radiology queues live in 👥 Staff Hub → 🧰 Queues   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['tasks', 'stats', 'ar', 'leave', 'grv', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
+  var HUB = ['tasks', 'team', 'stats', 'ar', 'leave', 'grv', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
   /* v87: narrow window with a mouse: the wheel and click-and-drag also scroll the tab strips sideways */
   function hScrollable(el) {
     if (!el || el._hs) return; el._hs = 1;
@@ -3828,6 +3843,7 @@
     var rad = !!(PACS_ACC && PACS_ACC.rad);
     $('ptabs').classList.remove('hidden');
     tabVis('pacs', !$('stPacs').classList.contains('hidden'));
+    tabVis('team', !SITE && !!(TMN && TMN.view));
     tabVis('stats', !SITE && (!!STATS || (HUB_RDY === token && (IS_ADMIN || rad))));   // v111: with the TAT section
     tabVis('ar', !SITE && (IS_ADMIN || rad));
     tabVis('leave', !SITE && !!(LVB && LVB.on));
@@ -3842,7 +3858,7 @@
     var ab = tabBtn('admin'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
     if (HUB_RDY !== token) hubTitles().forEach(function (id) { tabVis(id, true); }); else hubTitles(true);
     var hubSubs = HUB.filter(function (h) { return h !== 'tasks' && hubOk(h); });
-    tabVis('tasks', !SITE && (hubSubs.length >= 2 || hubSubs.some(function (h) { return ['leave', 'grv', 'qms', 'queues', 'admin'].indexOf(h) !== -1; })));   // one place for every task – shown to anyone whose sub-tabs can give them tasks
+    tabVis('tasks', !SITE && (hubSubs.length >= 2 || !!(TMN && TMN.n) || hubSubs.some(function (h) { return ['leave', 'grv', 'qms', 'queues', 'admin'].indexOf(h) !== -1; })));   // one place for every task – shown to anyone whose sub-tabs can give them tasks
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
@@ -3854,12 +3870,12 @@
   function hubTitles(save) {
     var me = $('who').textContent;
     try {
-      if (save) return void localStorage.setItem('hub_titles', JSON.stringify({ who: me, ids: ['stats', 'ar', 'leave', 'grv', 'cal', 'fb', 'qms', 'hr', 'queues', 'admin'].filter(hubOk) }));
+      if (save) return void localStorage.setItem('hub_titles', JSON.stringify({ who: me, ids: ['team', 'stats', 'ar', 'leave', 'grv', 'cal', 'fb', 'qms', 'hr', 'queues', 'admin'].filter(hubOk) }));
       var o = JSON.parse(localStorage.getItem('hub_titles') || 'null'); return o && o.who === me && Array.isArray(o.ids) ? o.ids : [];
     } catch (e) { return []; }
   }
   function hubWaitMsg(text) { var w = $('hubWait'); w.textContent = text || ''; w.classList.toggle('hidden', !text); }
-  function warmReset() { preClear(); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
+  function warmReset() { preClear(); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; TMB = null; TMN = null; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
   function tabsInit() {
     TAB = '';
     tabsRefresh();
@@ -3916,6 +3932,7 @@
     if (t === 'cal') calOpen();
     if (t === 'qms') qmsOpen();
     if (t === 'tasks') tasksOpen();
+    if (t === 'team') teamOpen();
     if (t === 'admin' && IS_ADMIN) { $('speedCard').classList.remove('hidden'); speedOpen(); }
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
@@ -6791,6 +6808,7 @@
     }).catch(function (e) { box.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
   /* ================= 📌 MY TASKS (v104) ================= */
+  var TMN = null;   // 👁 team follow-up: {view, manage, n, accept}
   var TASKX = 0, TASKS = null;   // TASKX = My-tasks items that have no badge of their own in the hub
   /** the same counts as the server's list, straight from the startup info (for the badge before the tab is opened) */
   function taskCount(r) {
@@ -6798,6 +6816,7 @@
     if (r.capa) n += b.capa || 0;
     n += (r.ctQueue ? b.ctr || 0 : 0) + (b.peer || 0) + (b.rp || 0) + (b.ex || 0) + (b.admin || 0) + (b.docs || 0) + (r.dt ? b.dt || 0 : 0);
     if (r.jo) n += (r.jo.toClear || 0) + (r.jo.engOpen || 0);
+    if (r.team) n += (r.team.n || 0) + (r.team.accept || 0);   // 🎯 v113
     if (r.duty) (r.duty.items || []).forEach(function (x) { n += x.n || 0; });   // 🗓 v108
     return n;   // leaves, grievances, QMS and feedback already count through their own badges
   }
@@ -6813,6 +6832,8 @@
   }
   /** v104 categories – which group each task goes in (by the server's key) */
   var TASK_CATS = [
+    ['tm', '🎯 From the Head of Radiology', ['teamMine']],
+    ['ac', '✅ To accept', ['teamAccept']],
     ['rq', '📋 Requests & queues', ['ctr', 'peer', 'rp', 'ex', 'admin', 'docs']],
     ['eq', '🛠 Equipment', ['dt', 'joClear', 'joEng']],
     ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'qms', 'fb']],
@@ -6827,11 +6848,13 @@
       return '<div class="req"><div class="rh"><b>' + x.icon + ' ' + esc(x.title) + '</b><span class="badge" style="position:static">' + x.n + '</span></div>' +
         (x.detail ? '<div class="d">' + esc(x.detail) + '</div>' : '') + '<button class="btn alt" type="button" style="width:auto" onclick="taskGo(' + k + ')">Open</button></div>';
     };
+    var asg = r.mine || [];
     var h = TASK_CATS.map(function (c) {
-      var its = r.items.filter(function (x) { return taskCat(x.key) === c[0] && !(qmsOn && x.key === 'qms'); });   // the QMS line is replaced by the QMS tasks themselves
+      var its = r.items.filter(function (x) { return taskCat(x.key) === c[0] && !(qmsOn && x.key === 'qms') && x.key !== 'teamMine'; });   // the QMS line is replaced by the QMS tasks themselves
       var qn = c[0] === 'ql' && qmsOn ? (QMB.n || 0) : 0;
+      if (c[0] === 'tm') qn = asg.filter(function (x) { return x.status !== 'Done'; }).length;   // v113: worked on right here
       var n = its.reduce(function (a, x) { return a + x.n; }, 0) + qn;
-      var extra = c[0] === 'ql' && qmsOn ? '<div id="taskQms"></div>' : '';
+      var extra = c[0] === 'ql' && qmsOn ? '<div id="taskQms"></div>' : c[0] === 'tm' && asg.length ? tmMineHtml(asg, r.today) : '';
       if (!its.length && !extra) return '';
       return '<details class="tcat" data-cat="' + c[0] + '" open><summary><b>' + c[1] + '</b>' + (n ? ' <span class="badge" style="position:static">' + n + '</span>' : '') + '</summary>' + its.map(line).join('') + extra + '</details>';
     }).join('');
@@ -6857,8 +6880,9 @@
     var b = e.target.closest && e.target.closest('#taskQms button'); if (!b || b.hasAttribute('data-stay')) return;
     tabGo('qms');
   }, true);
-  function taskGo(k) {
-    var x = TASKS && TASKS.items[k]; if (!x) return; var o = x.open || {};
+  function taskGo(k) { var x = TASKS && TASKS.items[k]; if (x) hubGo(x.open || {}); }
+  function hubGo(o) {
+    if (o.tf) { TMF = { st: o.tf, sec: '', type: '', q: '' }; TMV = 'due'; }
     if (o.tab === 'pacs') return openPacs();
     if (o.qmv === 'tasks') return;   // already here
     if (o.qmv) { QMV = o.qmv; }
@@ -6869,6 +6893,184 @@
     if (o.tab === 'viewer') window.scrollTo(0, 0);
   }
   /* ================= /MY TASKS ================= */
+
+  /* ================= 👁 TEAM FOLLOW-UP (v113): the Head of Radiology assigns tasks and follows up what the staff owe ================= */
+  var TMB = null, TMV = 'who', TMF = { st: '', sec: '', type: '', q: '' }, TMO = {};
+  var TM_TYPES = { task: ['🎯', 'Assigned task'], capa: ['🛡', 'CAPA'], act: ['🗂', 'Meeting / NCAR action'], att: ['✍', 'Attendance'], f01: ['📋', 'F01 monitoring'], peer: ['🔍', 'Peer review'], duty: ['🗓', 'Duty schedule'], leave: ['🏖', 'Leaves to review'], ar: ['📄', 'Accomplishment report'] };
+  var TM_OPEN = { capa: { tab: 'queues', view: 'capa', filter: 'Open' }, act: { tab: 'qms', qmv: 'acts' }, att: { tab: 'qms', qmv: 'f06' }, f01: { tab: 'qms', qmv: 'f01' }, duty: { tab: 'queues', view: 'duty' } };
+  function tmAdd(ymd, n) { var d = new Date(ymd + 'T12:00:00'); d.setDate(d.getDate() + n); return stYmd(d); }
+  function tmDate(ymd) { return ymd ? stDate(ymd, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+  function tmWhen(ms) { return ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+  function tmLate(x, today) { return x.state === 'open' && !!x.due && x.due < today; }
+  function tmDays(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5); }
+  function tmIn(x, st) {
+    var t = TMB.today;
+    return st === 'late' ? tmLate(x, t) : st === 'week' ? x.state === 'open' && !!x.due && x.due >= t && x.due <= tmAdd(t, 6) : st === 'none' ? x.state === 'open' && !x.due : st === 'check' ? x.state === 'check' : st === 'done' ? x.state === 'closed' : x.state !== 'closed';
+  }
+  function teamOpen(force) {
+    if (TMB && !force && Date.now() - TMB.got < 300000) return teamDraw();
+    $('tmBody').innerHTML = '<p class="sub">Loading…</p>'; $('tmTop').innerHTML = '';
+    run('teamBoard', token).then(function (r) {
+      if (r.expired) return expired();
+      if (!r.ok) { TMB = null; $('tmBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      r.got = Date.now(); TMB = r; teamDraw();
+    }).catch(function (e) { $('tmBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function tmFilter(k, v) { TMF[k] = k === 'st' && TMF.st === v ? '' : v; teamDraw(); }
+  function tmView(v) { TMV = v; teamDraw(); }
+  function tmShown() {
+    var q = TMF.q.trim().toLowerCase();
+    return TMB.items.filter(function (x) { return tmIn(x, TMF.st) && (!TMF.sec || x.section === TMF.sec) && (!TMF.type || x.type === TMF.type) && (!q || (x.title + ' ' + x.name).toLowerCase().indexOf(q) !== -1); });
+  }
+  function teamDraw() {
+    if (!TMB) return; var b = TMB, all = b.items, n = function (st) { return all.filter(function (x) { return tmIn(x, st); }).length; };
+    var tile = function (st, label, cls) { var c = n(st), on = TMF.st === st; return '<button type="button" class="tmtile ' + (c && cls || '') + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="tmFilter(\'st\',\'' + st + '\')"><b>' + c + '</b><span>' + label + '</span></button>'; };
+    var opt = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>'; };
+    var secs = [], types = []; b.people.concat(all).forEach(function (x) { if (x.section && secs.indexOf(x.section) === -1) secs.push(x.section); }); all.forEach(function (x) { if (types.indexOf(x.type) === -1) types.push(x.type); }); secs.sort();
+    $('tmTop').innerHTML = '<div class="tmtiles">' + tile('late', 'Overdue', 'bad') + tile('week', 'Due in 7 days', 'warn') + tile('none', 'No due date', '') + tile('check', 'Waiting for you', 'info') + tile('done', 'Done this month', '') + '</div>' +
+      '<div class="dctl" style="margin-top:12px">' + (b.manage ? '<button type="button" class="btn" style="width:auto;margin:0" onclick="tmForm()">＋ Assign a task</button>' : '') +
+      '<div class="calseg" role="group" aria-label="View"><button type="button" class="' + (TMV === 'who' ? 'on' : '') + '" aria-pressed="' + (TMV === 'who') + '" onclick="tmView(\'who\')">By person</button><button type="button" class="' + (TMV === 'due' ? 'on' : '') + '" aria-pressed="' + (TMV === 'due') + '" onclick="tmView(\'due\')">By due date</button></div></div>' +
+      '<div class="dctl" style="margin-top:8px"><select aria-label="Section" style="width:auto;margin:0" onchange="tmFilter(\'sec\',this.value)">' + opt('', 'All sections', TMF.sec) + secs.map(function (s) { return opt(s, s, TMF.sec); }).join('') + '</select>' +
+      '<select aria-label="Type" style="width:auto;margin:0" onchange="tmFilter(\'type\',this.value)">' + opt('', 'All types', TMF.type) + types.map(function (t) { return opt(t, TM_TYPES[t][1], TMF.type); }).join('') + '</select>' +
+      '<button class="link" type="button" onclick="teamCsv()">⬇ Excel (CSV)</button><button class="link" type="button" onclick="teamPrint()">🖨 Print</button>' + (b.manage ? '<button class="link" type="button" onclick="tmSeeOpen()">👥 Who can see this</button>' : '') + '</div>';
+    var list = tmShown(), h = b.miss && b.miss.length ? '<p class="msg err">Could not read: ' + esc(b.miss.join(', ')) + '. The list may be incomplete – press ↻ Refresh.</p>' : '';
+    if (TMV === 'due') h += list.length ? list.map(function (x) { return tmItem(x, true); }).join('') : '<p class="sub">Nothing here. 🎉</p>';
+    else {
+      var by = {}, ord = []; list.forEach(function (x) { if (!by[x.to]) { by[x.to] = { to: x.to, name: x.name, section: x.section, l: [] }; ord.push(by[x.to]); } by[x.to].l.push(x); });
+      ord.forEach(function (p) { p.late = p.l.filter(function (x) { return tmLate(x, b.today); }).length; });
+      ord.sort(function (x, y) { return y.late - x.late || y.l.length - x.l.length || x.name.localeCompare(y.name); });
+      h += ord.map(function (p) {
+        var open = p.l.filter(function (x) { return x.state === 'open'; });
+        return '<details class="tcat" data-tmp="' + esc(p.to) + '"' + (TMO[p.to] ? ' open' : '') + '><summary><b>' + esc(p.name) + '</b> <span class="sub" style="margin:0">' + esc(p.section || '') + '</span> ' + (p.late ? '<span class="pill Declined">' + p.late + ' overdue</span> ' : '') + '<span class="pill Cancelled">' + p.l.length + (TMF.st === 'done' ? ' done' : TMF.st === 'check' ? ' to check' : ' open') + '</span></summary>' +
+          (b.manage && open.length > 1 ? '<button type="button" class="link" data-tma="remind-all" data-to="' + esc(p.to) + '">🔔 Remind about all ' + open.length + '</button>' : '') + p.l.map(function (x) { return tmItem(x, false); }).join('') + '</details>'; }).join('') || '<p class="sub">Nothing here. 🎉</p>';
+      if (!TMF.st && !TMF.type && !TMF.q) { var free = b.people.filter(function (p) { return !by[p.email] && (!TMF.sec || p.section === TMF.sec); }); if (free.length) h += '<p class="sub" style="margin-top:12px"><b>Nothing open:</b> ' + free.map(function (p) { return esc(p.name); }).join(', ') + '</p>'; }
+    }
+    $('tmBody').innerHTML = h;
+  }
+  function tmDueTxt(x, today) { if (!x.due) return 'No due date'; if (x.state !== 'open') return 'Due ' + tmDate(x.due); var d = tmDays(today, x.due); return d < 0 ? '⚠ ' + -d + ' day' + (d === -1 ? '' : 's') + ' overdue (was due ' + tmDate(x.due) + ')' : d === 0 ? 'Due today' : 'Due ' + tmDate(x.due) + ' (' + d + ' day' + (d === 1 ? '' : 's') + ')'; }
+  function tmFiles(x) { return (x.files || []).map(function (f) { return '<div class="d">📎 <button type="button" class="link" data-tma="file" data-id="' + esc(x.id) + '" data-f="' + esc(f.id) + '">' + esc(f.name) + '</button></div>'; }).join(''); }
+  function tmLastNote(x) { var n = (x.log || []).filter(function (l) { return /^Note: /.test(l.what); }).pop(); return n && x.state === 'open' ? '<div class="d tmtx">💬 ' + esc(n.by) + ', ' + esc(tmWhen(n.at)) + ': ' + esc(n.what.slice(6)) + '</div>' : ''; }
+  function tmLogHtml(x) { return x.log && x.log.length ? '<details class="info"><summary>History (' + x.log.length + ')</summary><div class="hist">' + x.log.map(function (l) { return '<div><b>' + esc(tmWhen(l.at)) + '</b> · ' + esc(l.by) + ' · ' + esc(l.what) + '</div>'; }).join('') + '</div></details>' : ''; }
+  function tmItem(x, who) {
+    var t = TM_TYPES[x.type], late = tmLate(x, TMB.today), M = TMB.manage, bt = function (a, l, cls) { return '<button type="button" class="' + (cls || 'btn alt') + '" data-tma="' + a + '" data-k="' + esc(x.key) + '">' + l + '</button>'; }, acts = '';
+    if (M && x.type === 'task' && x.state === 'check') acts += bt('accept', '✓ Accept', 'btn') + bt('return', '↩ Return');
+    if (M && x.type === 'ar') acts += x.state === 'closed' ? bt('unreceive', 'Undo – not received') : bt('receive', '✓ Received', 'btn');
+    if (M && x.state === 'open') acts += bt('remind', '🔔 Remind');
+    if (M && x.type === 'task' && x.state !== 'closed') acts += bt('edit', '✏️ Edit') + bt('cancel', 'Cancel task', 'link err');
+    var go = TM_OPEN[x.type]; if (go && x.state !== 'closed' && hubOk(go.tab)) acts += bt('open', 'Open');
+    return '<div class="req tmit' + (late ? ' late' : '') + '"><div class="rh"><b>' + t[0] + ' ' + esc(x.title) + '</b><span class="pill ' + (x.state === 'closed' ? 'Approved' : x.state === 'check' ? 'Completed' : 'Pending') + '">' + esc(x.type === 'task' && x.state === 'check' ? 'Done – to accept' : x.status) + '</span></div>' +
+      (who ? '<div class="d"><b>' + esc(x.name) + '</b>' + (x.section ? ' · ' + esc(x.section) : '') + '</div>' : '') +
+      '<div class="d' + (late ? ' tmlate' : '') + '">' + esc(tmDueTxt(x, TMB.today)) + (x.priority === 'High' ? ' · <b>High priority</b>' : '') + (x.repeat ? ' · repeats ' + esc(x.repeat.toLowerCase()) : '') + '</div>' +
+      (x.details ? '<div class="d tmtx">' + esc(x.details) + '</div>' : '') + (x.doneNote ? '<div class="d tmtx">✓ ' + esc(x.doneNote) + '</div>' : '') + tmLastNote(x) + tmFiles(x) +
+      (x.opened || x.rem || x.returns ? '<div class="d">' + [x.opened && x.state === 'open' ? 'Open for ' + Math.max(0, Math.floor((Date.now() - x.opened) / 864e5)) + ' day(s)' : '', x.returns ? 'returned ' + x.returns + '×' : '', x.rem ? '🔔 reminded ' + x.rem.n + '×, last ' + esc(tmWhen(x.rem.at)) : ''].filter(Boolean).join(' · ') + '</div>' : '') +
+      '<div class="tmacts">' + acts + '</div><div class="tmrep"></div>' + tmLogHtml(x) + '</div>';
+  }
+  function tmSay(t, ok) { setMsg('tmMsg', t, ok); if (t) $('tmMsg').scrollIntoView({ block: 'nearest' }); }
+  function tmAfter(r) { if (r.expired) return expired(); tmSay(r.msg, r.ok); if (r.ok) { TASKS = null; teamOpenQuiet(); } }
+  /** the fresh list, without blanking the screen */
+  function teamOpenQuiet() { run('teamBoard', token).then(function (r) { if (r && r.ok) { r.got = Date.now(); TMB = r; teamDraw(); var n = r.items.filter(function (x) { return x.type === 'task' && x.state === 'check'; }).length; if (TMN) { TASKX += n - TMN.accept; TMN.accept = n; hubBadge(); } } }).catch(function () {}); }
+  function tmErr(b) { return function (e) { if (b) b.disabled = false; tmSay('Could not save: ' + ((e && e.message) || e)); }; }
+  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.getAttribute && d.hasAttribute('data-tmp')) TMO[d.getAttribute('data-tmp')] = d.open; }, true);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tma]'); if (!b) return; var a = b.getAttribute('data-tma'), k = b.getAttribute('data-k');
+    if (a === 'file') return tmFileOpen(b.getAttribute('data-id'), b.getAttribute('data-f'));
+    if (!TMB) return;
+    var x = TMB.items.filter(function (z) { return z.key === k; })[0], send = function () { b.disabled = true; var p = run.apply(null, arguments); p.then(function (r) { b.disabled = false; tmAfter(r); }).catch(tmErr(b)); };
+    if (a === 'remind-all') { var to = b.getAttribute('data-to'), ks = tmShown().filter(function (z) { return z.to === to && z.state === 'open'; }); if (confirm('Email ' + ks[0].name + ' one reminder about ' + ks.length + ' tasks?')) send('teamRemind', token, ks.map(function (z) { return z.key; })); return; }
+    if (!x) return;
+    if (a === 'remind') { if (confirm('Email a reminder to ' + x.name + '?')) send('teamRemind', token, [x.key]); }
+    else if (a === 'accept') send('teamAct', token, x.id, 'accept', {});
+    else if (a === 'cancel') { if (confirm('Cancel this task for ' + x.name + '?')) send('teamAct', token, x.id, 'cancel', {}); }
+    else if (a === 'return') { var bx = b.closest('.tmit').querySelector('.tmrep'); bx.innerHTML = '<label>What is still missing?</label><textarea rows="2" maxlength="800"></textarea><button type="button" class="btn" style="width:auto" data-tma="return2" data-k="' + esc(k) + '">↩ Return the task</button>'; bx.querySelector('textarea').focus(); }
+    else if (a === 'return2') { var tx = b.parentNode.querySelector('textarea').value.trim(); if (tx.length < 3) return tmSay('Say what is still missing.'); send('teamAct', token, x.id, 'return', { note: tx }); }
+    else if (a === 'receive') send('teamReceive', token, x.key);
+    else if (a === 'unreceive') send('teamReceive', token, x.key, true);
+    else if (a === 'edit') tmForm(x);
+    else if (a === 'open') hubGo(TM_OPEN[x.type]);
+  });
+  /* ---- assign / edit ---- */
+  function tmForm(x) {
+    var o = x || { title: '', details: '', due: '', priority: 'Normal', repeat: '' }, sec = {}, sl = [], F = $('tmFormBox'); $('tmSee').innerHTML = '';
+    TMB.people.forEach(function (p) { var s = p.section || 'No section'; if (!sec[s]) { sec[s] = []; sl.push(s); } sec[s].push(p); }); sl.sort();
+    F.innerHTML = '<div class="req tmform"><div class="rh"><b>' + (x ? '✏️ Edit the task for ' + esc(x.name) : '＋ Assign a task') + '</b><button type="button" class="link" onclick="tmFormClose()">Close</button></div>' +
+      '<label for="tfTitle">What has to be done *</label><input type="text" id="tfTitle" maxlength="160" value="' + esc(o.title) + '" placeholder="e.g. Submit the December film inventory">' +
+      '<label for="tfDet">Details</label><textarea id="tfDet" rows="3" maxlength="1500">' + esc(o.details || '') + '</textarea><p class="hint" style="margin:4px 0 0">Do not write patient names here.</p>' +
+      (x ? '' : '<label>Who *</label><div class="tmwho">' + (sl.length ? sl.map(function (s) { return '<div class="tmsec"><label class="tmc"><input type="checkbox" data-tms="' + esc(s) + '" onchange="tmSec(this)"> <b>' + esc(s) + ' (all)</b></label>' + sec[s].map(function (p) { return '<label class="tmc"><input type="checkbox" data-tmw="' + esc(p.email) + '" data-in="' + esc(s) + '"> ' + esc(p.name) + '</label>'; }).join('') + '</div>'; }).join('') : '<p class="sub">Nobody has a Section yet. Set it in ⚙ Admin → Roles &amp; access.</p>') + '</div>') +
+      '<div class="grid2"><div><label for="tfDue">Due date</label><input type="date" id="tfDue" value="' + esc(o.due || '') + '"></div><div><label for="tfPri">Priority</label><select id="tfPri">' + qmOpts(['High', 'Normal', 'Low'], o.priority || 'Normal') + '</select></div>' +
+      '<div><label for="tfRep">Repeats</label><select id="tfRep">' + qmOpts([['', 'Does not repeat'], ['Weekly', 'Every week'], ['Monthly', 'Every month'], ['Quarterly', 'Every 3 months'], ['Yearly', 'Every year']], o.repeat || '') + '</select></div>' +
+      '<div><label for="tfFile">Attach a file</label><input type="file" id="tfFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx"></div></div>' +
+      '<p class="hint" style="margin:6px 0 0">A repeating task: the next one is made when you accept the current one.</p>' +
+      (x ? '' : '<label class="tmc" style="margin-top:8px"><input type="checkbox" id="tfMail" checked> Email them about it now</label>') +
+      '<button type="button" class="btn" id="tfBtn" style="width:auto" onclick="tmSave(' + (x ? '\'' + esc(x.id) + '\'' : '') + ')">' + (x ? 'Save' : 'Assign') + '</button><div id="tfMsg" class="msg"></div></div>';
+    F.scrollIntoView({ block: 'start', behavior: 'smooth' }); $('tfTitle').focus({ preventScroll: true });
+  }
+  function tmFormClose() { $('tmFormBox').innerHTML = ''; }
+  function tmSec(c) { Array.prototype.forEach.call(document.querySelectorAll('[data-tmw]'), function (i) { if (i.getAttribute('data-in') === c.getAttribute('data-tms')) i.checked = c.checked; }); }
+  function tmRead(f) { return new Promise(function (res, rej) { if (f.size > 8 * 1024 * 1024) return rej(new Error('The file is larger than 8 MB.')); var rd = new FileReader(); rd.onload = function () { res({ name: f.name, b64: String(rd.result).split(',')[1] || '' }); }; rd.onerror = function () { rej(new Error('The file could not be read.')); }; rd.readAsDataURL(f); }); }
+  function tmSave(id) {
+    var d = { title: $('tfTitle').value, details: $('tfDet').value, due: $('tfDue').value, priority: $('tfPri').value, repeat: $('tfRep').value }, f = $('tfFile').files[0], b = $('tfBtn');
+    if (f && f.size > 8 * 1024 * 1024) return setMsg('tfMsg', 'The file is larger than 8 MB.');
+    if (!id) { d.to = Array.prototype.filter.call(document.querySelectorAll('[data-tmw]'), function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-tmw'); }); d.email = $('tfMail').checked; if (!d.to.length) return setMsg('tfMsg', 'Choose at least one person.'); }
+    b.disabled = true; setMsg('tfMsg', 'Saving…', true);
+    (id ? run('teamAct', token, id, 'edit', d) : run('teamAssign', token, d)).then(function (r) {
+      if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return setMsg('tfMsg', r.msg); }
+      var fin = function (msg, ok) { tmFormClose(); tmAfter({ ok: true, msg: msg }); if (!ok) tmSay(msg); };
+      if (!f) return fin(r.msg, true);
+      setMsg('tfMsg', 'Uploading ' + f.name + '…', true);
+      return tmRead(f).then(function (x) { return run('teamUpload', token, id || r.group, x); }).then(function (u) { fin(u.ok ? r.msg + ' ' + u.msg : 'The task was saved, but not the file: ' + u.msg, u.ok); }, function (e) { fin('The task was saved, but not the file: ' + ((e && e.message) || e), false); });
+    }).catch(function (e) { b.disabled = false; setMsg('tfMsg', 'Could not save: ' + ((e && e.message) || e)); });
+  }
+  /* ---- who can see the tab ---- */
+  function tmSeeOpen() {
+    var v = TMB.viewers || [], B = $('tmSee'); if (B.innerHTML) { B.innerHTML = ''; return; } tmFormClose();
+    B.innerHTML = '<div class="req tmform"><div class="rh"><b>👥 Who can see this tab</b><button type="button" class="link" onclick="$(\'tmSee\').innerHTML=\'\'">Close</button></div><p class="sub">Only you can see it now, plus anyone ticked here. They can look, but not assign, accept or remind.</p><div class="tmwho"><div class="tmsec">' +
+      v.map(function (p) { return '<label class="tmc"><input type="checkbox" data-tmv="' + esc(p.email) + '"' + (p.on ? ' checked' : '') + '> ' + esc(p.name) + '</label>'; }).join('') + '</div></div><button type="button" class="btn" style="width:auto" onclick="tmSeeSave(this)">Save</button></div>';
+  }
+  function tmSeeSave(b) {
+    var l = Array.prototype.filter.call(document.querySelectorAll('[data-tmv]'), function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-tmv'); }); b.disabled = true;
+    run('teamViewers', token, l).then(function (r) { b.disabled = false; if (r.ok) $('tmSee').innerHTML = ''; tmAfter(r); }).catch(tmErr(b));
+  }
+  function tmFileOpen(id, fid) {
+    var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to open files.'); w.document.write('<p style="font-family:Arial">Opening…</p>');
+    run('teamFile', token, id, fid).then(function (r) {
+      if (r.expired) { w.close(); return expired(); } if (!r.ok) { w.document.body.innerHTML = '<p>' + esc(r.msg) + '</p>'; return; }
+      var bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); var url = URL.createObjectURL(new Blob([u8], { type: r.mime }));
+      if (/^(application\/pdf|image\/)/.test(r.mime)) w.location.href = url; else w.document.body.innerHTML = '<p style="font-family:Arial"><a download="' + esc(r.name) + '" href="' + url + '">⬇ Download ' + esc(r.name) + '</a></p>';
+    }).catch(function () { w.document.body.innerHTML = '<p>Could not open the file.</p>'; });
+  }
+  function tmRowsOut() { return tmShown().map(function (x) { return [x.name, x.section || '', x.title, TM_TYPES[x.type][1], x.state === 'check' && x.type === 'task' ? 'Done, to accept' : x.status, x.due || '', tmLate(x, TMB.today) ? tmDays(x.due, TMB.today) : '', x.rem ? x.rem.n : '']; }); }
+  var TM_HEAD = ['Name', 'Section', 'Task', 'Type', 'Status', 'Due', 'Days overdue', 'Reminders'];
+  function teamCsv() { if (TMB) stCsvSave('team_follow_up_' + TMB.today + '.csv', [TM_HEAD].concat(tmRowsOut())); }
+  function teamPrint() {
+    if (!TMB) return; var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
+    var F = [{ late: 'Overdue', week: 'Due in 7 days', none: 'No due date', check: 'Waiting for the Head of Radiology', done: 'Done this month' }[TMF.st] || 'All open tasks', TMF.sec, TMF.type && TM_TYPES[TMF.type][1]].filter(Boolean).join(' · ');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Team follow-up ' + TMB.today + '</title><style>@page{size:landscape;margin:12mm}body{font:12px/1.4 Arial,sans-serif;color:#111;margin:16px}h1{font-size:18px;margin:0}p{margin:3px 0}table{border-collapse:collapse;width:100%;font-size:11px;margin-top:8px}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eee}tr{break-inside:avoid}thead{display:table-header-group}</style></head><body><p>SIARGAO ISLAND MEDICAL CENTER · Radiology Department</p><h1>Team follow-up</h1><p><b>' + esc(F) + '</b> · as of ' + esc(tmDate(TMB.today)) + '</p><table><thead><tr>' + TM_HEAD.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      tmRowsOut().map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></body></html>');
+    w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 300);
+  }
+  /* ---- 📌 My tasks: what the Head of Radiology assigned to me, worked on in place ---- */
+  function tmMineHtml(list, today) {
+    return list.map(function (x) {
+      var y = Object.assign({}, x, { state: x.status === 'Done' ? 'check' : 'open' }), late = tmLate(y, today), done = x.status === 'Done', ret = x.status === 'Returned' ? (x.log || []).filter(function (l) { return /^Returned: /.test(l.what); }).pop() : null;
+      var bt = function (a, l, c) { return '<button type="button" class="' + c + '" data-tmm="' + a + '" data-id="' + esc(x.id) + '">' + l + '</button>'; };
+      return '<div class="req tmit' + (late ? ' late' : '') + '"><div class="rh"><b>🎯 ' + esc(x.title) + '</b><span class="pill ' + (done ? 'Completed' : x.status === 'Returned' ? 'Declined' : 'Pending') + '">' + (done ? 'Waiting to be accepted' : esc(x.status)) + '</span></div>' +
+        '<div class="d' + (late ? ' tmlate' : '') + '">' + esc(tmDueTxt(y, today)) + (x.priority === 'High' ? ' · <b>High priority</b>' : '') + (x.repeat ? ' · repeats ' + esc(x.repeat.toLowerCase()) : '') + ' · from ' + esc(x.byName) + '</div>' +
+        (ret ? '<div class="d tmtx tmlate">↩ ' + esc(ret.what) + '</div>' : '') + (x.details ? '<div class="d tmtx">' + esc(x.details) + '</div>' : '') + tmFiles(x) +
+        (done ? '<div class="tmacts">' + bt('undo', 'Not done yet – take it back', 'btn alt') + '</div>' : '<label>Note (what you did, or what is holding it up)</label><textarea rows="2" maxlength="800"></textarea><label>Proof or file (optional)</label><input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx"><div class="tmacts">' + bt('done', '✓ Done', 'btn') + (x.status !== 'Started' ? bt('start', '▶ Started', 'btn alt') : '') + bt('note', 'Send the note only', 'btn alt') + '</div>') +
+        '<div class="msg"></div>' + tmLogHtml(x) + '</div>';
+    }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tmm]'); if (!b) return; var a = b.getAttribute('data-tmm'), id = b.getAttribute('data-id'), bx = b.closest('.tmit'), tx = bx.querySelector('textarea'), fi = bx.querySelector('input[type=file]'), m = bx.querySelector('.msg'), f = fi && fi.files[0];
+    var say = function (t, ok) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }, bs = bx.querySelectorAll('.tmacts button'), dis = function (v) { Array.prototype.forEach.call(bs, function (z) { z.disabled = v; }); };
+    var note = tx ? tx.value.trim() : ''; if (a === 'note' && !note && !f) return say('Write the note first.');
+    dis(true); say(f && a !== 'start' ? 'Uploading ' + f.name + '…' : 'Saving…', true);
+    (f && a !== 'start' ? tmRead(f).then(function (x) { return run('teamUpload', token, id, x); }) : Promise.resolve({ ok: true })).then(function (u) {
+      if (u.expired) return u; if (!u.ok) return u; if (f && fi) fi.value = '';   // the file is in; a second try must not add it again
+      return a === 'note' && !note ? u : run('teamAct', token, id, a, { note: note });
+    }).then(function (r) { dis(false); if (r.expired) return expired(); if (!r.ok) return say(r.msg); say(r.msg || 'Saved.', true); TASKS = null; tasksOpen(true); }).catch(function (e) { dis(false); say('Could not save: ' + ((e && e.message) || e)); });
+  });
+  /* ================= /TEAM FOLLOW-UP ================= */
 
   /* ================= ON-DUTY MINI CALENDAR ================= */
   var ODCAL = { y: 0, m: 0 };
