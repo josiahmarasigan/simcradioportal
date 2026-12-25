@@ -1349,13 +1349,13 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 118;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 119;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
      that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
   var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, srLive: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
-  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Ap|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
