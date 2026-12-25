@@ -872,7 +872,8 @@
               <div><label>Sex *</label><div class="seg" id="ctSexBar" data-v=""><button type="button" data-v="M" onclick="ctdSex('M')">M</button><button type="button" data-v="F" onclick="ctdSex('F')">F</button></div></div>
               <div><label>ID no. (hospital no.)</label><input type="text" id="ctHosp" maxlength="40" autocomplete="off"></div>
               <div><label>Civil status</label><select id="ctCivil"><option value=""></option><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option></select></div>
-              <div><label>Patient location</label><input type="text" id="ctLoc" maxlength="40" placeholder="e.g. ER, OPD, S1" list="ctLocList" onfocus="ctdLocList()"><datalist id="ctLocList"></datalist></div>
+              <div><label>Patient location</label><input type="text" id="ctLoc" maxlength="40" placeholder="e.g. ER, OPD, S1" list="ctLocList" onfocus="ctdLocList()" onchange="limShow('CT')"><datalist id="ctLocList"></datalist></div>
+              <div class="xrw2 hidden" id="ctLim" role="status"></div>
               <div class="xrw2"><label>Address</label><input type="text" id="ctAddr" maxlength="200" placeholder="e.g. Pilar, SDN"></div>
               <div class="xrw2"><label>CT examination *</label><select id="ctExamSel" onchange="ctdExamSel()"></select><input type="hidden" id="ctExam">
                 <input type="text" id="ctStudy" class="hidden" maxlength="120" placeholder="What is the study? e.g. Neck soft tissues · CT angiography of the lower extremities" style="margin-top:6px">
@@ -913,7 +914,8 @@
               <div><label>Sex *</label><div class="seg" id="usSexBar" data-v=""><button type="button" data-v="M" onclick="usSeg('usSexBar','M')">M</button><button type="button" data-v="F" onclick="usSeg('usSexBar','F')">F</button></div></div>
               <div><label>ID no. (hospital no.)</label><input type="text" id="usHosp" maxlength="40" autocomplete="off"></div>
               <div><label>Civil status</label><select id="usCivil"><option value=""></option><option>S</option><option>M</option><option>W</option><option>SEP</option></select></div>
-              <div><label>Patient location</label><select id="usLoc"></select></div>
+              <div><label>Patient location</label><select id="usLoc" onchange="limShow('US')"></select></div>
+              <div class="xrw2 hidden" id="usLim" role="status"></div>
               <div class="xrw2"><label>Address</label><input type="text" id="usAddr" maxlength="200" autocapitalize="characters" placeholder="e.g. Dapa, Surigao del Norte"></div>
               <div class="xrw2"><label>Ultrasound exam *</label><input type="text" id="usExam" list="usExams" maxlength="100" placeholder="e.g. Whole abdomen ultrasound"><datalist id="usExams"></datalist></div>
               <div><label>Requesting physician</label><input type="text" id="usPhys" maxlength="100" placeholder="e.g. Dr. Libres"></div>
@@ -1489,7 +1491,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 116;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 117;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -4507,7 +4509,7 @@
   function ctdFormSet(f) {
     $('ctLast').value = f.last || ''; $('ctFirst').value = f.first || ''; $('ctMid').value = f.middle || ''; $('ctDob').value = f.dob || ''; $('ctAge').value = f.age || '';
     $('ctHosp').value = f.hospNo || ''; ctdExamSet(f); $('ctPhys').value = f.phys || ''; $('ctNotes').value = f.notes || '';
-    $('ctCivil').value = f.civil || ''; $('ctLoc').value = f.location || ''; $('ctAddr').value = f.address || ''; $('ctInd').value = f.indication || '';
+    $('ctCivil').value = f.civil || ''; $('ctLoc').value = f.location || ''; limShow('CT'); $('ctAddr').value = f.address || ''; $('ctInd').value = f.indication || '';
     if (f.assignTo !== undefined) $('ctAssign').value = f.assignTo;
     ctdSex(f.sex || ''); ctdCon(f.contrast || 'plain'); ctdPri(f.priority || 'Routine');
   }
@@ -5405,6 +5407,18 @@
     if (OPD.busy) return OPD.busy;
     OPD.busy = run('opdInfo', token).then(function (r) { OPD.busy = null; if (r && r.ok && r.on) { OPD.info = r; OPD.at = Date.now(); } return OPD.info; }).catch(function () { OPD.busy = null; return OPD.info; });
     return OPD.busy;
+  }
+  /* ---- v117: OPD CT and ultrasound limits (P&P 2, policy 1.1) – a warning on the upload form, never a block; asked only when OPD is chosen ---- */
+  var LIMN = { at: 0, r: null };
+  function limShow(mod) {
+    var loc = $(mod === 'CT' ? 'ctLoc' : 'usLoc').value.trim(), bar = $(mod === 'CT' ? 'ctLim' : 'usLim'); if (!opdIs(loc) || document.body.classList.contains('siteuser')) { bar.className = 'xrw2 hidden'; return; }
+    var draw = function (r) {
+      var o = r[mod], nm = mod === 'CT' ? 'CT' : 'ultrasound', full = o.limit > 0 && o.used >= o.limit; if (!r.weekend && !o.limit) { bar.className = 'xrw2 hidden'; return; }
+      bar.className = 'xrw2 opdbar ' + (r.weekend || full ? 'full' : 'ok');
+      bar.innerHTML = r.weekend ? '⚠ <b>No OPD ' + nm + ' on weekends.</b> Book OPD patients on <b>' + esc(r.next) + '</b>. You can still upload an exam that is already done.' : full ? '⚠ <b>OPD ' + nm + ' limit reached: ' + o.used + ' of ' + o.limit + ' today.</b> Book new OPD patients on <b>' + esc(r.next) + '</b>. You can still upload an exam that is already done.' : '🟢 <b>OPD ' + nm + ' today: ' + o.used + ' of ' + o.limit + '.</b> With this one, ' + (o.used + 1) + '.';
+    };
+    if (LIMN.r && Date.now() - LIMN.at < 60000) return draw(LIMN.r);
+    run('recLimNow', token).then(function (r) { if (!r || !r.ok) return; LIMN = { at: Date.now(), r: r }; if (opdIs($(mod === 'CT' ? 'ctLoc' : 'usLoc').value.trim())) draw(r); }).catch(function () {});
   }
   function xrLocChanged() {
     xrFormSave();

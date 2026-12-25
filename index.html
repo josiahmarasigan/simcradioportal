@@ -546,6 +546,7 @@
   .qmrow .g2 { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; } .qmrow .g2 .w { grid-column:1/-1; } .qmrow label { font-size:12px; margin:4px 0 0; } .qmrow textarea, .qmrow input, .qmrow select { margin:2px 0 0; }
   @media (max-width:640px) { .qmrow .g2 { grid-template-columns:1fr; } }
   .qmfig { font-size:12.5px; border:1px dashed var(--line); border-radius:10px; padding:8px 10px; margin:6px 0 10px; } .qmfig b { font-weight:700; }
+  .lmover { background:#fde8e8; color:#9b1c1c; font-weight:700; } .lmwe td { background:var(--soft,#f5f7f9); } .dorow { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.2fr) auto; gap:6px; align-items:center; margin:6px 0; } .dorow label, .dorow input, .dorow select { margin:0; } .rnrow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:8px 0; border-bottom:1px solid var(--line); } .rnrow input, .rnrow select { margin:0; }
   .qmgt { font-weight:700; margin:14px 0 2px; } .qmact { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:6px; align-items:end; } .qmact .btn { width:auto; margin:0; }
   @media (max-width:640px) { .qmact { grid-template-columns:1fr; } }
   .qmatt { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:4px 12px; } .qmatt label { display:flex; gap:6px; align-items:center; font-weight:400; margin:2px 0; }
@@ -642,6 +643,7 @@
     <nav id="hubNav" class="hubnav hidden" role="tablist" aria-label="Staff Hub sections">
       <button type="button" role="tab" data-tab="tasks" class="hidden" onclick="tabGo('tasks')">📌 My tasks<span id="taskBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="team" class="hidden" onclick="tabGo('team')">👁 Team follow-up</button>
+      <button type="button" role="tab" data-tab="logs" class="hidden" onclick="tabGo('logs')">📒 Logbooks &amp; records</button>
       <button type="button" role="tab" data-tab="stats" class="hidden" onclick="tabGo('stats')">📈 Statistics</button>
       <button type="button" role="tab" data-tab="ar" class="hidden" onclick="tabGo('ar')">📄 Accomplishment</button>
       <button type="button" role="tab" data-tab="hr" data-alias="leave grv sched" class="hidden" onclick="tabGo('hr')">🧑‍💼 HR<span id="hrBadge" class="badge hidden"></span></button>
@@ -1286,6 +1288,12 @@
       <div id="tmTop"></div><div id="tmMsg" class="msg" role="status"></div><div id="tmSee"></div><div id="tmFormBox"></div>
       <div id="tmBody"><p class="sub">Loading…</p></div>
     </div>
+ <!-- 📒 LOGBOOKS & RECORDS (v117): the screens are in records.js, downloaded when the tab is opened -->
+    <div id="logsCard" class="card panel pnl toff" data-panel="logs" data-tabs="logs" data-title="📒 Logbooks &amp; records">
+      <div class="phd"><h2>📒 Logbooks &amp; records</h2><button class="link" type="button" onclick="logsOpen(true)">↻ Refresh</button></div>
+      <div class="lvnav" id="rcNav" role="tablist" aria-label="Logbooks and records"></div>
+      <div id="rcMsg" class="msg" role="status"></div><div id="rcBody"></div>
+    </div>
     <div id="accCard" class="card panel pnl hidden toff" data-panel="access" data-tabs="admin" data-title="🔑 Roles &amp; access">
       <div id="accBody"><p class="sub">Loading…</p></div>
     </div>
@@ -1340,13 +1348,13 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 116;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 117;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
      that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
   var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, srLive: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
-  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
@@ -1684,7 +1692,7 @@
       if (tOn && r.dt) { $('stDown').classList.remove('hidden'); setDtBadge(bd.dt || 0); }
       if (r.jo && r.jo.eng) { $('stJo').classList.remove('hidden'); setJoBadge(r.jo.engOpen || 0); } else $('stJo').classList.add('hidden');
       $('stMxr').classList.toggle('hidden', !r.mxr); mxrSetBadge(r.mxr ? r.mxr.out : 0);
-      SRB = r.sr || null; srSetBadge(SRB ? SRB.n : 0); TMN = r.team || null; TASKX = taskCount(r); TASKS = null;
+      RECB = r.rec || null; SRB = r.sr || null; srSetBadge(SRB ? SRB.n : 0); TMN = r.team || null; TASKX = taskCount(r); TASKS = null;
       if (r.ctQueue) { $('stCtQ').classList.remove('hidden'); setCtBadge(bd.ctr || 0); }
       if (CONF.pacs && CONF.pacs.enabled && r.xr) { $('stPacs').classList.toggle('hidden', !(r.xr.tech || r.xr.rad || r.xr.ed)); if (r.xr.rad) xrSetBadge(bd.xr || 0); }
       SITE = r.site || null; document.body.classList.toggle('siteuser', !!SITE);
@@ -3837,7 +3845,7 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], queues: ['adm'] }, SITE = null;   // v104: the radiology queues live in 👥 Staff Hub → 🧰 Queues   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['tasks', 'team', 'stats', 'ar', 'leave', 'grv', 'sched', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
+  var HUB = ['tasks', 'team', 'logs', 'stats', 'ar', 'leave', 'grv', 'sched', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
   /* v87: narrow window with a mouse: the wheel and click-and-drag also scroll the tab strips sideways */
   function hScrollable(el) {
     if (!el || el._hs) return; el._hs = 1;
@@ -3876,6 +3884,7 @@
     $('ptabs').classList.remove('hidden');
     tabVis('pacs', !$('stPacs').classList.contains('hidden'));
     tabVis('team', !SITE && !!(TMN && TMN.view));
+    tabVis('logs', !SITE && !!(RECB && RECB.on));
     tabVis('stats', !SITE && (!!STATS || (HUB_RDY === token && (IS_ADMIN || rad))));   // v111: with the TAT section
     tabVis('ar', !SITE && (IS_ADMIN || rad));
     tabVis('leave', !SITE && !!(LVB && LVB.on));
@@ -3899,16 +3908,16 @@
   }
   /* ---- v112: only the tab TITLES are ready at login (the ones this person had last time, kept on the device as plain tab names);
      a tab's content is fetched when it is clicked. The startup info then corrects the titles. ---- */
-  var HUB_RDY = '', HUB_LATE = ['stats', 'cal', 'qms', 'queues', 'admin'];   // HUB_LATE: these need the startup info before they can open
+  var HUB_RDY = '', HUB_LATE = ['logs', 'stats', 'cal', 'qms', 'queues', 'admin'];   // HUB_LATE: these need the startup info before they can open
   function hubTitles(save) {
     var me = $('who').textContent;
     try {
-      if (save) return void localStorage.setItem('hub_titles', JSON.stringify({ who: me, ids: ['team', 'stats', 'ar', 'leave', 'grv', 'sched', 'cal', 'fb', 'qms', 'hr', 'queues', 'admin'].filter(hubOk) }));
+      if (save) return void localStorage.setItem('hub_titles', JSON.stringify({ who: me, ids: ['team', 'logs', 'stats', 'ar', 'leave', 'grv', 'sched', 'cal', 'fb', 'qms', 'hr', 'queues', 'admin'].filter(hubOk) }));
       var o = JSON.parse(localStorage.getItem('hub_titles') || 'null'); return o && o.who === me && Array.isArray(o.ids) ? o.ids : [];
     } catch (e) { return []; }
   }
   function hubWaitMsg(text) { var w = $('hubWait'); w.textContent = text || ''; w.classList.toggle('hidden', !text); }
-  function warmReset() { preClear(); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; MXB = null; $('mxBody').innerHTML = ''; $('stMxr').classList.add('hidden'); TMB = null; TMH = null; TMN = null; SRM = null; SRB = null; SRI = {}; SRQ = null; SRV = ''; SRL = { month: '', mine: false }; $('srBody').innerHTML = ''; $('srNav').innerHTML = ''; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
+  function warmReset() { preClear(); RECB = null; if (window.REC) REC.reset(); ['rcNav', 'rcBody', 'rcMsg'].forEach(function (id) { $(id).innerHTML = ''; }); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; MXB = null; $('mxBody').innerHTML = ''; $('stMxr').classList.add('hidden'); TMB = null; TMH = null; TMN = null; SRM = null; SRB = null; SRI = {}; SRQ = null; SRV = ''; SRL = { month: '', mine: false }; $('srBody').innerHTML = ''; $('srNav').innerHTML = ''; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
   function tabsInit() {
     TAB = '';
     tabsRefresh();
@@ -3967,6 +3976,7 @@
     if (t === 'qms') qmsOpen();
     if (t === 'tasks') tasksOpen();
     if (t === 'team') teamOpen();
+    if (t === 'logs') logsOpen();
     if (t === 'admin' && IS_ADMIN) { $('speedCard').classList.remove('hidden'); speedOpen(); }
     try { layoutWide(); } catch (e) {}
     if (changed && !quiet) window.scrollTo(0, 0);
@@ -6479,7 +6489,7 @@
     run('dtList', token, $('dtFilter').value).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { if (quiet !== true) list.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      setDtBadge(r.active);
+      setDtBadge(r.active); DTMAY = r.rts || null;
       if (!DTMETA) {
         DTMETA = r;
         $('dtMod').innerHTML = '<option value="">Select…</option>' + r.modalities.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('');
@@ -6509,13 +6519,14 @@
     }).catch(function () { b.disabled = false; setMsg('dtMsg', 'Something went wrong. Please try again.'); });
   }
 
+  var DTMAY = null;   // who may record the return-to-service clearances (v117)
   function dtCard(o, statuses) {
     var res = !!o.resolved, el = document.createElement('details'); el.className = 'req prq';
     el.innerHTML = '<summary><span><b>' + esc(o.modality) + (o.machine ? ' · ' + esc(o.machine) : '') + '</b><div class="d">' + esc(o.id) +
       ' · since ' + esc(dtWhen(o.started)) + (res ? ' · back ' + esc(dtWhen(o.resolved)) : o.expected ? ' · expected back ' + esc(dtWhen(o.expected)) : '') + '</div></span>' +
       '<span class="pill ' + dtCls(res ? 'Resolved' : o.status) + '">' + esc(res ? 'Resolved' : o.status) + '</span></summary>' +
       '<div class="kv"><b>What it means for staff</b>' + esc(o.impact) + '</div>' + (o.cause ? '<div class="kv"><b>Cause</b>' + esc(o.cause) + '</div>' : '') +
-      (o.jo ? joBlock(o.jo, 'rad') : '') +
+      (o.jo ? joBlock(o.jo, 'rad') : '') + (!res && o.rts && DTMAY ? rtsHtml(o, DTMAY) : '') +
       '<div class="sec">Updates</div><div class="hist">' + (o.updates || []).map(function (u) {
         return '<div><b>' + esc(dtWhen(u.at)) + '</b> · ' + esc(u.status) + (u.expected ? ' · expected back ' + esc(dtWhen(u.expected)) : '') + ' · ' + esc(u.user) + '<br>' + esc(u.note) + '</div>';
       }).join('') + '</div>' +
@@ -6530,6 +6541,7 @@
     var sync = function () { var r = q('[data-s]').value === 'Resolved'; q('[data-res]').classList.toggle('hidden', !r); q('[data-exp]').classList.toggle('hidden', r); q('[data-go]').textContent = r ? '✓ Mark back in service' : 'Post update'; };
     q('[data-s]').onchange = sync; sync();
     if (o.jo) joWire(el, o.jo, function () { loadDt(); loadOnDuty(true); });
+    if (!res && o.rts && DTMAY) rtsWire(el, o.id, function () { loadDt(); });
     q('[data-go]').onclick = function () {
       var b = this, m = q('[data-m]'); m.textContent = '';
       if (!q('[data-n]').value.trim()) { m.textContent = 'Say what is being done.'; m.className = 'msg err'; return; }
@@ -6895,6 +6907,7 @@
     n += (r.ctQueue ? b.ctr || 0 : 0) + (b.peer || 0) + (b.rp || 0) + (b.ex || 0) + (b.admin || 0) + (b.docs || 0) + (r.dt ? b.dt || 0 : 0);
     if (r.jo) n += (r.jo.toClear || 0) + (r.jo.engOpen || 0);
     if (r.sr) n += r.sr.n || 0;   // 🗓 v114
+    if (r.rec) n += r.rec.n || 0;   // 📒 v117
     if (r.team) n += (r.team.n || 0) + (r.team.accept || 0);   // 🎯 v113
     if (r.duty) (r.duty.items || []).forEach(function (x) { n += x.n || 0; });   // 🗓 v108
     return n;   // leaves, grievances, QMS and feedback already count through their own badges
@@ -6915,10 +6928,11 @@
     ['ac', '✅ To accept', ['teamAccept']],
     ['rq', '📋 Requests & queues', ['ctr', 'peer', 'rp', 'ex', 'admin', 'docs']],
     ['eq', '🛠 Equipment', ['dt', 'joClear', 'joEng']],
+    ['lg', '📒 Logbooks & records', ['rec']],
     ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'qms', 'fb']],
     ['hr', '🧑‍💼 HR & scheduling', ['lv', 'grv', 'srMine', 'srAnswer', 'srDecide', 'srDue', 'dutyGap', 'dutyNext', 'dutyLeave']]
   ];
-  function taskCat(key) { key = key.replace(/^(srMine)\d+$/, '$1'); for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
+  function taskCat(key) { key = key.replace(/^(srMine|rec)\d+$/, '$1'); for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
   function tasksDraw(r) {
     var box = $('taskBody'); r.items = r.items.filter(function (x) { return x.key !== 'xr' && x.key !== 'crit'; });   // v110: office work only – reading is on the PACS badge, critical findings in the red bar
     TASKX = r.items.filter(function (x) { return ['xr', 'crit', 'lv', 'grv', 'qms', 'fb'].indexOf(x.key) === -1; }).reduce(function (a, x) { return a + x.n; }, 0); hubBadge();
@@ -6965,6 +6979,7 @@
     if (o.tab === 'pacs') return openPacs();
     if (o.qmv === 'tasks') return;   // already here
     if (o.qmv) { QMV = o.qmv; }
+    if (o.lg) LOGS_WANT = o.lg;
     if (o.filter && $('cxFilter')) { var f = $('cxFilter'); if (![].some.call(f.options, function (op) { return op.value === o.filter; })) f.insertAdjacentHTML('beforeend', '<option value="' + esc(o.filter) + '">' + esc(o.filter) + '</option>'); f.value = o.filter; }
     tabGo(o.tab);
     if (o.view) { if (curView === o.view) schedView(o.view); schedView(o.view); }
@@ -6973,10 +6988,40 @@
   }
   /* ================= /MY TASKS ================= */
 
+  /* ---- 📒 logbooks & records (v117): records.js is downloaded the first time the tab is opened ---- */
+  var RECB = null, REC_JS = null, LOGS_WANT = '';
+  function logsOpen(force) {
+    if (!REC_JS) { $('rcBody').innerHTML = '<p class="sub">Loading…</p>'; REC_JS = new Promise(function (res, rej) { var x = document.createElement('script'); x.src = location.pathname.replace(/[^\/]*$/, '') + 'records.js?v=' + PORTAL_VER; x.onload = function () { res(); }; x.onerror = function () { REC_JS = null; rej(new Error('records.js is missing on the site or the connection failed')); }; document.head.appendChild(x); }); }
+    var want = LOGS_WANT; LOGS_WANT = '';
+    REC_JS.then(function () { if (TAB === 'logs') REC.open(force, want); }).catch(function (e) { $('rcBody').innerHTML = '<p class="sub err">Could not load: ' + esc(e.message) + '.</p>'; });
+  }
+  /* 🔧 return to service: the two clearances of a machine that is down (used in Machine downtime and in Logbooks & records) */
+  function rtsHtml(o, may) {
+    var s = o.rts, line = function (ok, label, txt) { return '<div class="d">' + (ok ? '✅' : '⬜') + ' <b>' + label + '</b>' + (txt ? ': ' + esc(txt) : ok ? '' : ': not yet') + '</div>'; }, a = '';
+    if (!s.waive) { if (may.log && !s.service) a += '<button type="button" class="btn alt" data-rts="service">＋ Service person’s clearance</button>'; if (s.rad && !s.rpo && (may.rpo || may.head)) a += '<button type="button" class="btn alt" data-rts="rpo">＋ RPO clearance</button>'; if ((may.rpo || may.head) && s.miss.length) a += '<button type="button" class="link" data-rts="waive">No repair was done (e.g. power cut)</button>'; }
+    return '<div data-rtsbox="' + esc(o.id) + '" data-rpo="' + (may.rpo ? 1 : '') + '"><div class="sec">🔧 Return to service</div>' + (s.waive ? line(true, 'No repair was done', s.waive.note + ' (' + s.waive.by + ')') : line(!!s.service, 'Written clearance of the service person', s.service ? s.service.name + (s.service.company ? ', ' + s.service.company : '') + ', ' + s.service.date : '') + (s.rad ? line(!!s.rpo, 'RPO clearance', s.rpo ? s.rpo.by + ', ' + s.rpo.date + ' – ' + s.rpo.note : '') : '')) +
+      (s.files || []).map(function (f) { return '<div class="d">📎 <button type="button" class="link" data-rtsf="' + esc(f.id) + '" data-rid="' + esc(s.id) + '">' + esc(f.name) + '</button></div>'; }).join('') + (s.miss.length ? '<div class="d tmlate">The machine stays down until this is complete.</div>' : '<div class="d">Ready to be marked back in service.</div>') + '<div class="tmacts">' + a + '</div><div data-rtsform></div><div class="msg" data-rtsm></div></div>';
+  }
+  function rtsWire(root, id, after) {
+    var box = [].filter.call(root.querySelectorAll('[data-rtsbox]'), function (e) { return e.getAttribute('data-rtsbox') === id; })[0]; if (!box) return; var F = box.querySelector('[data-rtsform]'), m = box.querySelector('[data-rtsm]'), say = function (t, ok) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); };
+    [].forEach.call(box.querySelectorAll('[data-rtsf]'), function (b) { b.onclick = function () { tmFileOpen('', '', function () { return run('recFile', token, 'rts', b.getAttribute('data-rid'), b.getAttribute('data-rtsf')); }); }; });
+    [].forEach.call(box.querySelectorAll('[data-rts]'), function (b) { b.onclick = function () {
+      var k = b.getAttribute('data-rts'), isRpo = !!box.getAttribute('data-rpo'), t = ymdLocal(new Date()), q = function (n) { var e = F.querySelector('[data-f="' + n + '"]'); return e ? e.value.trim() : ''; }; say('');
+      F.innerHTML = '<div class="mxform">' + (k === 'service' ? '<label>Authorized service person *</label><input type="text" data-f="name" maxlength="100"><label>Company or office</label><input type="text" data-f="company" maxlength="100">' : k === 'rpo' && !isRpo ? '<p class="sub">You are recording this for the RPO: attach the signed clearance.</p><label>Name of the RPO *</label><input type="text" data-f="name" maxlength="100">' : '') +
+        (k === 'waive' ? '' : '<label>Date of the clearance *</label><input type="date" data-f="date" max="' + t + '" value="' + t + '">') + '<label>' + (k === 'service' ? 'Remarks' : k === 'rpo' ? 'What was checked (tests, exposures, QC) *' : 'What was the cause? *') + '</label><input type="text" data-f="note" maxlength="400">' + (k === 'waive' ? '' : '<label>' + (k === 'service' || !isRpo ? 'Signed clearance (photo or PDF) *' : 'File (optional)') + '</label><input type="file" data-ff accept="' + TM_ACCEPT + '">') + '<div class="tmacts"><button type="button" class="btn" data-go2>Save</button><button type="button" class="btn alt" data-no>Cancel</button></div></div>';
+      F.querySelector('[data-no]').onclick = function () { F.innerHTML = ''; };
+      F.querySelector('[data-go2]').onclick = function () {
+        var g = this, fi = F.querySelector('[data-ff]'), f = fi && fi.files[0], d = { name: q('name'), company: q('company'), date: q('date'), note: q('note') };
+        if (k === 'rpo' && !isRpo && d.name.length < 3) return say('Enter the name of the RPO.'); if ((k === 'service' || (k === 'rpo' && !isRpo)) && !f) return say('Attach the signed clearance.');
+        g.disabled = true; say(f ? 'Uploading ' + f.name + '…' : 'Saving…', true); (f ? tmRead(f) : Promise.resolve(null)).then(function (x) { d.file = x; return run('recRts', token, id, k, d); }).then(function (r) { g.disabled = false; if (r.expired) return expired(); say(r.msg, r.ok); if (r.ok) { TASKS = null; setTimeout(after, 900); } }).catch(function (e) { g.disabled = false; say('Could not save: ' + ((e && e.message) || e)); });
+      };
+    }; });
+  }
+
   /* ================= 👁 TEAM FOLLOW-UP (v113): the Head of Radiology assigns tasks and follows up what the staff owe ================= */
   var TM_ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx', TMH = null, TMB = null, TMV = 'who', TMF = { st: '', sec: '', type: '', q: '' }, TMO = {};
-  var TM_TYPES = { task: ['🎯', 'Assigned task'], capa: ['🛡', 'CAPA'], act: ['🗂', 'Meeting / NCAR action'], att: ['✍', 'Attendance'], f01: ['📋', 'F01 monitoring'], peer: ['🔍', 'Peer review'], duty: ['🗓', 'Duty schedule'], leave: ['🏖', 'Leaves to review'], ar: ['📄', 'Accomplishment report'], sched: ['🗓', 'Schedule review'] };
-  var TM_OPEN = { capa: { tab: 'queues', view: 'capa', filter: 'Open' }, act: { tab: 'qms', qmv: 'acts' }, att: { tab: 'qms', qmv: 'f06' }, f01: { tab: 'qms', qmv: 'f01' }, duty: { tab: 'sched' }, sched: { tab: 'sched' } };
+  var TM_TYPES = { task: ['🎯', 'Assigned task'], capa: ['🛡', 'CAPA'], act: ['🗂', 'Meeting / NCAR action'], att: ['✍', 'Attendance'], f01: ['📋', 'F01 monitoring'], peer: ['🔍', 'Peer review'], duty: ['🗓', 'Duty schedule'], leave: ['🏖', 'Leaves to review'], ar: ['📄', 'Accomplishment report'], sched: ['🗓', 'Schedule review'], rec: ['📒', 'Logbooks & records'] };
+  var TM_OPEN = { capa: { tab: 'queues', view: 'capa', filter: 'Open' }, act: { tab: 'qms', qmv: 'acts' }, att: { tab: 'qms', qmv: 'f06' }, f01: { tab: 'qms', qmv: 'f01' }, duty: { tab: 'sched' }, sched: { tab: 'sched' }, rec: { tab: 'logs' } };
   function tmAdd(ymd, n) { var d = new Date(ymd + 'T12:00:00'); d.setDate(d.getDate() + n); return stYmd(d); }
   function tmDate(ymd) { return ymd ? stDate(ymd, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
   function tmWhen(ms) { return ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
@@ -7085,7 +7130,7 @@
     else if (a === 'receive') send('teamReceive', token, x.key);
     else if (a === 'unreceive') send('teamReceive', token, x.key, true);
     else if (a === 'edit') tmForm(x);
-    else if (a === 'open') hubGo(TM_OPEN[x.type]);
+    else if (a === 'open') hubGo(x.type === 'rec' ? { tab: 'logs', lg: x.go } : TM_OPEN[x.type]);
   });
   /* ---- assign / edit ---- */
   function tmForm(x) {
@@ -7130,9 +7175,9 @@
     var l = Array.prototype.filter.call(document.querySelectorAll('[data-tmv]'), function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-tmv'); }); b.disabled = true;
     run('teamViewers', token, l).then(function (r) { b.disabled = false; if (r.ok) $('tmSee').innerHTML = ''; tmAfter(r); }).catch(tmErr(b));
   }
-  function tmFileOpen(id, fid) {
+  function tmFileOpen(id, fid, get) {
     var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to open files.'); w.document.write('<p style="font-family:Arial">Opening…</p>');
-    run('teamFile', token, id, fid).then(function (r) {
+    (get ? get() : run('teamFile', token, id, fid)).then(function (r) {
       if (r.expired) { w.close(); return expired(); } if (!r.ok) { w.document.body.innerHTML = '<p>' + esc(r.msg) + '</p>'; return; }
       var bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); var url = URL.createObjectURL(new Blob([u8], { type: r.mime }));
       if (/^(application\/pdf|image\/)/.test(r.mime)) w.location.href = url; else w.document.body.innerHTML = '<p style="font-family:Arial"><a download="' + esc(r.name) + '" href="' + url + '">⬇ Download ' + esc(r.name) + '</a></p>';
