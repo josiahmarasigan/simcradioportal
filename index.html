@@ -80,6 +80,13 @@
   .chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
   .tcat{margin:0 0 10px;border:1px solid var(--line,#dde3ea);border-radius:12px;padding:6px 10px}
   .tcat>summary{cursor:pointer;padding:6px 2px}
+  .srth { margin-top:8px; border-left:3px solid var(--line); padding-left:10px; font-size:14px; } .srth > div { margin:0 0 8px; } .srth .head { border-left:3px solid var(--brand); margin-left:-13px; padding-left:10px; } .srth ul { margin:2px 0 0 18px; padding:0; font-size:13px; }
+  .srme, .srcon { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; background:var(--bg); } .srcon { border-left:4px solid var(--err); } .srdu { columns:220px auto; margin:6px 0 0; padding:0 0 0 18px; font-size:14px; max-height:240px; overflow:auto; }
+  .srcnt { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .srdates { columns:150px auto; max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:10px; padding:6px 10px; } .srlate { border-color:var(--err); }
+  .srrow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-top:1px solid var(--line); padding:8px 0; } .srrow select, .srrow input { width:auto; margin:0 !important; padding:7px 9px; font-size:15px; } .srrow b { min-width:130px; font-size:14px; } .srrow.gone b { text-decoration:line-through; }
+  .srscroll { max-height:460px; overflow:auto; } .srscroll thead th { position:sticky; top:0; background:var(--card); z-index:1; } .srros td, .srros th { padding:3px 5px; font-size:12px; text-align:center; white-space:nowrap; } .srros td:first-child, .srros th:first-child { text-align:left; position:sticky; left:0; background:var(--card); } .srros .srsec { text-align:left; color:var(--muted); }
+  .srmine { font-weight:800; color:var(--brand); } .srset { align-items:center; } .srset select, .srset input { width:auto; margin:0; } .srset input[type=number] { width:76px; } .lswin.off { opacity:.6; } .lswin .top { align-items:center; } .lswin .top input[type=text] { width:auto; flex:1 1 180px; margin:0; font-weight:700; } .lswin .row2 { margin-top:8px; }
+  .mxunit { border-left:4px solid var(--line); } .mxunit.home { border-left-color:#16a34a; } .mxunit.away { border-left-color:#d97706; } .mxunit.late { border-left-color:var(--err); } .mxat { font-size:22px; font-weight:800; margin:4px 0 2px; } .mxrb { display:flex; flex-wrap:wrap; gap:6px 18px; } .mxform { border-top:1px solid var(--line); margin-top:12px; padding-top:4px; } .mxvoid { opacity:.65; } .mxvoid .rh b, .mxvoid .d { text-decoration:line-through; }
   .tmtiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; }
   .tmtile { text-align:left; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); padding:10px 12px; font:inherit; cursor:pointer; } .tmtile b { display:block; font-size:24px; line-height:1.15; } .tmtile span { font-size:12.5px; color:var(--muted); }
   .tmtile.bad b { color:var(--err); } .tmtile.warn b { color:#b45309; } .tmtile.info b { color:var(--brand); } .tmtile.on { border-color:var(--brand); box-shadow:inset 0 0 0 1px var(--brand); }
@@ -637,9 +644,10 @@
       <button type="button" role="tab" data-tab="team" class="hidden" onclick="tabGo('team')">👁 Team follow-up</button>
       <button type="button" role="tab" data-tab="stats" class="hidden" onclick="tabGo('stats')">📈 Statistics</button>
       <button type="button" role="tab" data-tab="ar" class="hidden" onclick="tabGo('ar')">📄 Accomplishment</button>
-      <button type="button" role="tab" data-tab="hr" data-alias="leave grv" class="hidden" onclick="tabGo('hr')">🧑‍💼 HR<span id="hrBadge" class="badge hidden"></span></button>
+      <button type="button" role="tab" data-tab="hr" data-alias="leave grv sched" class="hidden" onclick="tabGo('hr')">🧑‍💼 HR<span id="hrBadge" class="badge hidden"></span></button>
       <button type="button" data-tab="leave" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('leave')">🗓 Leaves<span id="lvBadge" class="badge hidden"></span></button>
       <button type="button" data-tab="grv" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('grv')">📝 Grievances<span id="grBadge" class="badge hidden"></span></button>
+      <button type="button" data-tab="sched" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('sched')">🗓 Schedule<span id="srBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="cal" class="hidden" onclick="tabGo('cal')">📅 Radio Calendar</button>
       <button type="button" data-tab="fb" class="hidden hubalias" tabindex="-1" aria-hidden="true" onclick="tabGo('fb')">💬 Client feedback<span id="fbBadge" class="badge hidden"></span></button>
       <button type="button" role="tab" data-tab="qms" data-alias="qms fb" class="hidden" onclick="tabGo('qms')">🗂 QMS<span id="qmsAllBadge" class="badge hidden"></span><span id="qmsBadge" class="badge hidden hubsrc"></span></button>
@@ -679,6 +687,7 @@
         </div></div>
         <div class="tgroup" data-g="adm"><div class="tgt" id="tg_adm">Admin &amp; radiology</div><div class="schedbar">
           <button class="chip hidden" id="stDuty" onclick="schedView('duty')"><span class="cl">🗓 Duty schedule</span></button>
+          <button class="chip hidden" id="stMxr" onclick="schedView('mxr')"><span class="cl">🚚 Mobile X-ray log</span><span id="mxBadge" class="badge hidden"></span></button>
           <button class="chip hidden" id="stDown" onclick="schedView('down')"><span class="cl">🛠 Machine downtime</span><span id="dtBadge" class="badge hidden"></span></button>
           <button class="chip hidden" id="stCtQ" onclick="schedView('ctq')"><span class="cl">CT referral queue</span><span id="ctBadge" class="badge hidden"></span></button>
           <button class="chip hidden" id="stExQ" onclick="schedView('exq')"><span class="cl">Expedite queue</span><span id="exBadge" class="badge hidden"></span></button>
@@ -1029,6 +1038,13 @@
         <div id="ctqList"></div>
       </div>
 
+      <!-- 🚚 MOBILE X-RAY HANDOVER LOG (v115) -->
+      <div id="vMxr" class="hidden">
+        <div class="phd" style="margin-top:14px"><div class="sec" style="margin:0;border:0;padding:0">🚚 Mobile X-ray handover log</div><button class="link" type="button" onclick="loadMxr()">↻ Refresh</button></div>
+        <p class="sub" style="margin:4px 0 8px">Log the unit every time it leaves Radiology, goes to another area, and comes back.</p>
+        <div id="mxTop" class="msg" role="status"></div><div id="mxBody"></div>
+      </div>
+
       <!-- 🛠 JOB ORDERS (Engineering, v104) -->
       <div id="vJo" class="hidden">
         <div class="sec">Job orders from Radiology</div>
@@ -1066,27 +1082,7 @@
 
       <!-- DUTY SCHEDULE (radiologists & admins) -->
       <div id="vDuty" class="hidden">
-        <!-- 📥 v108: import the schedule (duty scheduler / admins) -->
-        <div id="dyImp" class="hidden">
-          <div class="sec">📥 Import schedule</div>
-          <p class="sub" style="margin:6px 0 0">Upload the schedule as an <b>Excel</b> or <b>CSV</b> file, or copy the cells from Excel / Google Sheets and paste them below. The first row names the columns. Four layouts work:
-            <b>one row per day</b> (Date · Modality · Radiologist), <b>blocks</b> (From · To · Modality · Radiologist), <b>month + days</b> (Month · Days · Modality · Radiologist, days like 1-10 or 3, 4, 5) or a <b>grid</b> (Date · X-ray · Ultrasound … with names under them).
-            Telerad counts as X-ray (CT follows it). Times are optional – without them each duty is <b id="diShift">08:00 to 08:00 the next day</b>.</p>
-          <div class="row2">
-            <input type="file" id="diFile" accept=".xlsx,.xls,.csv,.txt" onchange="diFilePicked()">
-            <select id="diTpl" onchange="diTemplate(this)" style="width:auto"><option value="">📄 Download a template…</option><option value="list">One row per day</option><option value="range">Blocks (From – To)</option><option value="month">Month + days</option><option value="grid">Grid (dates × modalities)</option></select>
-          </div>
-          <div id="diSheetW" class="hidden"><label>Sheet</label><select id="diSheet" onchange="diSheetPicked()"></select></div>
-          <textarea id="diPaste" rows="4" placeholder="…or paste the cells here (from Excel or Google Sheets)" oninput="DI.grid = null"></textarea>
-          <div class="grid2">
-            <div><label>Year for dates without one</label><input type="number" id="diYear" min="2020" max="2100"></div>
-            <div><label>When importing</label><select id="diMode"><option value="replace">Replace the schedule for those dates</option><option value="add">Add to what is already there</option></select></div>
-          </div>
-          <button class="btn" id="diBtn" onclick="diCheck()">Check the schedule</button>
-          <div id="diMsg" class="msg"></div>
-          <div id="diOut"></div>
-          <div id="diLast"></div>
-        </div>
+        <p class="sub" id="dyUpNote">📥 Uploading a whole schedule is now in <button type="button" class="link" onclick="SRV='up';tabGo('sched')">🧑‍💼 HR → 🗓 Schedule → Upload</button>. Use this page for contact details and single duties.</p>
         <div id="dyWho" class="hidden">
           <label>Radiologist</label>
           <div class="row2" style="margin-top:0"><select id="dyRad" onchange="dyPick()"></select><button class="btn alt" onclick="dyNew()">＋ Add radiologist</button></div>
@@ -1245,10 +1241,39 @@
       <div class="lvnav" id="grNav" role="tablist" aria-label="Grievance sections"></div>
       <div id="grBody"><p class="sub">Loading…</p></div>
     </div>
-    <div id="lvCard" class="card panel pnl toff" data-panel="leave" data-tabs="leave" data-title="🗓 Leaves">
+    <div id="lvCard" class="card panel pnl toff" data-panel="leave" data-tabs="leave" data-title="🏖 Leaves">
       <div class="hrsw hidden" data-hrsw></div>
       <div class="lvnav" id="lvNav" role="tablist" aria-label="Leave sections"></div>
       <div id="lvBody"><p class="sub">Loading…</p></div>
+    </div>
+    <div id="srCard" class="card panel pnl toff" data-panel="sr" data-tabs="sched" data-title="🗓 Schedule">
+      <div class="hrsw hidden" data-hrsw></div>
+      <div class="lvnav" id="srNav" role="tablist" aria-label="Schedule sections"></div>
+      <div id="srMsg" class="msg" role="status"></div>
+      <div id="srBody"><p class="sub">Loading…</p></div>
+        <!-- 📥 v108: import the schedule (duty scheduler / admins) -->
+        <div id="dyImp" class="hidden">
+          <div class="sec">📥 Upload a draft schedule</div>
+          <div class="grid2"><div><label for="diKind">Whose schedule?</label><select id="diKind" onchange="diKindPicked()"><option value="rad">Radiologists</option><option value="staff">Other radiology staff</option></select></div>
+            <div id="diMonthW" class="hidden"><label for="diMonth">Month (for the day numbers)</label><input type="month" id="diMonth"></div></div>
+          <p class="sub hidden" id="diHelpS" style="margin:6px 0 0">Upload the roster as an <b>Excel</b> or <b>CSV</b> file, or paste the cells. Put the <b>names down the side and the days across the top</b> (1, 2, 3 … or dates), with the shift in each cell (7-3, 3-11, 8-5 …). Blank, OFF, X and RD mean no duty. A list with <b>Date · Name · Shift</b> also works. Sections come from Roles &amp; access.</p>
+          <p class="sub" id="diHelpR" style="margin:6px 0 0">Upload the schedule as an <b>Excel</b> or <b>CSV</b> file, or copy the cells from Excel / Google Sheets and paste them below. The first row names the columns. Four layouts work:
+            <b>one row per day</b> (Date · Modality · Radiologist), <b>blocks</b> (From · To · Modality · Radiologist), <b>month + days</b> (Month · Days · Modality · Radiologist, days like 1-10 or 3, 4, 5) or a <b>grid</b> (Date · X-ray · Ultrasound … with names under them).
+            Telerad counts as X-ray (CT follows it). Times are optional – without them each duty is <b id="diShift">08:00 to 08:00 the next day</b>.</p>
+          <div class="row2">
+            <input type="file" id="diFile" accept=".xlsx,.xls,.csv,.txt" onchange="diFilePicked()">
+            <select id="diTpl" onchange="diTemplate(this)" style="width:auto"><option value="">📄 Download a template…</option><option value="roster" class="hidden" hidden>Roster (names × days)</option><option value="staff-list" class="hidden" hidden>List (Date · Name · Shift)</option><option value="list">One row per day</option><option value="range">Blocks (From – To)</option><option value="month">Month + days</option><option value="grid">Grid (dates × modalities)</option></select>
+          </div>
+          <div id="diSheetW" class="hidden"><label>Sheet</label><select id="diSheet" onchange="diSheetPicked()"></select></div>
+          <textarea id="diPaste" rows="4" placeholder="…or paste the cells here (from Excel or Google Sheets)" oninput="DI.grid = null"></textarea>
+          <div class="grid2">
+            <div><label>Year for dates without one</label><input type="number" id="diYear" min="2020" max="2100"></div>
+          </div>
+          <button class="btn" id="diBtn" onclick="diCheck()">Check the schedule</button>
+          <div id="diMsg" class="msg"></div>
+          <div id="diOut"></div>
+          <div id="diLast"></div>
+        </div>
     </div>
     <div id="taskCard" class="card panel pnl toff" data-panel="tasks" data-tabs="tasks" data-title="📌 My tasks">
       <div class="phd"><h2>📌 My tasks</h2><button class="link" type="button" onclick="tasksOpen(true)">↻ Refresh</button></div>
@@ -1315,13 +1340,13 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 113;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 116;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
      that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
-  var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
-  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, srLive: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
@@ -1589,7 +1614,7 @@
   }
 
   var PRM = null, PR_SEL = null, PR_SRC = 'listed', UID = 0, QSEQ = 0, ASEQ = 0;
-  var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Forms', 'Docs', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ', 'Jo'];
+  var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Forms', 'Docs', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ', 'Jo', 'Mxr'];
 
   var START_NOW = null;
   function schedInit() {
@@ -1658,7 +1683,8 @@
       if (xOn && IS_ADMIN) setExBadge({ fresh: bd.ex || 0 });
       if (tOn && r.dt) { $('stDown').classList.remove('hidden'); setDtBadge(bd.dt || 0); }
       if (r.jo && r.jo.eng) { $('stJo').classList.remove('hidden'); setJoBadge(r.jo.engOpen || 0); } else $('stJo').classList.add('hidden');
-      TMN = r.team || null; TASKX = taskCount(r); TASKS = null;
+      $('stMxr').classList.toggle('hidden', !r.mxr); mxrSetBadge(r.mxr ? r.mxr.out : 0);
+      SRB = r.sr || null; srSetBadge(SRB ? SRB.n : 0); TMN = r.team || null; TASKX = taskCount(r); TASKS = null;
       if (r.ctQueue) { $('stCtQ').classList.remove('hidden'); setCtBadge(bd.ctr || 0); }
       if (CONF.pacs && CONF.pacs.enabled && r.xr) { $('stPacs').classList.toggle('hidden', !(r.xr.tech || r.xr.rad || r.xr.ed)); if (r.xr.rad) xrSetBadge(bd.xr || 0); }
       SITE = r.site || null; document.body.classList.toggle('siteuser', !!SITE);
@@ -1733,6 +1759,7 @@
     if (v === 'ctmine') loadCtMine();
     if (v === 'ctq') loadCtQ();
     if (v === 'jo') loadJo();
+    if (v === 'mxr') { MXM = ''; setMsg('mxTop', ''); loadMxr(); }
   }
 
   function setMsg(id, text, ok) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg ' + (ok ? 'ok' : 'err'); }   // the screen may have changed while waiting
@@ -3203,7 +3230,7 @@
     if (!DYCAL) DYCAL = new Cal('dyCal', function (mo) { $('dyMonth').value = mo; dyLoadMonth(); });
     $('dyMonth').value = DYCAL.month(); DYCAL.render();
     $('dyWho').classList.toggle('hidden', !(DME.admin || DME.mgr));
-    $('dyImp').classList.toggle('hidden', !DME.mgr); if (DME.mgr) diInit();
+    $('dyUpNote').classList.toggle('hidden', !DME.mgr);
     var fk = Object.keys(fol);
     $('dyFollowHint').textContent = fk.length ? fk.map(function (m) { return m + ' follows ' + fol[m] + ' duty: on days ' + m + ' is operating, the ' + fol[m] + ' radiologist covers it automatically.'; }).join(' ') : '';
     $('dyFollowHint').classList.toggle('hidden', !fk.length);
@@ -3264,11 +3291,16 @@
   var DI = { grid: null, wb: null, alias: {}, res: null };
   function diInit() {
     if (!$('diYear').value) { var d = new Date(); $('diYear').value = d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0); }
-    var sh = DME.shift || {}; $('diShift').textContent = sh.start ? sh.start + ' to ' + sh.end + (sh.end <= sh.start ? ' the next day' : '') : 'the whole day';
-    diLastDraw(DME.lastImport);
+    if (!$('diMonth').value) { var nm = new Date(); nm.setDate(1); nm.setMonth(nm.getMonth() + 1); $('diMonth').value = stYmd(nm).slice(0, 7); }
+    var sh = SRM.shift || {}; $('diShift').textContent = sh.start ? sh.start + ' to ' + sh.end + (sh.end <= sh.start ? ' the next day' : '') : 'the whole day';
+    diLastDraw(SRM.lastImport);
+  }
+  function diKindPicked() {
+    var st = $('diKind').value === 'staff'; $('diHelpR').classList.toggle('hidden', st); $('diHelpS').classList.toggle('hidden', !st); $('diMonthW').classList.toggle('hidden', !st); DI.alias = {}; $('diOut').innerHTML = ''; setMsg('diMsg', '');
+    Array.prototype.forEach.call($('diTpl').options, function (o) { if (!o.value) return; var s = o.value === 'roster' || o.value === 'staff-list'; o.hidden = s !== st; o.disabled = s !== st; o.classList.toggle('hidden', s !== st); });
   }
   function diLastDraw(l) {
-    $('diLast').innerHTML = l ? '<div class="incbox" style="margin-top:10px">Last import: <b>' + esc(l.from) + ' to ' + esc(l.to) + '</b> · ' + l.added + ' duties' + (l.removed ? ' (' + l.removed + ' replaced)' : '') + ' · by ' + esc(l.by) + ', ' + esc(new Date(l.at).toLocaleString()) +
+    $('diLast').innerHTML = l ? '<div class="incbox" style="margin-top:10px">Last radiologist import (before v114): <b>' + esc(l.from) + ' to ' + esc(l.to) + '</b> · ' + l.added + ' duties' + (l.removed ? ' (' + l.removed + ' replaced)' : '') + ' · by ' + esc(l.by) + ', ' + esc(new Date(l.at).toLocaleString()) +
       ' <button class="link" type="button" onclick="diUndo(\'' + esc(l.batch) + '\', this)">↶ Undo this import</button></div>' : '';
   }
   function diLib() {
@@ -3315,7 +3347,7 @@
   function diSheetPicked() { if (!DI.wb) return; var n = $('diSheet').value || DI.wb.SheetNames[0]; DI.grid = diSheetRows(DI.wb.Sheets[n]); setMsg('diMsg', DI.grid.length + ' rows read' + (DI.wb.SheetNames.length > 1 ? ' from the sheet "' + n + '"' : '') + '. Tap Check.', 'ok'); }
   function diTemplate(sel) {
     var v = sel.value; sel.value = ''; if (!v) return;
-    run('dutyTemplate', token, v).then(function (r) {
+    (v === 'roster' || v === 'staff-list' ? run('srTemplate', token, v) : run('dutyTemplate', token, v)).then(function (r) {
       if (!r.ok) return setMsg('diMsg', r.msg);
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + r.csv], { type: 'text/csv' })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
     });
@@ -3324,30 +3356,30 @@
   function diCheck(commit) {
     var g = diGrid(); if (!g) return setMsg('diMsg', 'Choose a file or paste the schedule first.');
     var b = commit ? $('diGo') : $('diBtn'); if (b) b.disabled = true;
-    setMsg('diMsg', commit ? 'Importing…' : 'Checking…');
-    run('dutyImport', token, { grid: g, year: Number($('diYear').value) || 0, aliases: DI.alias, mode: $('diMode').value, preview: !commit }).then(function (r) {
+    setMsg('diMsg', commit ? 'Saving the draft…' : 'Checking…', true);
+    run('srUpload', token, { kind: $('diKind').value, grid: g, year: Number($('diYear').value) || 0, month: $('diMonth').value, aliases: DI.alias, preview: !commit }).then(function (r) {
       if (b) b.disabled = false; if (r.expired) return expired();
-      if (commit && r.ok) { setMsg('diMsg', r.msg, 'ok'); $('diOut').innerHTML = ''; DI.grid = null; $('diFile').value = ''; $('diPaste').value = ''; DI.alias = {}; if (DME) DME.lastImport = r.last; diLastDraw(r.last); try { dyLoadMonth(); } catch (e) {} return; }
+      if (commit && r.ok) { setMsg('diMsg', ''); $('diOut').innerHTML = ''; DI.grid = null; DI.wb = null; $('diSheetW').classList.add('hidden'); $('diFile').value = ''; $('diPaste').value = ''; DI.alias = {}; SRV = 'rev'; return srAfter(r); }
       if (!r.ok && !r.format && r.count === undefined) return setMsg('diMsg', r.msg);
-      setMsg('diMsg', r.ok ? '' : r.msg, r.ok ? '' : 'err');
+      setMsg('diMsg', r.ok ? '' : r.msg);
       DI.res = r; diDraw(r);
     }).catch(function (e) { if (b) b.disabled = false; setMsg('diMsg', 'Something went wrong: ' + ((e && e.message) || e)); });
   }
-  var DI_FMT = { list: 'one row per day', range: 'blocks (From – To)', month: 'month + days', grid: 'grid (dates × modalities)' };
+  var DI_FMT = { list: 'one row per day', range: 'blocks (From – To)', month: 'month + days', grid: 'grid (dates × modalities)', roster: 'roster (names × days)', 'staff-list': 'list (Date · Name · Shift)' };
   function diDraw(r) {
-    var unk = r.unknown || [], opts = '<option value="">Choose the radiologist…</option>' + (r.radiologists || []).map(function (p) { return '<option value="' + esc(p.email) + '">' + esc(p.name) + '</option>'; }).join('');
+    var unk = r.unknown || [], ST2 = r.kind === 'staff', opts = '<option value="">Choose the person…</option>' + (ST2 ? '<option value="-">Not a radiology staff member – leave out</option>' : '') + (r.radiologists || []).map(function (p) { return '<option value="' + esc(p.email) + '">' + esc(p.name) + '</option>'; }).join('');
     var h = '<div class="sec">Check</div><div class="kv"><b>Layout</b>' + esc(DI_FMT[r.format] || r.format || '—') + '</div>' +
       (r.count ? '<div class="kv"><b>Dates</b>' + esc(r.from) + ' to ' + esc(r.to) + ' · ' + r.count + ' duties · ' + esc((r.mods || []).join(', ')) + '</div>' : '') +
-      ((r.byRad || []).length ? '<div class="kv"><b>Per radiologist</b>' + r.byRad.map(function (x) { return esc(x.name) + ' ' + Object.keys(x.mods).map(function (m) { return x.mods[m] + ' ' + esc(m); }).join(' + '); }).join(' · ') + '</div>' : '');
+      ((r.byRad || []).length ? '<div class="kv"><b>Per person</b>' + r.byRad.map(function (x) { return esc(x.name) + ' ' + Object.keys(x.mods).map(function (m) { return x.mods[m] + ' ' + esc(m); }).join(' + '); }).join(' · ') + '</div>' : '');
     if (unk.length) h += '<div class="incbox" style="margin-top:8px"><b>❓ ' + unk.length + ' name' + (unk.length === 1 ? '' : 's') + ' not matched</b> – choose who each one is (the portal remembers it for next time):' +
       unk.map(function (u, k) { return '<div class="row2" style="margin-top:6px;align-items:center"><span style="min-width:140px"><b>' + esc(u.name) + '</b> <span class="sub">(' + u.n + ' row' + (u.n === 1 ? '' : 's') + ')</span></span><select data-unk="' + k + '">' + opts + '</select></div>'; }).join('') + '</div>';
     var warn = function (icon, title, list) { return list.length ? '<details class="info" style="margin-top:8px"' + (list.length < 8 ? ' open' : '') + '><summary>' + icon + ' ' + title + '</summary><div class="hist">' + list.join('') + '</div></details>' : ''; };
     h += warn('⚠', (r.issuesN || 0) + ' row' + (r.issuesN === 1 ? '' : 's') + ' left out', (r.issues || []).map(function (x) { return '<div>' + (x.line ? 'Row ' + x.line + ': ' : '') + esc(x.msg) + '</div>'; }));
     h += warn('🏖', (r.leave || []).length + ' dut' + ((r.leave || []).length === 1 ? 'y' : 'ies') + ' on approved leave (they will not show as on duty – find a reliever)', (r.leave || []).map(function (x) { return '<div>' + esc(x.date) + ' · ' + esc(x.modality) + ' · ' + esc(x.name) + '</div>'; }));
-    h += warn('🕳', (r.gapsN || 0) + ' day' + (r.gapsN === 1 ? '' : 's') + ' with no ' + esc((r.required || []).join(' / ')) + ' radiologist', (r.gaps || []).map(function (x) { return '<div>' + esc(x.date) + ' · ' + esc(x.modality) + '</div>'; }));
+    h += warn('🕳', (r.gapsN || 0) + ' day' + (r.gapsN === 1 ? '' : 's') + (ST2 ? ' below the minimum staff (set in Leaves → Settings)' : ' with no ' + esc((r.required || []).join(' / ')) + ' radiologist'), (r.gaps || []).map(function (x) { return '<div>' + esc(x.date) + ' · ' + esc(x.modality) + '</div>'; }));
     h += warn('👥', (r.doubles || []).length + ' day' + ((r.doubles || []).length === 1 ? '' : 's') + ' with two radiologists on the same modality', (r.doubles || []).map(function (x) { return '<div>' + esc(x.date) + ' · ' + esc(x.modality) + ' · ' + esc(x.names.join(' and ')) + '</div>'; }));
-    if ((r.duties || []).length) h += '<details class="info" style="margin-top:8px"><summary>📅 See the schedule (' + r.duties.length + ' duties)</summary>' + diCalHtml(r) + '</details>';
-    h += '<div class="row2" style="margin-top:10px"><button class="btn" id="diGo" type="button" onclick="diCheck(true)"' + (unk.length || !r.count ? ' disabled' : '') + '>📥 Import ' + (r.count || 0) + ' duties (' + ($('diMode').value === 'add' ? 'add' : 'replace ' + esc(r.from) + ' to ' + esc(r.to)) + ')</button>' +
+    if ((r.duties || []).length) h += '<details class="info" style="margin-top:8px"><summary>📅 See the schedule (' + r.duties.length + ' duties)</summary>' + (ST2 ? srTable(r.duties, 'staff', r.from, r.to) : diCalHtml(r)) + '</details>';
+    h += '<div class="row2" style="margin-top:10px"><button class="btn" id="diGo" type="button" onclick="diCheck(true)"' + (unk.length || !r.count ? ' disabled' : '') + '>💾 Save as draft (' + (r.count || 0) + ' duties)</button>' +
       (unk.length ? '<button class="btn alt" type="button" onclick="diCheck()">Check again</button>' : '') + '</div>';
     $('diOut').innerHTML = h;
     Array.prototype.forEach.call($('diOut').querySelectorAll('[data-unk]'), function (sel) {
@@ -3373,7 +3405,7 @@
   function diUndo(batch, b) {
     if (!confirm('Undo this import? Its duties are removed and the duties it replaced come back.')) return;
     b.disabled = true;
-    run('dutyImportUndo', token, batch).then(function (r) { b.disabled = false; if (r.expired) return expired(); setMsg('diMsg', r.msg, r.ok ? 'ok' : 'err'); if (r.ok) { if (DME) DME.lastImport = null; diLastDraw(null); try { dyLoadMonth(); } catch (e) {} } });
+    run('dutyImportUndo', token, batch).then(function (r) { b.disabled = false; if (r.expired) return expired(); setMsg('diMsg', r.msg, r.ok ? 'ok' : 'err'); if (r.ok) { if (SRM) SRM.lastImport = null; diLastDraw(null); } });
   }
   function dyAdd() {
     var b = $('dyABtn'); setMsg('dyAMsg', '');
@@ -3805,7 +3837,7 @@
 
   /* ================= TABS · 1 PM PRINT NOTICE · TAT DASHBOARD · SETTINGS EDITOR ================= */
   var TAB = '', TAB_GROUPS = { viewer: ['xr'], requests: ['req', 'mine', 'res'], queues: ['adm'] }, SITE = null;   // v104: the radiology queues live in 👥 Staff Hub → 🧰 Queues   // SITE: an outside facility's account (e.g. BGTC) – only its own X-rays and results
-  var HUB = ['tasks', 'team', 'stats', 'ar', 'leave', 'grv', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
+  var HUB = ['tasks', 'team', 'stats', 'ar', 'leave', 'grv', 'sched', 'cal', 'qms', 'queues', 'admin'];   // 👥 Staff Hub sub-tabs (v63; v104 + My tasks, Queues, Admin)
   /* v87: narrow window with a mouse: the wheel and click-and-drag also scroll the tab strips sideways */
   function hScrollable(el) {
     if (!el || el._hs) return; el._hs = 1;
@@ -3826,14 +3858,14 @@
     var tb = $('taskBadge'); if (tb) { tb.textContent = n || ''; tb.classList.toggle('hidden', !n); }
     if (b) { b.textContent = n || ''; b.classList.toggle('hidden', !n); }
     var num = function (id) { var e = $(id); return e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0; }, put = function (id, v) { var e = $(id); if (e) { e.textContent = v || ''; e.classList.toggle('hidden', !v); } };
-    put('hrBadge', num('lvBadge') + num('grBadge')); put('qmsAllBadge', num('fbBadge'));   // v104: QMS tasks are counted in 📌 My tasks
+    put('hrBadge', num('lvBadge') + num('grBadge') + num('srBadge')); put('qmsAllBadge', num('fbBadge'));   // v104: QMS tasks are counted in 📌 My tasks
   }
   /** v89: Leaves and Grievances share the HR tab – a switch at the top of each */
   function hrSwDraw(cur) {
-    var both = hubOk('leave') && hubOk('grv'), num = function (id) { var e = $(id); return e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0; };
+    var L = [['leave', '🏖 Leaves', 'lvBadge'], ['sched', '🗓 Schedule', 'srBadge'], ['grv', '📝 Grievances', 'grBadge']].filter(function (x) { return hubOk(x[0]); }), both = L.length > 1, num = function (id) { var e = $(id); return e && !e.classList.contains('hidden') ? +e.textContent || 0 : 0; };
     Array.prototype.forEach.call(document.querySelectorAll('[data-hrsw]'), function (el) {
       el.classList.toggle('hidden', !both);
-      el.innerHTML = [['leave', '🗓 Leaves', num('lvBadge')], ['grv', '📝 Grievances', num('grBadge')]].map(function (x) {
+      el.innerHTML = L.map(function (x) { x = [x[0], x[1], num(x[2])];
         return '<button type="button" class="' + (x[0] === cur ? 'on' : '') + '" onclick="tabGo(\'' + x[0] + '\')">' + x[1] + (x[2] ? ' <span class="badge">' + x[2] + '</span>' : '') + '</button>'; }).join('');
     });
   }
@@ -3851,14 +3883,15 @@
     tabVis('cal', !SITE && !!CAL_URL);
     tabVis('fb', !SITE && !!FBB);
     tabVis('qms', !SITE && (!!QMB || !!FBB));
-    tabVis('hr', !SITE && (!!(LVB && LVB.on) || !!(GRB && GRB.on)));
+    tabVis('hr', !SITE && (!!(LVB && LVB.on) || !!(GRB && GRB.on) || !!(SRB && SRB.on)));
+    tabVis('sched', !SITE && !!(SRB && SRB.on));
     tabVis('queues', !SITE && tabHasChips('adm'));
     tabVis('admin', !SITE && (IS_ADMIN || ACC_ON));
     $('accCard').classList.toggle('hidden', !!SITE || !ACC_ON);
     var ab = tabBtn('admin'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
     if (HUB_RDY !== token) hubTitles().forEach(function (id) { tabVis(id, true); }); else hubTitles(true);
     var hubSubs = HUB.filter(function (h) { return h !== 'tasks' && hubOk(h); });
-    tabVis('tasks', !SITE && (hubSubs.length >= 2 || !!(TMN && TMN.n) || hubSubs.some(function (h) { return ['leave', 'grv', 'qms', 'queues', 'admin'].indexOf(h) !== -1; })));   // one place for every task – shown to anyone whose sub-tabs can give them tasks
+    tabVis('tasks', !SITE && (hubSubs.length >= 2 || !!(TMN && TMN.n) || hubSubs.some(function (h) { return ['leave', 'grv', 'sched', 'qms', 'queues', 'admin'].indexOf(h) !== -1; })));   // one place for every task – shown to anyone whose sub-tabs can give them tasks
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
@@ -3870,12 +3903,12 @@
   function hubTitles(save) {
     var me = $('who').textContent;
     try {
-      if (save) return void localStorage.setItem('hub_titles', JSON.stringify({ who: me, ids: ['team', 'stats', 'ar', 'leave', 'grv', 'cal', 'fb', 'qms', 'hr', 'queues', 'admin'].filter(hubOk) }));
+      if (save) return void localStorage.setItem('hub_titles', JSON.stringify({ who: me, ids: ['team', 'stats', 'ar', 'leave', 'grv', 'sched', 'cal', 'fb', 'qms', 'hr', 'queues', 'admin'].filter(hubOk) }));
       var o = JSON.parse(localStorage.getItem('hub_titles') || 'null'); return o && o.who === me && Array.isArray(o.ids) ? o.ids : [];
     } catch (e) { return []; }
   }
   function hubWaitMsg(text) { var w = $('hubWait'); w.textContent = text || ''; w.classList.toggle('hidden', !text); }
-  function warmReset() { preClear(); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; TMB = null; TMN = null; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
+  function warmReset() { preClear(); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; MXB = null; $('mxBody').innerHTML = ''; $('stMxr').classList.add('hidden'); TMB = null; TMH = null; TMN = null; SRM = null; SRB = null; SRI = {}; SRQ = null; SRV = ''; SRL = { month: '', mine: false }; $('srBody').innerHTML = ''; $('srNav').innerHTML = ''; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
   function tabsInit() {
     TAB = '';
     tabsRefresh();
@@ -3893,16 +3926,16 @@
       t = last === 'dash' || hubOk(last) ? last : (HUB.filter(hubOk)[0] || 'viewer');
     }
     if (t === 'dash') { ST.v = 'tat'; t = 'stats'; }   // v111: TAT is a section of Statistics
-    if (t === 'hr') { var hl = ''; try { hl = sessionStorage.getItem('hr_sub') || ''; } catch (e) {} t = (hl && hubOk(hl)) ? hl : (hubOk('leave') ? 'leave' : 'grv'); }
+    if (t === 'hr') { var hl = ''; try { hl = sessionStorage.getItem('hr_sub') || ''; } catch (e) {} t = (hl && hubOk(hl)) ? hl : (hubOk('leave') ? 'leave' : hubOk('sched') ? 'sched' : 'grv'); }
     if (t === 'fb') { QMV = 'fb'; t = 'qms'; }   // client feedback is a section of QMS
-    if (t === 'leave' || t === 'grv') { try { sessionStorage.setItem('hr_sub', t); } catch (e) {} }
+    if (t === 'leave' || t === 'grv' || t === 'sched') { try { sessionStorage.setItem('hr_sub', t); } catch (e) {} }
     var btn = tabBtn(t);
     if (!btn || btn.classList.contains('hidden')) t = 'viewer';
     var inHub = HUB.indexOf(t) !== -1;
     if (inHub) { try { sessionStorage.setItem('hub_sub', t); } catch (e) {} }
     $('hubNav').classList.toggle('hidden', !inHub);
     Array.prototype.forEach.call(document.querySelectorAll('#hubNav button'), function (b) { var on = b.getAttribute('data-tab') === t || (b.getAttribute('data-alias') || '').split(' ').indexOf(t) !== -1; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    if (t === 'leave' || t === 'grv') hrSwDraw(t);
+    if (t === 'leave' || t === 'grv' || t === 'sched') hrSwDraw(t);
     var changed = TAB !== t; TAB = t;
     try { sessionStorage.setItem('portal_tab', t); } catch (e) {}
     document.body.setAttribute('data-tab', t);
@@ -3926,6 +3959,7 @@
     if (t === 'stats') statOpen();
     if (t === 'ar') arOpen();
     if (t === 'leave') lvOpen();
+    if (t === 'sched') srOpen();
     if (t === 'grv') grOpenTab();
     if (t === 'admin' && IS_ADMIN) $('cfgCard').classList.remove('hidden');
     if (t === 'admin' && ACC_ON) accOpen();
@@ -3988,7 +4022,7 @@
     if (v === 'f05') return qmF05();
     if (v === 'f21') return qmF21List(QMN ? QMN.month : '');
     if (v === 'f18') return qmF18List();
-    if (v === 'acts') { $('qmsBody').innerHTML = '<h3 class="qmgt">Open actions agreed at meetings</h3>' + qmActList(QMM.actions.filter(function (a) { return a.status === 'Open'; }), false); return; }
+    if (v === 'acts') { $('qmsBody').innerHTML = qmActsPage(); return; }
     if (v === 'tasks' || !v) return qmsShow(QMM.role.view ? 'f01' : 'f06');   // the old My tasks view is now 👥 Staff Hub → 📌 My tasks
     if (v === 'fb') { $('qmsBody').innerHTML = '<div class="lvnav" id="fbNav" role="tablist" aria-label="Client feedback sections"></div><div id="fbBody"><p class="sub">Loading…</p></div>'; FBH = null; return fbOpenTab(); }
     qmsShow(QMM.role.view ? 'f01' : 'f06');
@@ -4025,23 +4059,54 @@
     if (r.attend.length) h += '<h3 class="qmgt">Meetings to confirm</h3>' + r.attend.map(function (x) {
       return '<div class="req"><div class="rh"><b>' + (x.type === 'orientation' ? 'Orientation: ' + esc(x.title) : 'Monthly section meeting') + '</b><span class="d">' + esc(x.date) + '</span></div>' +
         '<div class="d">You are listed as present. Confirming here takes the place of your signature on SQMO-F06.</div><button type="button" class="btn" style="width:auto" data-stay onclick="qmAttend(\'' + esc(x.id) + '\', this)">✓ I attended</button></div>'; }).join('');
-    var mine = (r.myActions || []).filter(function (a) { return a.status === 'Open'; });
+    var wait = r.role.sign ? (r.actions || []).filter(function (a) { return a.status === QM_WAIT; }) : [];
+    if (wait.length) h += '<h3 class="qmgt">Actions marked done – accept or return</h3>' + qmActList(wait, false);
+    var mine = (r.myActions || []).filter(function (a) { return a.status === 'Open' || (a.status === QM_WAIT && !r.role.sign); });
     if (mine.length) h += '<h3 class="qmgt">My actions (from meetings and NCARs)</h3>' + qmActList(mine, true);
     return h;
   }
-  function qmActList(list, mine) {
-    if (!list.length) return '<p class="sub">' + (mine ? 'No actions assigned to you.' : 'No open actions.') + '</p>';
+  var QM_WAIT = 'For acceptance';
+  function qmActList(list, mine) {   // v116: note (and document) on ✓ Done, then the Head accepts or returns
+    if (!list.length) return '<p class="sub">' + (mine ? 'No actions assigned to you.' : 'None.') + '</p>';
+    var R = QMM.role || {};
     return list.map(function (a) {
-      var late = a.status === 'Open' && a.target && a.target < QMM.today;
-      return '<div class="req' + (late ? ' fbover' : '') + '"><div class="rh"><b>' + esc(a.action) + '</b><span class="pill">' + esc(a.status) + '</span></div><div class="d">' + (mine ? '' : esc(a.respName || a.resp) + ' · ') + (a.target ? (late ? '⚠ Overdue – target ' : 'Target ') + esc(a.target) : 'No target date') +
-        (a.doneNote ? ' · ' + esc(a.doneNote) : '') + '</div>' + (a.status === 'Open' && (mine || QMM.role.prepare) ? '<button type="button" class="btn alt" style="width:auto" data-stay onclick="qmActDone(\'' + esc(a.id) + '\', this)">✓ Done</button>' : '') + '</div>';
+      var open = a.status === 'Open', wait = a.status === QM_WAIT, late = open && a.target && a.target < QMM.today, me = mine || a.resp === QMM.me, ret = open && a.returns ? (a.log || []).filter(function (l) { return /^Returned: /.test(l.what); }).pop() : null;
+      var bt = function (k, l, c) { return '<button type="button" class="' + (c || 'btn alt') + '" data-stay data-qma="' + k + '">' + l + '</button>'; }, acts = '';
+      if (open && !mine && (me || R.prepare)) acts += bt('form', '✓ Done');
+      if (wait && R.sign) acts += bt('accept', '✓ Accept', 'btn') + bt('return', '↩ Return');
+      if (wait && me) acts += bt('undo', 'Not done yet – take it back');
+      if (a.status === 'Done' && R.sign && !mine) acts += bt('reopen', 'Reopen', 'link');
+      if (open && R.sign && !mine) acts += bt(a.needFile ? 'noneed' : 'need', a.needFile ? 'Document no longer required' : '📄 Require a document', 'link');
+      return '<div class="req tmit' + (late ? ' fbover' : '') + '" data-act-id="' + esc(a.id) + '" data-need="' + (a.needFile && !R.sign && !(a.files || []).length ? 1 : '') + '"><div class="rh"><b>' + esc(a.action) + '</b><span class="pill ' + (wait ? 'Completed' : a.status === 'Done' ? 'Approved' : '') + '">' + esc(wait ? 'Waiting to be accepted' : a.status) + '</span></div><div class="d">' + (mine ? '' : esc(a.respName || a.resp) + ' · ') + (a.target ? (late ? '⚠ Overdue – target ' : 'Target ') + esc(a.target) : 'No target date') +
+        (a.doneAt ? ' · done ' + esc(tmWhen(a.doneAt)) : '') + (a.acceptedAt ? ' · accepted ' + esc(tmWhen(a.acceptedAt)) : '') + (a.returns ? ' · returned ' + a.returns + '×' : '') + '</div>' +
+        (open && a.needFile ? '<div class="d">📄 A document is required.</div>' : '') + (ret ? '<div class="d tmtx tmlate">↩ ' + esc(ret.what) + '</div>' : '') + (a.doneNote ? '<div class="d tmtx">✓ ' + esc(a.doneNote) + '</div>' : '') + tmFiles(a) +
+        '<div class="qmaf">' + (open && mine ? qmActForm(a.needFile) : '') + '</div>' + (acts ? '<div class="tmacts">' + acts + '</div>' : '') + '<div class="msg"></div>' + tmLogHtml(a) + '</div>';
     }).join('');
   }
-  function qmAttend(id, b) { b.disabled = true; run('qmsAttend', token, id).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return alert(r.msg); } qmsAfterTask(); }); }
-  function qmActDone(id, b) {
-    var note = prompt('What was done? (optional)', ''); if (note === null) return;
-    b.disabled = true; run('qmsActDone', token, id, note).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return alert(r.msg); } qmsAfterTask(); });
+  function qmActForm(need) { return '<label>What was done? *</label><textarea rows="2" maxlength="800"></textarea><label>' + (need ? 'Document *' : 'Proof or file (optional)') + '</label><input type="file" accept="' + TM_ACCEPT + '"><div class="tmacts"><button type="button" class="btn" data-stay data-qma="done">✓ Done</button></div>'; }
+  function qmActsPage() {
+    var g = function (st) { return QMM.actions.filter(function (a) { return a.status === st; }); }, w = g(QM_WAIT), o = g('Open'), d = g('Done').sort(function (x, y) { return (y.acceptedAt || y.doneAt || 0) - (x.acceptedAt || x.doneAt || 0); });
+    return '<h3 class="qmgt">Waiting for the Head of Radiology to accept (' + w.length + ')</h3>' + qmActList(w, false) + '<h3 class="qmgt">Open actions (' + o.length + ')</h3>' + qmActList(o, false) +
+      (d.length ? '<details class="tcat" style="margin-top:14px"><summary><b>Finished (' + d.length + ')</b></summary>' + (d.length > 100 ? '<p class="sub">The latest 100. Older ones are in each meeting record.</p>' : '') + qmActList(d.slice(0, 100), false) + '</details>' : '');
   }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-qma]'); if (!b) return;
+    var k = b.getAttribute('data-qma'), bx = b.closest('[data-act-id]'), id = bx.getAttribute('data-act-id'), need = bx.getAttribute('data-need'), F = bx.querySelector('.qmaf'), m = bx.querySelector('.msg'), say = function (t, ok) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); };
+    if (k === 'form') { F.innerHTML = qmActForm(need); b.remove(); F.querySelector('textarea').focus(); return; }
+    if (k === 'return') { F.innerHTML = '<label>What is still missing?</label><textarea rows="2" maxlength="800"></textarea><div class="tmacts"><button type="button" class="btn" data-stay data-qma="return2">↩ Return it</button></div>'; F.querySelector('textarea').focus(); return; }
+    if (k === 'reopen' && !confirm('Reopen this action? It goes back to the person responsible.')) return;
+    var tx = F.querySelector('textarea'), fi = F.querySelector('input[type=file]'), note = tx ? tx.value.trim() : '', f = k === 'done' && fi && fi.files[0];
+    if (k === 'done' && note.length < 3) return say('Write what was done first.');
+    if (k === 'done' && need && !f) return say('This action needs a document. Attach it first.');
+    if (k === 'return2' && note.length < 3) return say('Say what is still missing.');
+    var bs = bx.querySelectorAll('[data-qma]'), dis = function (v) { Array.prototype.forEach.call(bs, function (z) { z.disabled = v; }); };
+    dis(true); say(f ? 'Uploading ' + f.name + '…' : 'Saving…', true);
+    (f ? tmRead(f).then(function (x) { return run('teamUpload', token, id, x); }) : Promise.resolve({ ok: true })).then(function (u) {
+      if (u.expired || !u.ok) return u; if (f) { fi.value = ''; bx.setAttribute('data-need', ''); }   // the file is in; a second try must not add it again
+      return k === 'done' ? run('qmsActDone', token, id, note) : k === 'undo' || k === 'reopen' ? run('qmsActDone', token, id, '', true) : run('qmsActCheck', token, id, k === 'return2' ? 'return' : k, note);
+    }).then(function (r) { dis(false); if (r.expired) return expired(); if (!r.ok) return say(r.msg); say(r.msg, true); TMB = null; var rec = bx.closest('[data-f06]'); if (rec) { qmsBadgeRefresh(); qmsMetaBg(); return qmF06Open(rec.getAttribute('data-f06')); } qmsAfterTask(); }).catch(function (e) { dis(false); say('Could not save: ' + ((e && e.message) || e)); });
+  });
+  function qmAttend(id, b) { b.disabled = true; run('qmsAttend', token, id).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return alert(r.msg); } qmsAfterTask(); }); }
   function qmsAfterTask() { qmsBadgeRefresh(); if (TAB === 'tasks') { QMM = null; tasksOpen(true); } else qmsOpen(true); }
   function qmsBadgeRefresh() { run('startupInfo', token).then(function (r) { if (r && r.ok) { QMB = r.qms || null; qmsSetBadge(QMB ? QMB.n : 0); } }).catch(function () {}); }
 
@@ -4175,7 +4240,7 @@
     $('qmsBody').innerHTML = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF06List()">← Meetings</button><button type="button" class="btn alt" onclick="qmPrint(\'' + esc(o.id) + '\')">🖨 Print F06</button></div>' +
       '<h3 style="margin:0">' + esc(o.meetDate) + ' ' + esc(d.time || '') + ' · ' + (d.type === 'orientation' ? 'Orientation: ' + esc(d.title) + (d.code ? ' (' + esc(d.code) + ')' : '') : 'Monthly section meeting') + '</h3>' + qmSteps(o) +
       ag.map(function (t, k) { return '<div class="qmrow"><b>' + (k + 1) + '. ' + esc(t) + '</b><div class="fbsum">' + esc(d.agenda[k] || '—') + '</div></div>'; }).join('') +
-      '<div class="qmgt">Actions agreed</div>' + (o.actions && o.actions.length ? qmActList(o.actions, false) : (d.actions.length ? d.actions.map(function (a) { return '<div class="d">• ' + esc(a.action) + ' – ' + esc(a.respName) + (a.target ? ' by ' + esc(a.target) : '') + '</div>'; }).join('') : '<p class="sub">None.</p>')) +
+      '<div class="qmgt">Actions agreed</div>' + (o.actions && o.actions.length ? '<div data-f06="' + esc(o.id) + '">' + qmActList(o.actions, false) + '</div>' : (d.actions.length ? d.actions.map(function (a) { return '<div class="d">• ' + esc(a.action) + ' – ' + esc(a.respName) + (a.target ? ' by ' + esc(a.target) : '') + '</div>'; }).join('') : '<p class="sub">None.</p>')) +
       ((d.files || []).length ? '<div class="qmgt">📎 Attachments</div>' + qmFilesInner(o, false, '') : '') +
       '<div class="qmgt">Attendance</div>' + d.attendees.map(function (x) { return '<div class="d">' + (x.confirmedAt ? '✅' : '⏳') + ' ' + esc(x.name) + ' · ' + esc(x.position) + '</div>'; }).join('') + d.others.map(function (x) { return '<div class="d">✍ ' + esc(x.name) + ' · ' + esc(x.position) + ' (signs on paper)</div>'; }).join('') +
       (mine ? '<button type="button" class="btn" style="width:auto;margin-top:10px" onclick="qmAttend(\'' + esc(o.id) + '\', this)">✓ I attended</button>' : '');
@@ -4185,6 +4250,7 @@
     QMCUR = QME; var d = QME.data, staff = QMM.staff, on = {}; d.attendees.forEach(function (x) { on[x.email] = x; });
     var h = '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF06List()">← Meetings</button>' + (QME.id ? '<button type="button" class="btn alt" onclick="qmPrint(\'' + esc(QME.id) + '\')">🖨 Print F06</button>' : '') + '</div>' + (QME.id ? qmSteps(QME) : '') +
       (QME.status === 'Signed' ? '<p class="msg">Signed. Editing sends it back to draft; it must be signed again.</p>' : '') +
+      (QME.actions && QME.actions.length ? '<details class="tcat" open data-f06="' + esc(QME.id) + '"><summary><b>Progress of the actions (' + QME.actions.filter(function (a) { return a.status === 'Done'; }).length + ' of ' + QME.actions.length + ' finished)</b></summary>' + qmActList(QME.actions, false) + '</details>' : '') +
       '<p class="sub">SQMO-F06. Do not write patient names or details in the minutes.</p>' +
       '<div class="grid2"><div><label>Type</label><select id="q6Type" onchange="$(\'q6Or\').classList.toggle(\'hidden\', this.value!==\'orientation\')">' + qmOpts([['meeting', 'Monthly section meeting'], ['orientation', 'Orientation on a hospital order or P&P']], d.type) + '</select></div>' +
       '<div><label>Date *</label><input type="date" id="q6Date" value="' + esc(d.date) + '"></div><div><label>Time</label><input type="time" id="q6Time" value="' + esc(d.time) + '"></div></div>' +
@@ -4204,7 +4270,7 @@
   function qmActRow(a) {
     a = a || {}; var el = document.createElement('div'); el.className = 'qmact';
     el.innerHTML = '<div><label>Action</label><input type="text" data-a="action" maxlength="400" value="' + esc(a.action || '') + '"></div><div><label>Responsible</label><select data-a="resp"><option value="">—</option>' + qmOpts(QMM.staff.map(function (x) { return [x.email, x.name]; }), a.resp || '') + '</select></div>' +
-      '<div><label>Target date</label><input type="date" data-a="target" value="' + esc(a.target || '') + '"></div><button type="button" class="btn alt" title="Remove" onclick="this.parentNode.remove()">✕</button>';
+      '<div><label>Target date</label><input type="date" data-a="target" value="' + esc(a.target || '') + '"></div><button type="button" class="btn alt" title="Remove" onclick="this.parentNode.remove()">✕</button><label class="tmc" style="grid-column:1/-1"><input type="checkbox" data-a="needFile"' + (a.needFile ? ' checked' : '') + '> 📄 A document is required before it can be marked done</label>';
     $('q6Acts').appendChild(el);
   }
   function qmOthRow(x) {
@@ -4214,7 +4280,7 @@
   }
   function qmF06Data() {
     var acts = [], oth = [];
-    Array.prototype.forEach.call(document.querySelectorAll('#q6Acts .qmact'), function (el) { var a = {}; Array.prototype.forEach.call(el.querySelectorAll('[data-a]'), function (f) { a[f.getAttribute('data-a')] = f.value; }); if (a.action.trim()) acts.push(a); });
+    Array.prototype.forEach.call(document.querySelectorAll('#q6Acts .qmact'), function (el) { var a = {}; Array.prototype.forEach.call(el.querySelectorAll('[data-a]'), function (f) { a[f.getAttribute('data-a')] = f.type === 'checkbox' ? f.checked : f.value; }); if (a.action.trim()) acts.push(a); });
     Array.prototype.forEach.call(document.querySelectorAll('#q6Oth .qmact'), function (el) { var a = {}; Array.prototype.forEach.call(el.querySelectorAll('[data-o]'), function (f) { a[f.getAttribute('data-o')] = f.value; }); if (a.name.trim()) oth.push(a); });
     return { type: $('q6Type').value, date: $('q6Date').value, time: $('q6Time').value, title: $('q6Title').value, code: $('q6Code').value,
       agenda: [0, 1, 2, 3].map(function (k) { return $('q6A' + k).value; }), actions: acts,
@@ -5033,10 +5099,13 @@
     return '<span class="pill ' + c + '">' + esc(t) + '</span>';
   }
   function lvHist(o) { return o.log && o.log.length ? '<details style="margin-top:6px"><summary class="sub" style="margin:0;cursor:pointer">History</summary><ol style="margin:4px 0 0 18px;padding:0;font-size:12.5px;color:var(--muted)">' + o.log.map(function (l) { return '<li>' + esc(new Date(l.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' – ' + esc(l.t) + ' (' + esc(l.by) + ')</li>'; }).join('') + '</ol></details>' : ''; }
+  function lvAddM(ym, n) { var d = new Date(ym + '-15T12:00:00'); d.setMonth(d.getMonth() + n); return stYmd(d).slice(0, 7); }
+  function lvCoverTxt(w) { return w.cover === 'next' ? 'leaves in ' + lvMonthName(lvAddM(w.from.slice(0, 7), 1)) : w.cover === 'next2' ? 'leaves in ' + lvMonthName(lvAddM(w.from.slice(0, 7), 2)) : w.cover === 'range' ? 'leaves in ' + lvMonthName(w.cf) + (w.ct !== w.cf ? ' to ' + lvMonthName(w.ct) : '') : 'leaves in any month'; }
+  function lvCovers(w, ymd) { var ym = ymd.slice(0, 7), o = w.from.slice(0, 7); return w.cover === 'next' ? ym === lvAddM(o, 1) : w.cover === 'next2' ? ym === lvAddM(o, 2) : w.cover === 'range' ? ym >= w.cf && ym <= w.ct : ymd >= w.from; }
   function lvWinHtml() {
-    return LVM.windows.map(function (w) {
-      return '<div class="lvwin' + (w.open ? ' open' : '') + '">Leaves for <b>' + esc(lvMonthName(w.month)) + '</b>: file ' + esc(lvD(w.from)) + ' – ' + esc(lvD(w.to)) + (w.open ? ' · <b>open now</b>' : LVM.today > w.to ? ' · closed (late filing is marked late)' : '') + (w.note ? ' · ' + esc(w.note) : '') + '</div>';
-    }).slice(1, 3).join('');
+    var t = LVM.today, open = LVM.windows.filter(function (w) { return w.from <= t && w.to >= t; }), next = LVM.windows.filter(function (w) { return w.from > t; }).slice(0, open.length ? 1 : 2);
+    return open.map(function (w) { return '<div class="lvwin open">🟢 <b>Filing is open</b> until <b>' + esc(lvD(w.to)) + '</b> – ' + esc(lvCoverTxt(w)) + (w.name ? ' (' + esc(w.name) + ')' : '') + '</div>'; }).join('') +
+      (open.length ? '' : '<div class="lvwin">Filing is closed today. Sick, maternity and other emergency leaves can still be filed.</div>') + next.map(function (w) { return '<div class="lvwin">Next window: <b>' + esc(lvD(w.from)) + ' – ' + esc(lvD(w.to)) + '</b> – ' + esc(lvCoverTxt(w)) + '</div>'; }).join('');
   }
   function lvBalHtml(b) {
     if (!b) return '';
@@ -5089,6 +5158,11 @@
     return n;
   }
   var LV_DETAILS = { VL: ['Within the Philippines', 'Abroad: '], FL: ['Within the Philippines', 'Abroad: '], SPL: ['Within the Philippines', 'Abroad: '], SL: ['In hospital: ', 'Out patient: '], SLBW: ['Illness: '], STUDY: ["Completion of Master's degree", 'BAR/Board examination review'], OTH: ['Monetization of leave credits', 'Terminal leave', 'Other: '] };
+  /** what the window rules say about a leave that starts on f (the server decides) */
+  function lvLateTxt(f) {
+    var t = LVM.today, l = LVM.windows.filter(function (w) { return lvCovers(w, f); }); if (l.some(function (w) { return w.from <= t && w.to >= t; })) return '';
+    var n = l.filter(function (w) { return w.from > t && w.to < f; })[0]; return ' · <span class="err">' + (n ? 'filing is closed today – the next window for this leave is ' + esc(lvD(n.from)) + ' to ' + esc(lvD(n.to)) : 'late – outside the filing windows') + '</span>';
+  }
   function lvForm(id) {
     var o = id ? (LVC.mine || []).filter(function (x) { return x.id === id; })[0] : null, me = LVM.role.me;
     var rel = LVM.people.filter(function (p) { return p.email !== me; }).sort(function (a, b) { return (a.section === LVM.role.section ? 0 : 1) - (b.section === LVM.role.section ? 0 : 1) || a.name.localeCompare(b.name); });
@@ -5109,8 +5183,8 @@
       $('lvHalfRow').classList.toggle('hidden', !same); if (!same) $('lvHalf').value = '';
       var opts = LV_DETAILS[t] || [];
       if ($('lvDs').getAttribute('data-t') !== t) { $('lvDs').setAttribute('data-t', t); $('lvDs').innerHTML = '<option value="">—</option>' + opts.map(function (x) { return '<option>' + esc(x.replace(/: $/, '')) + '</option>'; }).join(''); }
-      var n = lvEst(t, f, to, $('lvHalf').value), w = f ? LVM.windows.filter(function (x) { return x.month === f.slice(0, 7); })[0] : null, tt = LVM.types.filter(function (x) { return x.code === t; })[0] || {};
-      $('lvCount').innerHTML = f ? '<b>' + n + '</b> ' + (tt.cal ? 'calendar' : 'working') + ' day' + (n === 1 ? '' : 's') + (w && !tt.any && LVM.today > w.to ? ' · <span class="err">late – the filing window for ' + esc(lvMonthName(w.month)) + ' closed ' + esc(lvD(w.to)) + '</span>' : '') : '';
+      var n = lvEst(t, f, to, $('lvHalf').value), tt = LVM.types.filter(function (x) { return x.code === t; })[0] || {};
+      $('lvCount').innerHTML = f ? '<b>' + n + '</b> ' + (tt.cal ? 'calendar' : 'working') + ' day' + (n === 1 ? '' : 's') + (tt.any ? '' : lvLateTxt(f)) : '';
     };
     ['lvT', 'lvF', 'lvTo', 'lvHalf'].forEach(function (k) { $(k).addEventListener('change', upd); });
     $('lvPos').value = o ? o.position : (LVM.position || '');
@@ -5244,11 +5318,8 @@
   /* ---- Settings (scheduler) ---- */
   function lvSetView() {
     var s = LVM.settings, B = $('lvBody'), secs = s.sections || [], wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    var ovr = Object.keys(s.overrides || {}).sort().map(function (k) { var o = s.overrides[k]; return { month: k, from: o.from, to: o.to, note: o.note || '' }; });
-    LVC.ovr = ovr; LVC.hol = (s.holidays || []).slice();
-    B.innerHTML = '<h3 class="dh" style="margin-top:0">Filing window</h3><p class="sub" style="margin:0 0 6px">Leaves for a month are filed from day <b>A</b> to day <b>B</b> of the month before. Filing after that is allowed but marked <b>late</b>; before it opens, it is refused. Sick, maternity, paternity, calamity, VAWC and rehabilitation leave can be filed any time.</p>' +
-      '<div class="row2">From day <input type="number" id="lsA" min="1" max="31" value="' + esc(s.winStart) + '" style="width:80px;margin:0"> to day <input type="number" id="lsB" min="1" max="31" value="' + esc(s.winEnd) + '" style="width:80px;margin:0"> of the previous month</div>' +
-      '<p class="sub" style="margin:10px 0 4px">Special windows for a month (override):</p><div id="lsOvr"></div><button class="link" onclick="lvOvrAdd()">＋ Add a special window</button>' +
+    LVC.win = JSON.parse(JSON.stringify(s.windows || [])); LVC.hol = (s.holidays || []).slice();
+    B.innerHTML = '<h3 class="dh" style="margin-top:0">Filing windows</h3><p class="sub" style="margin:0 0 6px">Staff file their leaves while a window is open. Between windows they are told to wait for the next one. If no window closes before the leave starts, they can still file, but it is marked <b>late</b>. Sick, maternity, paternity, calamity, VAWC and rehabilitation leave can be filed any time.</p><div id="lsWin"></div><button type="button" class="btn alt" style="width:auto" onclick="lvWinAdd()">＋ Add a window</button>' +
       '<h3 class="dh">Staffing rules per section</h3><p class="sub" style="margin:0 0 6px"><b>Minimum on duty</b>: flagged when approving would leave fewer people working. <b>Max off</b>: flagged when more than this many apply for the same day. 0 = no rule.</p>' +
       '<div class="dscroll"><table class="dtab lvtab"><tr><th>Section</th><th>Minimum on duty</th><th>Max off at once</th></tr>' + secs.map(function (k, i) { return '<tr><td>' + esc(k) + '</td><td><input type="number" min="0" id="lsMin' + i + '" value="' + esc((s.minStaff || {})[k] || 0) + '"></td><td><input type="number" min="0" id="lsMax' + i + '" value="' + esc((s.maxOff || {})[k] || 0) + '"></td></tr>'; }).join('') + '</table></div>' +
       '<label>Sections (comma-separated; must match the Section column in ACCESS)</label><input type="text" id="lsSecs" value="' + esc(secs.join(', ')) + '">' +
@@ -5257,17 +5328,24 @@
       '<h3 class="dh">Priority when applications compete</h3><select id="lsPri" style="width:auto"><option value="first">First filed goes first</option><option value="rotation">Fair rotation – fewest leave days in the last 12 months first</option><option value="manual">No ranking – scheduler decides</option></select>' +
       '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="lsAcc" style="width:auto;margin:0"' + (s.accrue ? ' checked' : '') + '> Add 1.25 VL and 1.25 SL to the balances each month (after the HR "as of" date)</label>' +
       '<button class="btn" style="width:auto" onclick="lvSetSave()">Save settings</button><div class="msg" id="lsMsg"></div>';
-    $('lsPri').value = s.priority || 'first'; lvOvrDraw(); lvHolDraw();
+    $('lsPri').value = s.priority || 'first'; lvWinDraw(); lvHolDraw();
   }
-  function lvOvrDraw() { $('lsOvr').innerHTML = LVC.ovr.map(function (o, i) { return '<div class="row2" style="margin-top:4px">Leaves in <input type="month" value="' + esc(o.month) + '" onchange="LVC.ovr[' + i + '].month=this.value" style="width:auto;margin:0"> file <input type="date" value="' + esc(o.from) + '" onchange="LVC.ovr[' + i + '].from=this.value" style="width:auto;margin:0"> to <input type="date" value="' + esc(o.to) + '" onchange="LVC.ovr[' + i + '].to=this.value" style="width:auto;margin:0"><input type="text" placeholder="note" value="' + esc(o.note) + '" onchange="LVC.ovr[' + i + '].note=this.value" style="width:auto;margin:0"><button class="link" onclick="LVC.ovr.splice(' + i + ',1);lvOvrDraw()">✕</button></div>'; }).join(''); }
-  function lvOvrAdd() { LVC.ovr.push({ month: '', from: '', to: '', note: '' }); lvOvrDraw(); }
+  function lvWinDraw() {
+    var M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map(function (x, i) { return [String(i + 1), x]; });
+    $('lsWin').innerHTML = LVC.win.map(function (w, i) {
+      var on = function (k, re) { return ' onchange="LVC.win[' + i + '].' + k + '=this.value' + (re ? ';lvWinDraw()' : '') + '"'; };
+      return '<div class="lvitem lswin' + (w.on === false ? ' off' : '') + '"><div class="top"><input type="text" maxlength="60" aria-label="Name of the window" value="' + esc(w.name || '') + '"' + on('name') + '><label class="tmc"><input type="checkbox"' + (w.on === false ? '' : ' checked') + ' onchange="LVC.win[' + i + '].on=this.checked;lvWinDraw()"> On</label><button type="button" class="link err" onclick="if (confirm(\'Remove this window?\')) { LVC.win.splice(' + i + ',1); lvWinDraw(); }">Remove</button></div>' +
+        '<div class="row2 srset"><select aria-label="Repeats"' + on('repeat', 1) + '>' + qmOpts([['month', 'Every month'], ['quarter', 'Every 3 months'], ['year', 'Every year'], ['once', 'One time only']], w.repeat) + '</select>' + (w.repeat === 'once' ? '<input type="date" aria-label="Opens" value="' + esc(w.from || '') + '"' + on('from') + '><span>to</span><input type="date" aria-label="Closes" value="' + esc(w.to || '') + '"' + on('to') + '>' :
+          (w.repeat === 'month' ? '' : '<span>' + (w.repeat === 'year' ? 'in' : 'starting in') + '</span><select aria-label="Month"' + on('m') + '>' + qmOpts(M, String(w.m || 1)) + '</select>') + '<span>from day</span><input type="number" min="1" max="31" aria-label="Opens on day" value="' + esc(w.a || '') + '"' + on('a') + '><span>to day</span><input type="number" min="1" max="31" aria-label="Closes on day" value="' + esc(w.b || '') + '"' + on('b') + '>') + '</div>' +
+        '<div class="row2 srset"><span>For leaves in</span><select aria-label="Leave months"' + on('cover', 1) + '>' + qmOpts([['any', 'any month'], ['next', 'the next month'], ['next2', 'the month after next'], ['range', 'these months…']], w.cover) + '</select>' + (w.cover === 'range' ? '<input type="month" aria-label="First leave month" value="' + esc(w.cf || '') + '"' + on('cf') + '><span>to</span><input type="month" aria-label="Last leave month" value="' + esc(w.ct || '') + '"' + on('ct') + '>' : '') + '</div></div>'; }).join('') || '<p class="sub err">No window: every leave would be marked late.</p>';
+  }
+  function lvWinAdd() { LVC.win.push({ id: 'w' + Date.now().toString(36), name: 'Window ' + (LVC.win.length + 1), on: true, repeat: 'month', a: 1, b: 5, m: 1, cover: 'any' }); lvWinDraw(); }
   function lvHolDraw() { $('lsHol').innerHTML = LVC.hol.map(function (h, i) { return '<div class="row2" style="margin-top:4px"><input type="date" value="' + esc(h.date) + '" onchange="LVC.hol[' + i + '].date=this.value" style="width:auto;margin:0"><input type="text" placeholder="Holiday name" value="' + esc(h.name || '') + '" onchange="LVC.hol[' + i + '].name=this.value" style="width:auto;margin:0"><button class="link" onclick="LVC.hol.splice(' + i + ',1);lvHolDraw()">✕</button></div>'; }).join(''); }
   function lvHolAdd() { LVC.hol.push({ date: '', name: '' }); lvHolDraw(); }
   function lvSetSave() {
-    var s = LVM.settings, secs = $('lsSecs').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), min = {}, max = {}, ovr = {};
+    var s = LVM.settings, secs = $('lsSecs').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), min = {}, max = {};
     (s.sections || []).forEach(function (k, i) { if ($('lsMin' + i)) min[k] = Number($('lsMin' + i).value) || 0; if ($('lsMax' + i)) max[k] = Number($('lsMax' + i).value) || 0; });
-    LVC.ovr.forEach(function (o) { if (o.month && o.from && o.to) ovr[o.month] = { from: o.from, to: o.to, note: o.note }; });
-    var d = { winStart: $('lsA').value, winEnd: $('lsB').value, overrides: ovr, minStaff: min, maxOff: max, sections: secs, holidays: LVC.hol.filter(function (h) { return h.date; }),
+    var d = { windows: LVC.win, minStaff: min, maxOff: max, sections: secs, holidays: LVC.hol.filter(function (h) { return h.date; }),
       workDays: [0, 1, 2, 3, 4, 5, 6].filter(function (i) { return $('lsWd' + i).checked; }), priority: $('lsPri').value, accrue: $('lsAcc').checked };
     run('lvSettingsSave', token, d).then(function (r) { if (!r.ok) return setMsg('lsMsg', r.msg); setMsg('lsMsg', r.msg, true); LVM = null; lvOpen(true); });
   }
@@ -6816,6 +6894,7 @@
     if (r.capa) n += b.capa || 0;
     n += (r.ctQueue ? b.ctr || 0 : 0) + (b.peer || 0) + (b.rp || 0) + (b.ex || 0) + (b.admin || 0) + (b.docs || 0) + (r.dt ? b.dt || 0 : 0);
     if (r.jo) n += (r.jo.toClear || 0) + (r.jo.engOpen || 0);
+    if (r.sr) n += r.sr.n || 0;   // 🗓 v114
     if (r.team) n += (r.team.n || 0) + (r.team.accept || 0);   // 🎯 v113
     if (r.duty) (r.duty.items || []).forEach(function (x) { n += x.n || 0; });   // 🗓 v108
     return n;   // leaves, grievances, QMS and feedback already count through their own badges
@@ -6837,9 +6916,9 @@
     ['rq', '📋 Requests & queues', ['ctr', 'peer', 'rp', 'ex', 'admin', 'docs']],
     ['eq', '🛠 Equipment', ['dt', 'joClear', 'joEng']],
     ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'qms', 'fb']],
-    ['hr', '🧑‍💼 HR & scheduling', ['lv', 'grv', 'dutyGap', 'dutyNext', 'dutyLeave']]
+    ['hr', '🧑‍💼 HR & scheduling', ['lv', 'grv', 'srMine', 'srAnswer', 'srDecide', 'srDue', 'dutyGap', 'dutyNext', 'dutyLeave']]
   ];
-  function taskCat(key) { for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
+  function taskCat(key) { key = key.replace(/^(srMine)\d+$/, '$1'); for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
   function tasksDraw(r) {
     var box = $('taskBody'); r.items = r.items.filter(function (x) { return x.key !== 'xr' && x.key !== 'crit'; });   // v110: office work only – reading is on the PACS badge, critical findings in the red bar
     TASKX = r.items.filter(function (x) { return ['xr', 'crit', 'lv', 'grv', 'qms', 'fb'].indexOf(x.key) === -1; }).reduce(function (a, x) { return a + x.n; }, 0); hubBadge();
@@ -6895,9 +6974,9 @@
   /* ================= /MY TASKS ================= */
 
   /* ================= 👁 TEAM FOLLOW-UP (v113): the Head of Radiology assigns tasks and follows up what the staff owe ================= */
-  var TMB = null, TMV = 'who', TMF = { st: '', sec: '', type: '', q: '' }, TMO = {};
-  var TM_TYPES = { task: ['🎯', 'Assigned task'], capa: ['🛡', 'CAPA'], act: ['🗂', 'Meeting / NCAR action'], att: ['✍', 'Attendance'], f01: ['📋', 'F01 monitoring'], peer: ['🔍', 'Peer review'], duty: ['🗓', 'Duty schedule'], leave: ['🏖', 'Leaves to review'], ar: ['📄', 'Accomplishment report'] };
-  var TM_OPEN = { capa: { tab: 'queues', view: 'capa', filter: 'Open' }, act: { tab: 'qms', qmv: 'acts' }, att: { tab: 'qms', qmv: 'f06' }, f01: { tab: 'qms', qmv: 'f01' }, duty: { tab: 'queues', view: 'duty' } };
+  var TM_ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx', TMH = null, TMB = null, TMV = 'who', TMF = { st: '', sec: '', type: '', q: '' }, TMO = {};
+  var TM_TYPES = { task: ['🎯', 'Assigned task'], capa: ['🛡', 'CAPA'], act: ['🗂', 'Meeting / NCAR action'], att: ['✍', 'Attendance'], f01: ['📋', 'F01 monitoring'], peer: ['🔍', 'Peer review'], duty: ['🗓', 'Duty schedule'], leave: ['🏖', 'Leaves to review'], ar: ['📄', 'Accomplishment report'], sched: ['🗓', 'Schedule review'] };
+  var TM_OPEN = { capa: { tab: 'queues', view: 'capa', filter: 'Open' }, act: { tab: 'qms', qmv: 'acts' }, att: { tab: 'qms', qmv: 'f06' }, f01: { tab: 'qms', qmv: 'f01' }, duty: { tab: 'sched' }, sched: { tab: 'sched' } };
   function tmAdd(ymd, n) { var d = new Date(ymd + 'T12:00:00'); d.setDate(d.getDate() + n); return stYmd(d); }
   function tmDate(ymd) { return ymd ? stDate(ymd, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
   function tmWhen(ms) { return ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
@@ -6917,10 +6996,23 @@
     }).catch(function (e) { $('tmBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
   function tmFilter(k, v) { TMF[k] = k === 'st' && TMF.st === v ? '' : v; teamDraw(); }
+  /** ✓ Done of an earlier month (v116) – loaded when it is chosen, not before */
+  function tmHist() { return TMF.st === 'done' && TMF.mo && TMF.mo !== TMB.today.slice(0, 7); }
+  function tmMonth(m) {
+    TMF.mo = m; if (!tmHist() || (TMH && TMH.month === m)) return teamDraw();
+    TMH = null; teamDraw();
+    run('teamDone', token, m).then(function (r) { if (r.expired) return expired(); if (TMF.mo !== m || !TMB) return; TMH = r.ok ? r : { month: m, items: [], miss: [], err: r.msg }; teamDraw(); }).catch(function (e) { if (TMF.mo !== m || !TMB) return; TMH = { month: m, items: [], miss: [], err: 'Could not load: ' + ((e && e.message) || e) }; teamDraw(); });
+  }
+  function tmMonthName(m) { return new Date(m + '-15T12:00:00').toLocaleDateString([], { month: 'long', year: 'numeric' }); }
+  function tmMonthSel() {
+    var y = Number(TMB.today.slice(0, 4)), m = Number(TMB.today.slice(5, 7)), h = '', cur = TMF.mo || TMB.today.slice(0, 7);
+    for (var i = 0; i < 24; i++) { var k = y + '-' + ('0' + m).slice(-2); h += '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(i ? tmMonthName(k) : 'This month') + '</option>'; if (!--m) { m = 12; y--; } }
+    return '<div class="dctl" style="margin-top:8px"><label for="tmMo" style="margin:0">Finished in</label><select id="tmMo" style="width:auto;margin:0" onchange="tmMonth(this.value)">' + h + '</select></div>';
+  }
   function tmView(v) { TMV = v; teamDraw(); }
   function tmShown() {
     var q = TMF.q.trim().toLowerCase();
-    return TMB.items.filter(function (x) { return tmIn(x, TMF.st) && (!TMF.sec || x.section === TMF.sec) && (!TMF.type || x.type === TMF.type) && (!q || (x.title + ' ' + x.name).toLowerCase().indexOf(q) !== -1); });
+    return (tmHist() ? (TMH && TMH.items) || [] : TMB.items).filter(function (x) { return tmIn(x, TMF.st) && (!TMF.sec || x.section === TMF.sec) && (!TMF.type || x.type === TMF.type) && (!q || (x.title + ' ' + x.name).toLowerCase().indexOf(q) !== -1); });
   }
   function teamDraw() {
     if (!TMB) return; var b = TMB, all = b.items, n = function (st) { return all.filter(function (x) { return tmIn(x, st); }).length; };
@@ -6932,9 +7024,10 @@
       '<div class="calseg" role="group" aria-label="View"><button type="button" class="' + (TMV === 'who' ? 'on' : '') + '" aria-pressed="' + (TMV === 'who') + '" onclick="tmView(\'who\')">By person</button><button type="button" class="' + (TMV === 'due' ? 'on' : '') + '" aria-pressed="' + (TMV === 'due') + '" onclick="tmView(\'due\')">By due date</button></div></div>' +
       '<div class="dctl" style="margin-top:8px"><select aria-label="Section" style="width:auto;margin:0" onchange="tmFilter(\'sec\',this.value)">' + opt('', 'All sections', TMF.sec) + secs.map(function (s) { return opt(s, s, TMF.sec); }).join('') + '</select>' +
       '<select aria-label="Type" style="width:auto;margin:0" onchange="tmFilter(\'type\',this.value)">' + opt('', 'All types', TMF.type) + types.map(function (t) { return opt(t, TM_TYPES[t][1], TMF.type); }).join('') + '</select>' +
-      '<button class="link" type="button" onclick="teamCsv()">⬇ Excel (CSV)</button><button class="link" type="button" onclick="teamPrint()">🖨 Print</button>' + (b.manage ? '<button class="link" type="button" onclick="tmSeeOpen()">👥 Who can see this</button>' : '') + '</div>';
-    var list = tmShown(), h = b.miss && b.miss.length ? '<p class="msg err">Could not read: ' + esc(b.miss.join(', ')) + '. The list may be incomplete – press ↻ Refresh.</p>' : '';
-    if (TMV === 'due') h += list.length ? list.map(function (x) { return tmItem(x, true); }).join('') : '<p class="sub">Nothing here. 🎉</p>';
+      '<button class="link" type="button" onclick="teamCsv()">⬇ Excel (CSV)</button><button class="link" type="button" onclick="teamPrint()">🖨 Print</button>' + (b.manage ? '<button class="link" type="button" onclick="tmSeeOpen()">👥 Who can see this</button>' : '') + '</div>' + (TMF.st === 'done' ? tmMonthSel() : '');
+    if (tmHist() && !TMH) { $('tmBody').innerHTML = '<p class="sub">Loading…</p>'; return; }
+    var list = tmShown(), ms = tmHist() ? TMH.miss : b.miss, h = tmHist() && TMH.err ? '<p class="msg err">' + esc(TMH.err) + '</p>' : ms && ms.length ? '<p class="msg err">Could not read: ' + esc(ms.join(', ')) + '. The list may be incomplete – press ↻ Refresh.</p>' : '';
+    if (TMV === 'due') h += list.length ? list.map(function (x) { return tmItem(x, true); }).join('') : (TMF.st === 'done' ? '<p class="sub">Nothing finished in this month.</p>' : '<p class="sub">Nothing here. 🎉</p>');
     else {
       var by = {}, ord = []; list.forEach(function (x) { if (!by[x.to]) { by[x.to] = { to: x.to, name: x.name, section: x.section, l: [] }; ord.push(by[x.to]); } by[x.to].l.push(x); });
       ord.forEach(function (p) { p.late = p.l.filter(function (x) { return tmLate(x, b.today); }).length; });
@@ -6942,31 +7035,33 @@
       h += ord.map(function (p) {
         var open = p.l.filter(function (x) { return x.state === 'open'; });
         return '<details class="tcat" data-tmp="' + esc(p.to) + '"' + (TMO[p.to] ? ' open' : '') + '><summary><b>' + esc(p.name) + '</b> <span class="sub" style="margin:0">' + esc(p.section || '') + '</span> ' + (p.late ? '<span class="pill Declined">' + p.late + ' overdue</span> ' : '') + '<span class="pill Cancelled">' + p.l.length + (TMF.st === 'done' ? ' done' : TMF.st === 'check' ? ' to check' : ' open') + '</span></summary>' +
-          (b.manage && open.length > 1 ? '<button type="button" class="link" data-tma="remind-all" data-to="' + esc(p.to) + '">🔔 Remind about all ' + open.length + '</button>' : '') + p.l.map(function (x) { return tmItem(x, false); }).join('') + '</details>'; }).join('') || '<p class="sub">Nothing here. 🎉</p>';
+          (b.manage && open.length > 1 ? '<button type="button" class="link" data-tma="remind-all" data-to="' + esc(p.to) + '">🔔 Remind about all ' + open.length + '</button>' : '') + p.l.map(function (x) { return tmItem(x, false); }).join('') + '</details>'; }).join('') || (TMF.st === 'done' ? '<p class="sub">Nothing finished in this month.</p>' : '<p class="sub">Nothing here. 🎉</p>');
       if (!TMF.st && !TMF.type && !TMF.q) { var free = b.people.filter(function (p) { return !by[p.email] && (!TMF.sec || p.section === TMF.sec); }); if (free.length) h += '<p class="sub" style="margin-top:12px"><b>Nothing open:</b> ' + free.map(function (p) { return esc(p.name); }).join(', ') + '</p>'; }
     }
     $('tmBody').innerHTML = h;
   }
   function tmDueTxt(x, today) { if (!x.due) return 'No due date'; if (x.state !== 'open') return 'Due ' + tmDate(x.due); var d = tmDays(today, x.due); return d < 0 ? '⚠ ' + -d + ' day' + (d === -1 ? '' : 's') + ' overdue (was due ' + tmDate(x.due) + ')' : d === 0 ? 'Due today' : 'Due ' + tmDate(x.due) + ' (' + d + ' day' + (d === 1 ? '' : 's') + ')'; }
-  function tmFiles(x) { return (x.files || []).map(function (f) { return '<div class="d">📎 <button type="button" class="link" data-tma="file" data-id="' + esc(x.id) + '" data-f="' + esc(f.id) + '">' + esc(f.name) + '</button></div>'; }).join(''); }
+  function tmFiles(x) { return (x.files || []).map(function (f) { return '<div class="d">📎 <button type="button" class="link" data-stay data-tma="file" data-id="' + esc(x.id) + '" data-f="' + esc(f.id) + '">' + esc(f.name) + '</button></div>'; }).join(''); }
   function tmLastNote(x) { var n = (x.log || []).filter(function (l) { return /^Note: /.test(l.what); }).pop(); return n && x.state === 'open' ? '<div class="d tmtx">💬 ' + esc(n.by) + ', ' + esc(tmWhen(n.at)) + ': ' + esc(n.what.slice(6)) + '</div>' : ''; }
   function tmLogHtml(x) { return x.log && x.log.length ? '<details class="info"><summary>History (' + x.log.length + ')</summary><div class="hist">' + x.log.map(function (l) { return '<div><b>' + esc(tmWhen(l.at)) + '</b> · ' + esc(l.by) + ' · ' + esc(l.what) + '</div>'; }).join('') + '</div></details>' : ''; }
   function tmItem(x, who) {
     var t = TM_TYPES[x.type], late = tmLate(x, TMB.today), M = TMB.manage, bt = function (a, l, cls) { return '<button type="button" class="' + (cls || 'btn alt') + '" data-tma="' + a + '" data-k="' + esc(x.key) + '">' + l + '</button>'; }, acts = '';
-    if (M && x.type === 'task' && x.state === 'check') acts += bt('accept', '✓ Accept', 'btn') + bt('return', '↩ Return');
+    if (M && (x.type === 'task' || x.type === 'act') && x.state === 'check') acts += bt('accept', '✓ Accept', 'btn') + bt('return', '↩ Return');
     if (M && x.type === 'ar') acts += x.state === 'closed' ? bt('unreceive', 'Undo – not received') : bt('receive', '✓ Received', 'btn');
     if (M && x.state === 'open') acts += bt('remind', '🔔 Remind');
+    if (M && x.type === 'act' && x.state === 'open') acts += bt(x.needFile ? 'noneed' : 'need', x.needFile ? 'Document no longer required' : '📄 Require a document', 'link');
     if (M && x.type === 'task' && x.state !== 'closed') acts += bt('edit', '✏️ Edit') + bt('cancel', 'Cancel task', 'link err');
     var go = TM_OPEN[x.type]; if (go && x.state !== 'closed' && hubOk(go.tab)) acts += bt('open', 'Open');
-    return '<div class="req tmit' + (late ? ' late' : '') + '"><div class="rh"><b>' + t[0] + ' ' + esc(x.title) + '</b><span class="pill ' + (x.state === 'closed' ? 'Approved' : x.state === 'check' ? 'Completed' : 'Pending') + '">' + esc(x.type === 'task' && x.state === 'check' ? 'Done – to accept' : x.status) + '</span></div>' +
+    return '<div class="req tmit' + (late ? ' late' : '') + '"><div class="rh"><b>' + t[0] + ' ' + esc(x.title) + '</b><span class="pill ' + (x.state === 'closed' ? 'Approved' : x.state === 'check' ? 'Completed' : 'Pending') + '">' + esc((x.type === 'task' || x.type === 'act') && x.state === 'check' ? 'Done – to accept' : x.status) + '</span></div>' +
       (who ? '<div class="d"><b>' + esc(x.name) + '</b>' + (x.section ? ' · ' + esc(x.section) : '') + '</div>' : '') +
       '<div class="d' + (late ? ' tmlate' : '') + '">' + esc(tmDueTxt(x, TMB.today)) + (x.priority === 'High' ? ' · <b>High priority</b>' : '') + (x.repeat ? ' · repeats ' + esc(x.repeat.toLowerCase()) : '') + '</div>' +
-      (x.details ? '<div class="d tmtx">' + esc(x.details) + '</div>' : '') + (x.doneNote ? '<div class="d tmtx">✓ ' + esc(x.doneNote) + '</div>' : '') + tmLastNote(x) + tmFiles(x) +
+      (x.details ? '<div class="d tmtx">' + esc(x.details) + '</div>' : '') + (x.needFile && x.state === 'open' ? '<div class="d">📄 A document is required</div>' : '') + (x.doneAt && x.state !== 'open' ? '<div class="d">Done ' + esc(tmWhen(x.doneAt)) + (x.acceptedAt ? ' · accepted ' + esc(tmWhen(x.acceptedAt)) : '') + '</div>' : '') + (x.doneNote ? '<div class="d tmtx">✓ ' + esc(x.doneNote) + '</div>' : '') + tmLastNote(x) + tmFiles(x) +
       (x.opened || x.rem || x.returns ? '<div class="d">' + [x.opened && x.state === 'open' ? 'Open for ' + Math.max(0, Math.floor((Date.now() - x.opened) / 864e5)) + ' day(s)' : '', x.returns ? 'returned ' + x.returns + '×' : '', x.rem ? '🔔 reminded ' + x.rem.n + '×, last ' + esc(tmWhen(x.rem.at)) : ''].filter(Boolean).join(' · ') + '</div>' : '') +
       '<div class="tmacts">' + acts + '</div><div class="tmrep"></div>' + tmLogHtml(x) + '</div>';
   }
   function tmSay(t, ok) { setMsg('tmMsg', t, ok); if (t) $('tmMsg').scrollIntoView({ block: 'nearest' }); }
   function tmAfter(r) { if (r.expired) return expired(); tmSay(r.msg, r.ok); if (r.ok) { TASKS = null; teamOpenQuiet(); } }
+  function tmActAfter(r) { tmAfter(r); if (r.ok) { QMM = null; qmsBadgeRefresh(); } }
   /** the fresh list, without blanking the screen */
   function teamOpenQuiet() { run('teamBoard', token).then(function (r) { if (r && r.ok) { r.got = Date.now(); TMB = r; teamDraw(); var n = r.items.filter(function (x) { return x.type === 'task' && x.state === 'check'; }).length; if (TMN) { TASKX += n - TMN.accept; TMN.accept = n; hubBadge(); } } }).catch(function () {}); }
   function tmErr(b) { return function (e) { if (b) b.disabled = false; tmSay('Could not save: ' + ((e && e.message) || e)); }; }
@@ -6979,6 +7074,10 @@
     if (a === 'remind-all') { var to = b.getAttribute('data-to'), ks = tmShown().filter(function (z) { return z.to === to && z.state === 'open'; }); if (confirm('Email ' + ks[0].name + ' one reminder about ' + ks.length + ' tasks?')) send('teamRemind', token, ks.map(function (z) { return z.key; })); return; }
     if (!x) return;
     if (a === 'remind') { if (confirm('Email a reminder to ' + x.name + '?')) send('teamRemind', token, [x.key]); }
+    else if (x.type === 'act' && ['accept', 'need', 'noneed', 'return2'].indexOf(a) !== -1) {
+      var why = a === 'return2' ? b.parentNode.querySelector('textarea').value.trim() : ''; if (a === 'return2' && why.length < 3) return tmSay('Say what is still missing.');
+      b.disabled = true; run('qmsActCheck', token, x.id, a === 'return2' ? 'return' : a, why).then(function (r) { b.disabled = false; tmActAfter(r); }).catch(tmErr(b));
+    }
     else if (a === 'accept') send('teamAct', token, x.id, 'accept', {});
     else if (a === 'cancel') { if (confirm('Cancel this task for ' + x.name + '?')) send('teamAct', token, x.id, 'cancel', {}); }
     else if (a === 'return') { var bx = b.closest('.tmit').querySelector('.tmrep'); bx.innerHTML = '<label>What is still missing?</label><textarea rows="2" maxlength="800"></textarea><button type="button" class="btn" style="width:auto" data-tma="return2" data-k="' + esc(k) + '">↩ Return the task</button>'; bx.querySelector('textarea').focus(); }
@@ -6998,7 +7097,8 @@
       (x ? '' : '<label>Who *</label><div class="tmwho">' + (sl.length ? sl.map(function (s) { return '<div class="tmsec"><label class="tmc"><input type="checkbox" data-tms="' + esc(s) + '" onchange="tmSec(this)"> <b>' + esc(s) + ' (all)</b></label>' + sec[s].map(function (p) { return '<label class="tmc"><input type="checkbox" data-tmw="' + esc(p.email) + '" data-in="' + esc(s) + '"> ' + esc(p.name) + '</label>'; }).join('') + '</div>'; }).join('') : '<p class="sub">Nobody has a Section yet. Set it in ⚙ Admin → Roles &amp; access.</p>') + '</div>') +
       '<div class="grid2"><div><label for="tfDue">Due date</label><input type="date" id="tfDue" value="' + esc(o.due || '') + '"></div><div><label for="tfPri">Priority</label><select id="tfPri">' + qmOpts(['High', 'Normal', 'Low'], o.priority || 'Normal') + '</select></div>' +
       '<div><label for="tfRep">Repeats</label><select id="tfRep">' + qmOpts([['', 'Does not repeat'], ['Weekly', 'Every week'], ['Monthly', 'Every month'], ['Quarterly', 'Every 3 months'], ['Yearly', 'Every year']], o.repeat || '') + '</select></div>' +
-      '<div><label for="tfFile">Attach a file</label><input type="file" id="tfFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx"></div></div>' +
+      '<div><label for="tfFile">Attach a file</label><input type="file" id="tfFile" accept="' + TM_ACCEPT + '"></div></div>' +
+      '<label class="tmc" style="margin-top:8px"><input type="checkbox" id="tfNeed"' + (o.needFile ? ' checked' : '') + '> 📄 A document is required before it can be marked done</label>' +
       '<p class="hint" style="margin:6px 0 0">A repeating task: the next one is made when you accept the current one.</p>' +
       (x ? '' : '<label class="tmc" style="margin-top:8px"><input type="checkbox" id="tfMail" checked> Email them about it now</label>') +
       '<button type="button" class="btn" id="tfBtn" style="width:auto" onclick="tmSave(' + (x ? '\'' + esc(x.id) + '\'' : '') + ')">' + (x ? 'Save' : 'Assign') + '</button><div id="tfMsg" class="msg"></div></div>';
@@ -7008,7 +7108,7 @@
   function tmSec(c) { Array.prototype.forEach.call(document.querySelectorAll('[data-tmw]'), function (i) { if (i.getAttribute('data-in') === c.getAttribute('data-tms')) i.checked = c.checked; }); }
   function tmRead(f) { return new Promise(function (res, rej) { if (f.size > 8 * 1024 * 1024) return rej(new Error('The file is larger than 8 MB.')); var rd = new FileReader(); rd.onload = function () { res({ name: f.name, b64: String(rd.result).split(',')[1] || '' }); }; rd.onerror = function () { rej(new Error('The file could not be read.')); }; rd.readAsDataURL(f); }); }
   function tmSave(id) {
-    var d = { title: $('tfTitle').value, details: $('tfDet').value, due: $('tfDue').value, priority: $('tfPri').value, repeat: $('tfRep').value }, f = $('tfFile').files[0], b = $('tfBtn');
+    var d = { title: $('tfTitle').value, details: $('tfDet').value, due: $('tfDue').value, priority: $('tfPri').value, repeat: $('tfRep').value, needFile: $('tfNeed').checked }, f = $('tfFile').files[0], b = $('tfBtn');
     if (f && f.size > 8 * 1024 * 1024) return setMsg('tfMsg', 'The file is larger than 8 MB.');
     if (!id) { d.to = Array.prototype.filter.call(document.querySelectorAll('[data-tmw]'), function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-tmw'); }); d.email = $('tfMail').checked; if (!d.to.length) return setMsg('tfMsg', 'Choose at least one person.'); }
     b.disabled = true; setMsg('tfMsg', 'Saving…', true);
@@ -7038,12 +7138,12 @@
       if (/^(application\/pdf|image\/)/.test(r.mime)) w.location.href = url; else w.document.body.innerHTML = '<p style="font-family:Arial"><a download="' + esc(r.name) + '" href="' + url + '">⬇ Download ' + esc(r.name) + '</a></p>';
     }).catch(function () { w.document.body.innerHTML = '<p>Could not open the file.</p>'; });
   }
-  function tmRowsOut() { return tmShown().map(function (x) { return [x.name, x.section || '', x.title, TM_TYPES[x.type][1], x.state === 'check' && x.type === 'task' ? 'Done, to accept' : x.status, x.due || '', tmLate(x, TMB.today) ? tmDays(x.due, TMB.today) : '', x.rem ? x.rem.n : '']; }); }
-  var TM_HEAD = ['Name', 'Section', 'Task', 'Type', 'Status', 'Due', 'Days overdue', 'Reminders'];
+  function tmRowsOut() { return tmShown().map(function (x) { return [x.name, x.section || '', x.title, TM_TYPES[x.type][1], x.state === 'check' && (x.type === 'task' || x.type === 'act') ? 'Done, to accept' : x.status, x.due || '', tmLate(x, TMB.today) ? tmDays(x.due, TMB.today) : '', x.rem ? x.rem.n : '', x.doneNote || '', (x.files || []).map(function (f) { return f.name; }).join(', ')]; }); }
+  var TM_HEAD = ['Name', 'Section', 'Task', 'Type', 'Status', 'Due', 'Days overdue', 'Reminders', 'Reply', 'Files'];
   function teamCsv() { if (TMB) stCsvSave('team_follow_up_' + TMB.today + '.csv', [TM_HEAD].concat(tmRowsOut())); }
   function teamPrint() {
     if (!TMB) return; var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.');
-    var F = [{ late: 'Overdue', week: 'Due in 7 days', none: 'No due date', check: 'Waiting for the Head of Radiology', done: 'Done this month' }[TMF.st] || 'All open tasks', TMF.sec, TMF.type && TM_TYPES[TMF.type][1]].filter(Boolean).join(' · ');
+    var F = [{ late: 'Overdue', week: 'Due in 7 days', none: 'No due date', check: 'Waiting for the Head of Radiology', done: tmHist() ? 'Done in ' + tmMonthName(TMF.mo) : 'Done this month' }[TMF.st] || 'All open tasks', TMF.sec, TMF.type && TM_TYPES[TMF.type][1]].filter(Boolean).join(' · ');
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Team follow-up ' + TMB.today + '</title><style>@page{size:landscape;margin:12mm}body{font:12px/1.4 Arial,sans-serif;color:#111;margin:16px}h1{font-size:18px;margin:0}p{margin:3px 0}table{border-collapse:collapse;width:100%;font-size:11px;margin-top:8px}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eee}tr{break-inside:avoid}thead{display:table-header-group}</style></head><body><p>SIARGAO ISLAND MEDICAL CENTER · Radiology Department</p><h1>Team follow-up</h1><p><b>' + esc(F) + '</b> · as of ' + esc(tmDate(TMB.today)) + '</p><table><thead><tr>' + TM_HEAD.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
       tmRowsOut().map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></body></html>');
     w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 300);
@@ -7056,7 +7156,7 @@
       return '<div class="req tmit' + (late ? ' late' : '') + '"><div class="rh"><b>🎯 ' + esc(x.title) + '</b><span class="pill ' + (done ? 'Completed' : x.status === 'Returned' ? 'Declined' : 'Pending') + '">' + (done ? 'Waiting to be accepted' : esc(x.status)) + '</span></div>' +
         '<div class="d' + (late ? ' tmlate' : '') + '">' + esc(tmDueTxt(y, today)) + (x.priority === 'High' ? ' · <b>High priority</b>' : '') + (x.repeat ? ' · repeats ' + esc(x.repeat.toLowerCase()) : '') + ' · from ' + esc(x.byName) + '</div>' +
         (ret ? '<div class="d tmtx tmlate">↩ ' + esc(ret.what) + '</div>' : '') + (x.details ? '<div class="d tmtx">' + esc(x.details) + '</div>' : '') + tmFiles(x) +
-        (done ? '<div class="tmacts">' + bt('undo', 'Not done yet – take it back', 'btn alt') + '</div>' : '<label>Note (what you did, or what is holding it up)</label><textarea rows="2" maxlength="800"></textarea><label>Proof or file (optional)</label><input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx"><div class="tmacts">' + bt('done', '✓ Done', 'btn') + (x.status !== 'Started' ? bt('start', '▶ Started', 'btn alt') : '') + bt('note', 'Send the note only', 'btn alt') + '</div>') +
+        (done ? '<div class="tmacts">' + bt('undo', 'Not done yet – take it back', 'btn alt') + '</div>' : '<label>What you did (or what is holding it up) *</label><textarea rows="2" maxlength="800"></textarea><label>' + (x.needFile ? '📄 Document (required before ✓ Done)' : 'Proof or file (optional)') + '</label><input type="file"' + (x.needFile && !(x.files || []).some(function (f) { return f.own; }) ? ' data-need="1"' : '') + ' accept="' + TM_ACCEPT + '"><div class="tmacts">' + bt('done', '✓ Done', 'btn') + (x.status !== 'Started' ? bt('start', '▶ Started', 'btn alt') : '') + bt('note', 'Send the note only', 'btn alt') + '</div>') +
         '<div class="msg"></div>' + tmLogHtml(x) + '</div>';
     }).join('');
   }
@@ -7064,13 +7164,211 @@
     var b = e.target.closest && e.target.closest('[data-tmm]'); if (!b) return; var a = b.getAttribute('data-tmm'), id = b.getAttribute('data-id'), bx = b.closest('.tmit'), tx = bx.querySelector('textarea'), fi = bx.querySelector('input[type=file]'), m = bx.querySelector('.msg'), f = fi && fi.files[0];
     var say = function (t, ok) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }, bs = bx.querySelectorAll('.tmacts button'), dis = function (v) { Array.prototype.forEach.call(bs, function (z) { z.disabled = v; }); };
     var note = tx ? tx.value.trim() : ''; if (a === 'note' && !note && !f) return say('Write the note first.');
+    if (a === 'done' && note.length < 3) return say('Write what you did first.');
+    if (a === 'done' && fi && fi.hasAttribute('data-need') && !f) return say('This task needs a document. Attach it first.');
     dis(true); say(f && a !== 'start' ? 'Uploading ' + f.name + '…' : 'Saving…', true);
     (f && a !== 'start' ? tmRead(f).then(function (x) { return run('teamUpload', token, id, x); }) : Promise.resolve({ ok: true })).then(function (u) {
-      if (u.expired) return u; if (!u.ok) return u; if (f && fi) fi.value = '';   // the file is in; a second try must not add it again
+      if (u.expired) return u; if (!u.ok) return u; if (f && fi) { fi.value = ''; fi.removeAttribute('data-need'); }   // the file is in; a second try must not add it again
       return a === 'note' && !note ? u : run('teamAct', token, id, a, { note: note });
     }).then(function (r) { dis(false); if (r.expired) return expired(); if (!r.ok) return say(r.msg); say(r.msg || 'Saved.', true); TASKS = null; tasksOpen(true); }).catch(function (e) { dis(false); say('Could not save: ' + ((e && e.message) || e)); });
   });
   /* ================= /TEAM FOLLOW-UP ================= */
+
+  /* ================= 🗓 SCHEDULE (v114): drafts, the 3-day review, contests, the live schedule ================= */
+  var SRB = null, SRM = null, SRV = '', SRI = {}, SRL = { month: '', mine: false }, SRO = {}, SRQ = null;
+  var SR_PILL = { Draft: 'lvX', 'In review': 'lvP', Publishing: 'lvP', Final: 'lvA' }, SR_ST = { Waiting: ['lvP', 'No reply yet'], Accepted: ['lvA', 'Okay'], 'No reply': ['lvA', 'Accepted – no reply'], Contested: ['lvD', 'Contested'], Answered: ['lvH', 'Answered – waiting for them'], 'With the Head': ['lvD', 'With the Head of Radiology'], Decided: ['lvA', 'Decided by the Head'] };
+  function srSetBadge(n) { var b = $('srBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+  function srPill(s) { var x = SR_ST[s] || ['lvX', s]; return '<span class="pill ' + x[0] + '">' + esc(x[1]) + '</span>'; }
+  function srDay(ymd, o) { return stDate(ymd, o || { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function srOpen(force) {
+    if (SRM && !force && Date.now() - SRM.got < 60000) return srShow(SRV || 'rev');
+    if (!SRM) $('srBody').innerHTML = '<p class="sub">Loading…</p>';
+    return run('srBoard', token).then(function (r) {
+      if (r.expired) return expired(); if (!r.ok) { SRM = null; $('srNav').innerHTML = ''; $('srBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      r.got = Date.now(); SRM = r; SRI = {}; if (SRB) { var c = srCount(r); TASKX += c - SRB.n; SRB.n = c; srSetBadge(c); hubBadge(); if (TAB === 'sched') hrSwDraw('sched'); }
+      var nav = [['rev', r.role.sched || r.role.head ? '📝 Drafts & replies' : '📝 Drafts to check'], ['live', '📅 Final schedule']]; if (r.role.sched) nav.push(['up', '📥 Upload']); if (r.role.sched || r.role.head) nav.push(['set', '⚙ Settings']);
+      $('srNav').innerHTML = nav.map(function (x) { return '<button type="button" data-v="' + x[0] + '" onclick="srShow(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join(''); srShow(SRV || 'rev');
+    }).catch(function (e) { $('srBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  /** what waits for me, from the list itself (same rules as the server's badge) */
+  function srCount(r) {
+    var me = r.role.me, isS = (r.schedulers || []).indexOf(me) !== -1, n = isS && r.due ? 1 : 0;
+    r.drafts.forEach(function (o) { if (o.status !== 'In review') return; if (o.mine && (o.mine.state === 'Waiting' || o.mine.state === 'Answered')) n++; (o.replies || []).forEach(function (p) { if ((isS && p.state === 'Contested' && p.email !== me) || (r.role.head && p.state === 'With the Head')) n++; }); }); return n;
+  }
+  function srShow(v) {
+    if (!SRM) return srOpen(); SRV = v; Array.prototype.forEach.call($('srNav').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+    $('dyImp').classList.toggle('hidden', v !== 'up'); $('srBody').classList.toggle('hidden', v === 'up');
+    if (v === 'up') return diInit(); if (v === 'live') return srLiveView(); if (v === 'set') return srSetView(); srRev();
+  }
+  function srSay(t, ok) { setMsg('srMsg', t, ok); if (t) $('srMsg').scrollIntoView({ block: 'nearest' }); }
+  function srAfter(r) { if (r.expired) return expired(); srSay(r.msg, r.ok); if (r.ok) { TASKS = null; SRQ = null; return srOpen(true); } }
+  /* ---- drafts ---- */
+  function srRev() {
+    var r = SRM, h = '', L = r.drafts, mgr = r.role.sched || r.role.head; if (r.due) h += '<div class="lvwin' + (r.due.overdue ? ' srlate' : '') + '">📥 Staff schedule for <b>' + esc(r.due.label) + '</b> ' + (r.due.overdue ? 'was due ' : 'is due ') + esc(srDay(r.due.due)) + '. Not uploaded: ' + esc(r.due.sections.join(', ')) + '</div>';
+    var act = L.filter(function (o) { return o.status !== 'Final'; }), fin = L.filter(function (o) { return o.status === 'Final'; });
+    h += act.length ? act.map(srCardHtml).join('') : '<p class="sub">No schedule is waiting for a reply.' + (r.role.sched ? ' Press <b>📥 Upload</b> to add a draft.' : '') + '</p>';
+    if (fin.length) h += '<details class="info"' + (act.length ? '' : ' open') + '><summary>Final schedules (' + fin.length + ')</summary>' + fin.map(srCardHtml).join('') + '</details>'; $('srBody').innerHTML = h;
+  }
+  function srThread(p) { return (p.thread || []).length ? '<div class="srth">' + p.thread.map(function (x) { return '<div class="' + esc(x.who) + '"><b>' + esc(x.by) + '</b>' + (x.who === 'head' ? ' (final decision)' : '') + ' <span class="sub" style="margin:0">' + esc(tmWhen(x.at)) + '</span><div class="tmtx">' + esc(x.text) + '</div>' + ((x.changes || []).length ? '<ul>' + x.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '') + '</div>'; }).join('') + '</div>' : ''; }
+  function srDuties(l, kind) { return '<ul class="srdu">' + l.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (x) { return '<li>' + esc(srDay(x.date)) + ' · <b>' + esc(kind === 'rad' ? x.group : x.code) + '</b>' + (kind === 'rad' && x.start ? ' ' + esc(x.start + '–' + x.end) : '') + (x.note ? ' <span class="sub">' + esc(x.note) + '</span>' : '') + '</li>'; }).join('') + '</ul>'; }
+  function srBtn(a, id, l, c, e) { return '<button type="button" class="' + (c || 'btn alt') + '" data-sra="' + a + '" data-id="' + esc(id) + '"' + (e ? ' data-e="' + esc(e) + '"' : '') + '>' + l + '</button>'; }
+  function srCardHtml(o) {
+    var r = SRM, live = o.status === 'In review', m = o.mine, mgr = r.role.sched || r.role.head, n = o.n || {}, h = '<div class="lvitem"><div class="top"><b>' + (o.kind === 'rad' ? '🩺 Radiologists' : '👥 ' + esc(o.groups.join(', '))) + ' – ' + esc(o.label) + '</b><span class="pill ' + (SR_PILL[o.status] || 'lvX') + '">' + esc(o.status === 'Draft' ? 'Draft – not sent' : o.status) + '</span></div>' +
+      '<div class="meta" style="display:block">' + esc(srDay(o.from) + ' – ' + srDay(o.to)) + ' · by ' + esc(o.by) + (live ? ' · replies until <b>' + esc(srDay(o.deadline)) + ', 11:59 PM</b>' : o.finalAt ? ' · final since ' + esc(tmWhen(o.finalAt)) : '') + '</div>' + (o.note ? '<div class="d tmtx" style="margin-top:6px">📝 ' + esc(o.note) + '</div>' : '');
+    if (live && m) {
+      h += '<div class="srme"><div class="rh"><b>Your duties (' + (o.myItems || []).length + ')</b>' + srPill(m.state) + '</div>' + srDuties(o.myItems || [], o.kind) + srThread(m);
+      if (m.state === 'Waiting') h += '<p class="sub" style="margin:8px 0 0">Reply until <b>' + esc(srDay(m.deadline)) + ', 11:59 PM</b>. If you do not reply, it counts as accepted and you can no longer contest it.</p><div class="acts">' + srBtn('ok', o.id, "✓ I'm okay with this", 'btn') + srBtn('contest', o.id, '✋ Contest') + '</div>';
+      if (m.state === 'Answered') h += '<p class="sub" style="margin:8px 0 0">Reply until <b>' + esc(srDay(m.deadline)) + ', 11:59 PM</b>. No reply counts as accepted.</p><div class="acts">' + srBtn('accept', o.id, '✓ Accept', 'btn') + srBtn('disagree', o.id, '✋ Still disagree') + '</div>';
+      if (m.state === 'Contested') h += '<p class="sub" style="margin:8px 0 0">Waiting for the scheduler, until ' + esc(srDay(m.answerDue)) + '. After that it goes to the Head of Radiology.</p>'; if (m.state === 'With the Head') h += '<p class="sub" style="margin:8px 0 0">Waiting for the Head of Radiology, who decides.</p>'; h += '<div class="srform"></div></div>';
+    }
+    if (mgr && o.replies && o.replies.length) {
+      var hot = o.replies.filter(function (p) { return p.state === 'Contested' || p.state === 'With the Head'; });
+      h += '<div class="srcnt">' + ['Accepted', 'No reply', 'Decided', 'Waiting', 'Answered', 'Contested', 'With the Head'].filter(function (s) { return n[s]; }).map(function (s) { return '<span class="pill ' + SR_ST[s][0] + '">' + n[s] + ' ' + esc(SR_ST[s][1].toLowerCase()) + '</span>'; }).join(' ') + '</div>';
+      if (live) h += hot.map(function (p) {
+        var can = p.state === 'With the Head' ? r.role.head : r.role.head || (r.role.sched && p.email !== r.role.me);
+        return '<div class="srcon" data-p="' + esc(p.email) + '"><div class="rh"><b>✋ ' + esc(p.name) + '</b>' + srPill(p.state) + '</div>' + (p.state === 'Contested' ? '<div class="d">Answer until ' + esc(srDay(p.answerDue)) + '</div>' : '') + srThread(p) + (can ? '<div class="acts">' + srBtn('answer', o.id, r.role.head ? '⚖ Decide (final)' : '💬 Answer', 'btn', p.email) + '</div>' : '') + '<div class="srform"></div></div>'; }).join('');
+      h += '<details class="info" data-srk="r' + esc(o.id) + '"' + (SRO['r' + o.id] ? ' open' : '') + '><summary>All replies (' + o.replies.length + ')</summary><div class="dscroll"><table class="dtab"><tr><th>Name</th><th>Reply</th><th>When</th></tr>' + o.replies.map(function (p) { return '<tr><td>' + esc(p.name) + '<div class="ds">' + esc(p.section) + '</div></td><td>' + srPill(p.state) + '</td><td>' + (p.at ? esc(tmWhen(p.at)) : p.state === 'Waiting' ? 'until ' + esc(srDay(p.deadline)) : '—') + '</td></tr>'; }).join('') + '</table></div></details>';
+    }
+    h += '<details class="info" data-srk="s' + esc(o.id) + '" data-srx="' + esc(o.id) + '"><summary>📅 See the whole schedule</summary><div class="srfull"><p class="sub">Loading…</p></div></details>';
+    if (r.role.sched && o.status === 'Draft') h += '<label>Note to everyone (optional)</label><textarea rows="2" maxlength="500" data-srnote="' + esc(o.id) + '"></textarea><div class="acts">' + srBtn('send', o.id, '📨 Send for review', 'btn') + (r.role.head ? srBtn('publish', o.id, 'Make it final without a review') : '') + srBtn('delete', o.id, 'Delete the draft', 'link err') + '</div>'; else if (r.role.head && o.status === 'Draft') h += '<p class="sub" style="margin:8px 0 0">The scheduler has not sent this yet.</p><div class="acts">' + srBtn('publish', o.id, 'Make it final without a review') + '</div>';
+    if (r.role.sched && live) h += '<div class="acts">' + srBtn('withdraw', o.id, 'Withdraw this draft', 'link err') + '</div>';
+    if (mgr && o.log && o.log.length) h += '<details class="info"><summary>History</summary><div class="hist">' + o.log.map(function (l) { return '<div><b>' + esc(tmWhen(l.at)) + '</b> · ' + esc(l.by) + ' · ' + esc(l.what) + '</div>'; }).join('') + '</div></details>';
+    return h + '</div>';
+  }
+  function srDraftOf(id) { return SRM.drafts.filter(function (o) { return o.id === id; })[0]; }
+  function srLoad(id) { return SRI[id] ? Promise.resolve(SRI[id]) : run('srItems', token, id).then(function (r) { if (r.expired) { expired(); throw new Error('expired'); } if (!r.ok) throw new Error(r.msg); return (SRI[id] = r); }); }
+  document.addEventListener('toggle', function (e) {
+    var d = e.target; if (!d || !d.hasAttribute || !d.hasAttribute('data-srk')) return; SRO[d.getAttribute('data-srk')] = d.open; var id = d.getAttribute('data-srx'); if (!id || !d.open) return;
+    srLoad(id).then(function (r) { var x = d.querySelector('.srfull'); if (x) x.innerHTML = srTable(r.items, r.kind, r.from, r.to); }).catch(function (er) { var x = d.querySelector('.srfull'); if (x) x.innerHTML = '<p class="sub err">' + esc(er.message) + '</p>'; });
+  }, true);
+  /** radiologists: a row per day; staff: a row per person, one table per month */
+  function srTable(items, kind, from, to) {
+    if (!items.length) return '<p class="sub">Nothing here.</p>'; var cell = function (x) { return '<span class="' + (x.me ? 'srmine' : '') + '">' + esc(kind === 'rad' ? x.name : x.code) + (x.leave ? ' 🏖' : '') + (x.note ? ' <small>(' + esc(x.note) + ')</small>' : '') + '</span>'; }, h = '';
+    var days = [], d = from, k = 0; while (d <= to && k++ < 400) { days.push(d); d = tmAdd(d, 1); }
+    if (kind === 'rad') { var by = {}, mods = []; items.forEach(function (x) { if (mods.indexOf(x.group) === -1) mods.push(x.group); var q = x.date + '|' + x.group; (by[q] = by[q] || []).push(x); }); mods.sort();
+      return '<div class="dscroll srscroll"><table class="dtab"><thead><tr><th>Date</th>' + mods.map(function (m) { return '<th>' + esc(m) + '</th>'; }).join('') + '</tr></thead><tbody>' + days.map(function (y) { return '<tr><td>' + esc(srDay(y)) + '</td>' + mods.map(function (m) { return '<td>' + (by[y + '|' + m] || []).map(cell).join(', ') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'; }
+    var months = []; days.forEach(function (y) { if (months.indexOf(y.slice(0, 7)) === -1) months.push(y.slice(0, 7)); });
+    months.forEach(function (ym) { var its = items.filter(function (x) { return x.date.slice(0, 7) === ym; }); if (!its.length) return; var ds = days.filter(function (y) { return y.slice(0, 7) === ym; }), secs = []; its.forEach(function (x) { if (secs.indexOf(x.group) === -1) secs.push(x.group); }); secs.sort();
+      h += (months.length > 1 ? '<h3 class="dh">' + esc(lvMonthName(ym)) + '</h3>' : '') + '<div class="dscroll srscroll"><table class="dtab srros"><thead><tr><th>Name</th>' + ds.map(function (y) { return '<th>' + Number(y.slice(8)) + '<br><small>' + esc(srDay(y, { weekday: 'narrow' })) + '</small></th>'; }).join('') + '</tr></thead><tbody>' + secs.map(function (s) { var P = [], M = {}; its.forEach(function (x) { if (x.group !== s) return; if (!M[x.name]) { M[x.name] = {}; P.push(x.name); } (M[x.name][x.date] = M[x.name][x.date] || []).push(x); }); P.sort();
+        return '<tr><th colspan="' + (ds.length + 1) + '" class="srsec">' + esc(s) + '</th></tr>' + P.map(function (p) { return '<tr><td>' + esc(p) + '</td>' + ds.map(function (y) { return '<td>' + (M[p][y] || []).map(cell).join('<br>') + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</tbody></table></div>'; }); return h;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sra]'); if (!b || !SRM) return; var a = b.getAttribute('data-sra'), id = b.getAttribute('data-id'), em = b.getAttribute('data-e'), o = srDraftOf(id); if (!o) return;
+    var send = function () { b.disabled = true; run.apply(null, arguments).then(function (r) { b.disabled = false; srAfter(r); }).catch(function (x) { b.disabled = false; srSay('Could not save: ' + ((x && x.message) || x)); }); }, box = b.closest('.srme, .srcon'), F = box && box.querySelector('.srform');
+    if (a === 'ok' || a === 'accept') { if (a === 'ok' && !confirm('Accept this schedule? You can no longer contest it after this.')) return; send('srReply', token, id, a); }
+    else if (a === 'contest') { F.innerHTML = '<label>Which dates? (leave blank for the whole schedule)</label><div class="srdates">' + o.myItems.map(function (x) { return x.date; }).filter(function (x, i, l) { return l.indexOf(x) === i; }).sort().map(function (x) { return '<label class="tmc"><input type="checkbox" value="' + esc(x) + '"> ' + esc(srDay(x)) + '</label>'; }).join('') + '</div><label>Your reason *</label><textarea rows="3" maxlength="1000" placeholder="e.g. I have an approved training that day. Dr. Cruz is willing to swap."></textarea><div class="acts">' + srBtn('contest2', id, 'Send the contest', 'btn') + '</div>'; F.querySelector('textarea').focus(); }
+    else if (a === 'contest2') { var tx = F.querySelector('textarea').value.trim(); if (tx.length < 5) return srSay('Write your reason.'); send('srReply', token, id, 'contest', { note: tx, dates: Array.prototype.filter.call(F.querySelectorAll('input:checked'), Boolean).map(function (c) { return c.value; }) }); }
+    else if (a === 'disagree') { F.innerHTML = '<label>Why do you still disagree? The Head of Radiology will read this and decide. *</label><textarea rows="3" maxlength="1000"></textarea><div class="acts">' + srBtn('disagree2', id, 'Send to the Head of Radiology', 'btn') + '</div>'; F.querySelector('textarea').focus(); }
+    else if (a === 'disagree2') { var t2 = F.querySelector('textarea').value.trim(); if (t2.length < 5) return srSay('Write your reason.'); send('srReply', token, id, 'disagree', { note: t2 }); }
+    else if (a === 'send') { var nt = document.querySelector('[data-srnote="' + id + '"]'); if (confirm('Send this draft to everyone on it? They have ' + SRM.set.days + ' days to reply.')) send('srSend', token, id, nt ? nt.value : ''); }
+    else if (a === 'publish') { if (confirm('Make this schedule final now, without asking anyone?')) send('srPublish', token, id); }
+    else if (a === 'delete') { if (confirm('Delete this draft?')) send('srRemove', token, id, ''); }
+    else if (a === 'withdraw') { var w = prompt('Withdraw this draft? Nobody needs to reply to it any more. Reason (optional):'); if (w !== null) send('srRemove', token, id, w); }
+    else if (a === 'answer') { F.innerHTML = '<p class="sub">Loading the schedule…</p>'; srLoad(id).then(function (r) { var p = o.replies.filter(function (x) { return x.email === em; })[0], l = r.items.filter(function (x) { return x.email === em && (!p.dates.length || p.dates.indexOf(x.date) !== -1); }); SRQ = { id: id, email: em, r: r, box: F, rows: (p.dates.length ? l : []).map(srRow), add: [], note: '' }; srAnsDraw(); }).catch(function (x) { F.innerHTML = '<p class="sub err">' + esc(x.message) + '</p>'; }); }
+  });
+  /* ---- answering a contest ---- */
+  function srRow(x) { return { id: x.id, date: x.date, was: x, email: x.email, start: x.start, end: x.end, code: x.code, remove: false }; }
+  function srPplSel(cur, at) { return '<select ' + at + '>' + (cur ? '' : '<option value="">Who…</option>') + SRQ.r.people.map(function (p) { return '<option value="' + esc(p.email) + '"' + (p.email === cur ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>'; }
+  function srAnsDraw() {
+    var q = SRQ, rad = q.r.kind === 'rad', time = function (x, i, k) { return rad ? '<input type="time" value="' + esc(x.start) + '" aria-label="Start" onchange="SRQ.' + k + '[' + i + '].start=this.value"><input type="time" value="' + esc(x.end) + '" aria-label="End" onchange="SRQ.' + k + '[' + i + '].end=this.value">' : '<input type="text" maxlength="20" value="' + esc(x.code || '') + '" placeholder="Shift" aria-label="Shift" style="width:90px" onchange="SRQ.' + k + '[' + i + '].code=this.value">'; };
+    q.box.innerHTML = '<div class="srans"><p class="sub" style="margin:0 0 6px">Change the duties if you agree, or leave them as they are and explain why. To swap, change both duties.</p>' +
+      q.rows.map(function (x, i) { return '<div class="srrow' + (x.remove ? ' gone' : '') + '"><b>' + esc(srDay(x.date)) + (rad ? ' · ' + esc(x.was.group) : '') + '</b>' + (x.remove ? '<span class="sub">removed</span>' : srPplSel(x.email, 'aria-label="Person" onchange="SRQ.rows[' + i + '].email=this.value"') + time(x, i, 'rows')) + '<button type="button" class="link" onclick="SRQ.rows[' + i + '].remove=!SRQ.rows[' + i + '].remove;srAnsDraw()">' + (x.remove ? 'Undo' : 'Remove') + '</button></div>'; }).join('') +
+      q.add.map(function (x, i) { return '<div class="srrow"><b>New</b><input type="date" min="' + esc(q.r.from) + '" max="' + esc(q.r.to) + '" value="' + esc(x.date) + '" aria-label="Date" onchange="SRQ.add[' + i + '].date=this.value">' + srPplSel(x.email, 'aria-label="Person" onchange="SRQ.add[' + i + '].email=this.value"') + (rad ? '<select aria-label="Modality" onchange="SRQ.add[' + i + '].group=this.value">' + q.r.groups.map(function (g) { return '<option' + (g === x.group ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select>' : '') + time(x, i, 'add') + '<button type="button" class="link" onclick="SRQ.add.splice(' + i + ',1);srAnsDraw()">✕</button></div>'; }).join('') +
+      '<div class="srrow"><span class="sub" style="margin:0">Change another duty on</span><input type="date" id="srPick" min="' + esc(q.r.from) + '" max="' + esc(q.r.to) + '" aria-label="Date of the other duty" onchange="srPickDay(this.value)"><button type="button" class="link" onclick="srAddDuty()">＋ Add a duty</button></div>' +
+      '<label>Your answer *</label><textarea id="srNote" rows="3" maxlength="1000" oninput="SRQ.note=this.value">' + esc(q.note) + '</textarea><div class="acts"><button type="button" class="btn" id="srAnsBtn" onclick="srAnsSend(this)">' + (SRM.role.head ? '⚖ Save my final decision' : 'Send the answer') + '</button><button type="button" class="btn alt" onclick="SRQ.box.innerHTML=\'\';SRQ=null">Cancel</button></div><div class="msg" id="srAnsMsg"></div></div>';
+  }
+  function srPickDay(d) { var have = {}; SRQ.rows.forEach(function (x) { have[x.id] = 1; }); var l = SRQ.r.items.filter(function (x) { return x.date === d && !have[x.id]; }); if (!l.length) return setMsg('srAnsMsg', 'No other duty on that day.'); SRQ.rows = SRQ.rows.concat(l.map(srRow)); srAnsDraw(); }
+  function srAddDuty() { SRQ.add.push({ date: SRQ.rows.length ? SRQ.rows[0].date : SRQ.r.from, email: '', group: SRQ.r.groups[0], start: '', end: '', code: '' }); srAnsDraw(); }
+  function srAnsSend(b) {
+    var q = SRQ, note = q.note.trim(); if (note.length < 3) return setMsg('srAnsMsg', 'Write your answer – the person will read it.'); if (q.add.some(function (x) { return !x.email; })) return setMsg('srAnsMsg', 'Choose who takes the new duty.');
+    var ch = q.rows.filter(function (x) { return x.remove || x.email !== x.was.email || x.start !== x.was.start || x.end !== x.was.end || x.code !== x.was.code; }).map(function (x) { return x.remove ? { id: x.id, remove: true } : { id: x.id, email: x.email, start: x.start, end: x.end, code: x.code }; });
+    b.disabled = true; setMsg('srAnsMsg', 'Saving…', true); run('srAnswer', token, q.id, q.email, { note: note, changes: ch, add: q.add }).then(function (r) { b.disabled = false; if (!r.expired && !r.ok) return setMsg('srAnsMsg', r.msg); srAfter(r); }).catch(function (e) { b.disabled = false; setMsg('srAnsMsg', 'Could not save: ' + ((e && e.message) || e)); });
+  }
+  /* ---- the final schedule of a month ---- */
+  function srLiveView() {
+    if (!SRL.month) SRL.month = SRM.today.slice(0, 7);
+    $('srBody').innerHTML = '<div class="dctl"><button class="link" type="button" aria-label="Previous month" onclick="srLiveGo(-1)">‹</button><b>' + esc(lvMonthName(SRL.month)) + '</b><button class="link" type="button" aria-label="Next month" onclick="srLiveGo(1)">›</button><label class="tmc" style="margin:0 0 0 8px"><input type="checkbox"' + (SRL.mine ? ' checked' : '') + ' onchange="SRL.mine=this.checked;srLiveDraw()"> Only mine</label></div><div id="srLiveB"><p class="sub">Loading…</p></div>';
+    var m = SRL.month; run('srLive', token, m).then(function (r) { if (r.expired) return expired(); if (m !== SRL.month || !$('srLiveB')) return; if (!r.ok) { $('srLiveB').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; } SRL.d = r; srLiveDraw(); }).catch(function (e) { if ($('srLiveB')) $('srLiveB').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function srLiveGo(n) { var d = new Date(SRL.month + '-15T12:00:00'); d.setMonth(d.getMonth() + n); SRL.month = stYmd(d).slice(0, 7); srLiveView(); }
+  function srLiveDraw() { var r = SRL.d; if (!r || !$('srLiveB')) return; var f = function (l) { return SRL.mine ? l.filter(function (x) { return x.me; }) : l; }; $('srLiveB').innerHTML = [['🩺 Radiologists', 'rad', f(r.rad)], ['👥 Staff', 'staff', f(r.staff)]].map(function (x) { return '<h3 class="dh">' + x[0] + '</h3>' + (x[2].length ? srTable(x[2], x[1], r.from, r.to) : '<p class="sub">' + (SRL.mine ? 'You have no duties here this month.' : 'No final schedule for this month yet.') + '</p>'); }).join(''); }
+  /* ---- settings ---- */
+  function srSetView() {
+    var s = SRM.set, secs = (SRM.sections || []).concat(s.sections).filter(function (x, i, l) { return l.indexOf(x) === i; }), k = function (id, t, v) { return '<h3 class="dh">' + t + '</h3><div class="row2 srset"><select id="' + id + 'E" style="width:auto">' + qmOpts([['month', 'Every month'], ['quarter', 'Every quarter']], v.every) + '</select><span>due</span><input type="number" min="0" max="120" id="' + id + 'D" value="' + v.due + '"><span>days before it starts; upload opens</span><input type="number" min="0" max="90" id="' + id + 'O" value="' + v.open + '"><span>days before the due date</span></div>'; };
+    $('srBody').innerHTML = k('ssR', '🩺 Radiologist schedule', s.rad) + k('ssS', '👥 Staff schedule', s.staff) + '<label>Sections that need a schedule (the scheduler gets a task for them)</label><div>' + secs.map(function (x) { return '<label class="tmc"><input type="checkbox" data-srsec="' + esc(x) + '"' + (s.sections.indexOf(x) !== -1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' + (s.saved ? '' : '<p class="hint">Staff schedule tasks start after you save this once.</p>') +
+      '<h3 class="dh">Review</h3><div class="row2 srset"><span>Everyone has</span><input type="number" min="1" max="14" id="ssDays" value="' + s.days + '"><span>calendar days to reply. The scheduler has</span><input type="number" min="1" max="14" id="ssAns" value="' + s.answer + '"><span>days to answer a contest before it goes to the Head of Radiology.</span></div>' +
+      '<p class="hint">The scheduler is whoever has <b>Leave scheduler</b> in ⚙ Admin → Roles &amp; access. If nobody has it, it is the Head of Radiology.</p><button type="button" class="btn" style="width:auto" onclick="srSetSave(this)">Save settings</button>';
+  }
+  function srSetSave(b) { var v = function (i) { return $(i).value; }; b.disabled = true; run('srSettings', token, { rad: { every: v('ssRE'), due: v('ssRD'), open: v('ssRO') }, staff: { every: v('ssSE'), due: v('ssSD'), open: v('ssSO') }, sections: Array.prototype.filter.call(document.querySelectorAll('[data-srsec]'), function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-srsec'); }), days: v('ssDays'), answer: v('ssAns') }).then(function (r) { b.disabled = false; srAfter(r); }).catch(function (e) { b.disabled = false; srSay('Could not save: ' + ((e && e.message) || e)); }); }
+  /* ================= /SCHEDULE ================= */
+
+  /* ================= 🚚 MOBILE X-RAY HANDOVER LOG (v115) ================= */
+  var MXB = null, MXM = '';
+  function mxrSetBadge(n) { var b = $('mxBadge'); if (!b) return; b.textContent = n ? 'OUT' : ''; b.classList.toggle('hidden', !n); }
+  function mxrTime(ms) { return ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+  function mxrDur(ms) { var m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
+  function loadMxr(quiet) {
+    if (!quiet) $('mxBody').innerHTML = '<p class="sub">Loading…</p>';
+    return run('mxrBoard', token, MXM).then(function (r) { if (r.expired) return expired(); if (!r.ok) { $('mxBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; } MXB = r; MXM = r.month; mxrDraw(); }).catch(function (e) { $('mxBody').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function mxrLateNow(o) { var n = Date.now(); return o.expected ? n > o.expected : MXB.hours > 0 && n - o.outAt > MXB.hours * 36e5; }
+  function mxrDraw() {
+    var r = MXB, h = '';
+    r.units.forEach(function (u, i) {
+      var o = u.out, late = o && mxrLateNow(o);
+      h += '<div class="req mxunit' + (o ? late ? ' late' : ' away' : ' home') + '"><div class="rh"><b>🚚 ' + esc(u.name) + '</b><span class="pill ' + (o ? late ? 'Declined' : 'Pending' : 'Approved') + '">' + (o ? 'Out' : 'In ' + esc(r.home)) + '</span></div>' +
+        (u.down ? '<div class="d tmlate">🛠 Reported as ' + esc(u.down.status.toLowerCase()) + ' (' + esc(u.down.id) + ')' + (u.down.impact ? ' – ' + esc(u.down.impact) : '') + '. Do not use it until it is cleared.</div>' : '') +
+        (o ? '<div class="mxat">' + esc(o.to) + '</div><div class="d">With <b>' + esc(o.takenBy) + '</b> · ' + esc(o.purpose) + '</div><div class="d">Since ' + esc(mxrTime(o.outAt)) + ' (' + esc(mxrDur(Date.now() - o.outAt)) + ')' + (o.expected ? ' · expected back ' + esc(mxrTime(o.expected)) : '') + (late ? ' · <b class="tmlate">' + (o.expected ? 'overdue' : 'out for more than ' + r.hours + ' h') + '</b>' : '') + '</div>' : '') +
+        (r.role.log ? '<div class="tmacts">' + (o ? '<button type="button" class="btn" onclick="mxrForm(\'back\',' + i + ')">✓ Returned</button><button type="button" class="btn alt" onclick="mxrForm(\'move\',' + i + ')">↪ Handed to another area</button>' : '<button type="button" class="btn" onclick="mxrForm(\'out\',' + i + ')">🚚 Log it out</button>') + '</div>' : '') + '<div id="mxF' + i + '"></div></div>';
+    });
+    var L = r.items.filter(function (o) { return o.status === 'Out' || new Date(o.outAt).toLocaleDateString('en-CA').slice(0, 7) === r.month; }), ok = L.filter(function (o) { return o.status !== 'Void'; }), trips = {}, by = {}, ms = 0; ok.forEach(function (o) { trips[o.trip] = 1; var a = o.to.split(' – ')[0]; by[a] = (by[a] || 0) + 1; ms += (o.backAt || Date.now()) - o.outAt; });
+    h += '<div class="dctl" style="margin-top:16px"><button class="link" type="button" aria-label="Previous month" onclick="mxrGo(-1)">‹</button><b>' + esc(lvMonthName(r.month)) + '</b><button class="link" type="button" aria-label="Next month" onclick="mxrGo(1)">›</button><button class="link" type="button" onclick="mxrCsv()">⬇ Excel (CSV)</button><button class="link" type="button" onclick="mxrPrint()">🖨 Print</button></div>';
+    if (ok.length) h += '<p class="sub" style="margin:4px 0 8px">' + Object.keys(trips).length + ' trip' + (Object.keys(trips).length === 1 ? '' : 's') + ' · ' + esc(mxrDur(ms)) + ' out in all · ' + Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).map(function (k) { return esc(k) + ' ' + by[k]; }).join(', ') + '</p>';
+    h += L.length ? L.map(function (o) {
+      return '<div class="req' + (o.status === 'Void' ? ' mxvoid' : '') + '"><div class="rh"><b>' + esc(o.from) + ' → ' + esc(o.to) + '</b><span class="pill ' + (o.status === 'Out' ? 'Pending' : o.status === 'Void' ? 'Cancelled' : 'Approved') + '">' + esc({ Moved: 'Handed over', Void: 'Crossed out' }[o.status] || o.status) + '</span></div>' +
+        '<div class="d"><b>Out</b> ' + esc(mxrTime(o.outAt)) + ' · ' + esc(o.purpose) + (r.units.length > 1 ? ' · ' + esc(o.unit) : '') + '<br>Released by ' + esc(o.releasedBy) + ' to ' + esc(o.takenBy) + ' · ' + esc(o.condOut) + (o.noteOut ? ': ' + esc(o.noteOut) : '') + '</div>' +
+        (o.backAt ? '<div class="d"><b>' + (o.status === 'Moved' ? 'Handed over' : 'Back') + '</b> ' + esc(mxrTime(o.backAt)) + ' (' + esc(mxrDur(o.backAt - o.outAt)) + ')<br>' + (o.status === 'Moved' ? 'Logged by ' + esc(o.receivedBy) : 'Returned by ' + esc(o.returnedBy) + ', received by ' + esc(o.receivedBy)) + ' · ' + esc(o.condIn) + (o.noteIn ? ': ' + esc(o.noteIn) : '') + ' · ' + (o.cleaned === 'Yes' ? 'cleaned' : '<b>not cleaned</b>') + '</div>' : '') +
+        (o.late ? '<div class="d">🕒 ' + esc(o.late) + '</div>' : '') + (o.voidNote ? '<div class="d">✕ ' + esc(o.voidNote) + '</div>' : '') +
+        (r.role.manage && (o.status === 'Out' || o.status === 'Returned') ? '<button type="button" class="link err" onclick="mxrVoidAsk(\'' + esc(o.id) + '\')">Cross out this entry</button>' : '') + '</div>'; }).join('') : '<p class="sub">No entries this month.</p>';
+    $('mxBody').innerHTML = h; mxrSetBadge(r.units.some(function (u) { return u.out; }) ? 1 : 0);
+  }
+  function mxrGo(n) { MXM = lvAddM(MXM, n); loadMxr(true); }
+  function mxrForm(kind, i) {
+    var r = MXB, u = r.units[i], F = $('mxF' + i), leave = kind !== 'back', opt = function (l) { return l.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); };
+    var rb = function (n, l) { return '<div class="mxrb" role="radiogroup">' + l.map(function (x) { return '<label class="tmc"><input type="radio" name="' + n + '" value="' + esc(x[0]) + '"> ' + esc(x[1]) + '</label>'; }).join('') + '</div>'; };
+    F.innerHTML = '<div class="mxform">' + (leave ? '<div class="grid2"><div><label for="mxTo">Going to *</label><select id="mxTo" onchange="$(\'mxDetL\').textContent=this.value===\'Other\'?\'Which place? *\':\'Room or ward (optional)\'"><option value="">Choose…</option>' + opt(r.areas) + '<option>Other</option></select></div><div><label for="mxDet" id="mxDetL">Room or ward (optional)</label><input type="text" id="mxDet" maxlength="80"></div>' +
+        '<div><label for="mxPur">For *</label><select id="mxPur">' + opt(r.purposes) + '</select></div><div><label for="mxBy">Taken by *</label><input type="text" id="mxBy" maxlength="100" value="' + esc(r.me) + '"></div></div>' : '<label for="mxBy">Returned by *</label><input type="text" id="mxBy" maxlength="100" value="' + esc(u.out.takenBy) + '">') +
+      '<label>Is it working? *</label>' + rb('mxCond', [['Working', 'Yes, working'], ['Has a problem', 'Has a problem']]) + (kind === 'out' ? '' : '<label>Cleaned after use? *</label>' + rb('mxCl', [['Yes', 'Yes'], ['No', 'No']])) +
+      '<label for="mxNote">Note <span class="sub">(needed if there is a problem; no patient names)</span></label><input type="text" id="mxNote" maxlength="300">' +
+      '<div class="grid2"><div><label for="mxAt">' + (kind === 'out' ? 'Time it left' : kind === 'move' ? 'Time it moved' : 'Time it came back') + '</label><input type="datetime-local" id="mxAt" value="' + dtLocalInput(0) + '" data-now="' + dtLocalInput(0) + '"></div>' + (kind === 'out' ? '<div><label for="mxExp">Expected back (optional)</label><input type="datetime-local" id="mxExp"></div>' : '') + '</div>' +
+      '<div class="tmacts"><button type="button" class="btn" id="mxGo" onclick="mxrSave(\'' + kind + '\',' + i + ')">' + { out: '🚚 Log it out', move: '↪ Log the hand-over', back: '✓ Log the return' }[kind] + '</button><button type="button" class="btn alt" onclick="$(\'mxF' + i + '\').innerHTML=\'\'">Cancel</button></div><div class="msg" id="mxMsg"></div></div>';
+    F.scrollIntoView({ block: 'nearest' });
+  }
+  function mxrSave(kind, i) {
+    var u = MXB.units[i], v = function (id) { return $(id) ? $(id).value : ''; }, ck = function (n) { var e = document.querySelector('input[name="' + n + '"]:checked'); return e ? e.value : ''; }, at = $('mxAt').value === $('mxAt').getAttribute('data-now') ? '' : $('mxAt').value, b = $('mxGo');
+    var d = { unit: u.name, to: v('mxTo'), toDetail: v('mxDet'), purpose: v('mxPur'), takenBy: v('mxBy'), returnedBy: v('mxBy'), cond: ck('mxCond'), cleaned: kind === 'move' ? ck('mxCl') === 'Yes' : ck('mxCl'), note: v('mxNote'), at: at, expected: v('mxExp') };
+    if (kind !== 'back' && !d.to) return setMsg('mxMsg', 'Where is it going?'); if (d.to === 'Other' && !d.toDetail.trim()) return setMsg('mxMsg', 'Write which place.'); if (!d.cond) return setMsg('mxMsg', 'Is it working?'); if (kind !== 'out' && !ck('mxCl')) return setMsg('mxMsg', 'Was it cleaned?'); if (d.cond !== 'Working' && d.note.trim().length < 3) return setMsg('mxMsg', 'Describe the problem.');
+    if (kind === 'out' && u.down && !confirm('This unit is reported as ' + u.down.status.toLowerCase() + '. Log it out anyway (for example, for repair)?')) return;
+    b.disabled = true; setMsg('mxMsg', 'Saving…', true);
+    (kind === 'out' ? run('mxrOut', token, d) : run(kind === 'move' ? 'mxrMove' : 'mxrBack', token, u.out.id, d)).then(function (r) {
+      if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return setMsg('mxMsg', r.msg); }
+      return loadMxr(true).then(function () { var canDt = !$('stDown').classList.contains('hidden'); setMsg('mxTop', r.msg + (r.problem && !canDt ? ' Please ask the X-ray technologist on duty to report the problem in Machine downtime.' : ''), true); if (r.problem && canDt && confirm('Report the problem in 🛠 Machine downtime now? It also sends a job order to Engineering.')) mxrReport(u.name, r.problem); });
+    }).catch(function (e) { b.disabled = false; setMsg('mxMsg', 'Could not save: ' + ((e && e.message) || e)); });
+  }
+  /** opens the downtime form with the unit and the problem filled in */
+  function mxrReport(unit, problem) {
+    schedView('down'); var n = 0, go = function () { if (!$('dtMod').options.length && n++ < 40) return void setTimeout(go, 150); Array.prototype.some.call($('dtMod').options, function (o) { if (/x-?ray/i.test(o.text)) { $('dtMod').value = o.value; return true; } }); $('dtMachine').value = unit; $('dtCause').value = problem; $('dtImpact').focus(); }; go();
+  }
+  function mxrVoidAsk(id) { var n = prompt('Why is this entry wrong? It stays in the log, crossed out.'); if (n === null) return; run('mxrVoid', token, id, n).then(function (r) { if (r.expired) return expired(); if (!r.ok) return setMsg('mxTop', r.msg); return loadMxr(true).then(function () { setMsg('mxTop', r.msg, true); }); }).catch(function (e) { setMsg('mxTop', 'Could not save: ' + ((e && e.message) || e)); }); }
+  var MX_HEAD = ['Unit', 'Out', 'From', 'To', 'For', 'Released by', 'Taken by', 'Condition out', 'Back / handed over', 'Returned by', 'Received by', 'Condition in', 'Cleaned', 'Remarks'];
+  function mxrOutRows() { return MXB.items.slice().reverse().map(function (o) { return [o.unit, mxrTime(o.outAt), o.from, o.to, o.purpose, o.releasedBy, o.takenBy, o.condOut + (o.noteOut ? ': ' + o.noteOut : ''), o.backAt ? mxrTime(o.backAt) : o.status === 'Void' ? '' : 'Still out', o.returnedBy, o.receivedBy, o.condIn + (o.noteIn ? ': ' + o.noteIn : ''), o.cleaned, [o.status === 'Moved' ? 'Handed to another area' : '', o.late, o.voidNote ? 'CROSSED OUT – ' + o.voidNote : ''].filter(Boolean).join('; ')]; }); }
+  function mxrCsv() { if (MXB) stCsvSave('mobile_xray_log_' + MXB.month + '.csv', [MX_HEAD].concat(mxrOutRows())); }
+  function mxrPrint() {
+    var w = window.open('', '_blank'); if (!w) return alert('Allow pop-ups for this site to print.'); var void_ = MXB.items.slice().reverse().map(function (o) { return o.status === 'Void'; });
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Mobile X-ray handover log ' + MXB.month + '</title><style>@page{size:landscape;margin:10mm}body{font:11px/1.35 Arial,sans-serif;color:#111;margin:14px}h1{font-size:17px;margin:0}p{margin:3px 0}table{border-collapse:collapse;width:100%;font-size:9.5px;margin-top:8px}th,td{border:1px solid #999;padding:3px 4px;text-align:left;vertical-align:top}th{background:#eee}tr{break-inside:avoid}thead{display:table-header-group}.v td{text-decoration:line-through;color:#777}.s{margin-top:28px}</style></head><body><p>SIARGAO ISLAND MEDICAL CENTER · Radiology</p><h1>Mobile (portable) X-ray handover log</h1><p><b>' + esc(lvMonthName(MXB.month)) + '</b> · printed ' + esc(new Date().toLocaleString()) + '</p><table><thead><tr>' + MX_HEAD.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (mxrOutRows().map(function (r, i) { return '<tr' + (void_[i] ? ' class="v"' : '') + '>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') || '<tr><td colspan="14">No entries.</td></tr>') + '</tbody></table><p class="s">Reviewed by: ______________________________ &nbsp;&nbsp; Date: ______________</p></body></html>'); w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 300);
+  }
+  /* ================= /MOBILE X-RAY LOG ================= */
 
   /* ================= ON-DUTY MINI CALENDAR ================= */
   var ODCAL = { y: 0, m: 0 };
