@@ -546,6 +546,7 @@
   .qmrow .g2 { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; } .qmrow .g2 .w { grid-column:1/-1; } .qmrow label { font-size:12px; margin:4px 0 0; } .qmrow textarea, .qmrow input, .qmrow select { margin:2px 0 0; }
   @media (max-width:640px) { .qmrow .g2 { grid-template-columns:1fr; } }
   .qmfig { font-size:12.5px; border:1px dashed var(--line); border-radius:10px; padding:8px 10px; margin:6px 0 10px; } .qmfig b { font-weight:700; }
+  .crow { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); } .crow:last-child { border-bottom:0; } .crow .btn { width:auto; margin:0; } .crow .ds { font-size:12px; color:var(--muted); font-weight:400; }
   .lmover { background:#fde8e8; color:#9b1c1c; font-weight:700; } .lmwe td { background:var(--soft,#f5f7f9); } .dorow { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.2fr) auto; gap:6px; align-items:center; margin:6px 0; } .dorow label, .dorow input, .dorow select { margin:0; } .rnrow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:8px 0; border-bottom:1px solid var(--line); } .rnrow input, .rnrow select { margin:0; }
   .qmgt { font-weight:700; margin:14px 0 2px; } .qmact { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:6px; align-items:end; } .qmact .btn { width:auto; margin:0; }
   @media (max-width:640px) { .qmact { grid-template-columns:1fr; } }
@@ -1348,13 +1349,13 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 117;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 118;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
      that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
   var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, srLive: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
-  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
