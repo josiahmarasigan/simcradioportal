@@ -1349,13 +1349,13 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 121;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 122;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
      that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
   var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, srLive: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
-  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Ap|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Ap|Late|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
@@ -1719,7 +1719,7 @@
     var t = function (ms) { var d = new Date(ms); return d.toLocaleDateString() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
     bar.innerHTML = '<b class="crith">⚠ Critical finding' + (CRIT.length > 1 ? 's (' + CRIT.length + ')' : '') + ' – please review</b>' + CRIT.map(function (x, k) {
       return '<div class="critrow"><div class="critt"><b>' + esc(x.patient || '—') + '</b> · ' + esc(x.mod) + (x.exam ? ' · ' + esc(x.exam) : '') + (x.location ? ' · ' + esc(x.location) : '') +
-        '<div class="sub" style="margin:2px 0 0">' + esc(x.rad) + ' told ' + esc(x.to) + ' (' + esc(x.how.toLowerCase()) + ') at ' + esc(t(x.toldAt)) + '</div></div>' +
+        '<div class="sub" style="margin:2px 0 0">' + (x.open ? esc(x.rad) + ' could not reach anyone by phone yet. Please contact the radiologist.' : esc(x.rad) + ' told ' + esc(x.to) + ' (' + esc(x.how.toLowerCase()) + ') at ' + esc(t(x.toldAt))) + '</div></div>' +
         (x.reportId ? '<button class="btn alt" type="button" onclick="critOpen(' + k + ')">Open result</button>' : '') +
         '<button class="btn" type="button" id="critAck' + k + '" onclick="critAckIt(' + k + ')">✓ Acknowledge</button></div>';
     }).join('');
@@ -2029,6 +2029,11 @@
   function renderDuty(r) {
     var box = $('dutyBox');
     var d = r.duty;
+    if (r.rotate) {   // v122: officers rotate among radiologists who are not on duty
+      box.innerHTML = r.coord ? '<div class="rh"><b>Peer review officer: automatic rotation</b></div><div class="d">Each new request goes in turn to a radiologist who is not on duty and did not make the report. ' + (r.next ? 'Next: <b>' + esc(r.next) + '</b>.' : 'Everyone is on duty now, so new requests wait for you to assign them.') + ' You can reassign any request below.</div>' :
+        '<div class="d">You see the peer reviews and re-reads assigned to you. Officers rotate among radiologists who are not on duty.</div>';
+      return;
+    }
     if (!r.coord) {
       box.innerHTML = '<div class="d">You see the peer review requests assigned to you' + (d ? ' · Reviewer on duty: ' + esc(d.name) : '') + '.</div>';
       return;
@@ -2077,6 +2082,23 @@
     }).join('');
   }
 
+  /* ✏️ v122: a report that needs changing more than 12 hours after it was finalized */
+  function amCard(it, r, uid) {
+    if (!it.aref) return '';
+    var open = it.status === 'Submitted' || it.status === 'In review', h = '<div class="sec">✏️ Late amendment</div><div class="d">Report by: <b>' + esc(it.origName || '—') + '</b></div><div class="d">' + (it.readerName ? 'Re-read by <b>' + esc(it.readerName) + '</b>: ' : '') + '<b>' + esc(it.astate) + '</b>' + (it.anote ? ' – ' + esc(it.anote) : '') + '</div>';
+    if (open && it.canWork && it.astate !== 'Amended') h += '<label>Who re-reads the case?</label><div class="row2"><select class="rrs"><option value="">Choose…</option>' + (r.reviewers || []).map(function (a) { return '<option value="' + esc(a.email) + '"' + (a.email === it.reader ? ' selected' : '') + '>' + esc(a.name) + (a.email === it.orig ? ' (the same reader)' : a.email === r.me ? ' (me)' : '') + '</option>'; }).join('') + '</select><button class="btn alt rrb" type="button">' + (it.reader ? 'Change' : 'Send for re-read') + '</button></div><div class="msg rrm"></div>';
+    if (it.myReread) h += '<div class="d"><b>You were asked to re-read this case.</b> Open it, then amend the report or say that nothing needs to change.</div><button class="btn rro" type="button" style="width:auto">🩻 Open in the PACS</button>';
+    return h;
+  }
+  function amWire(el, it, id) {
+    var b = el.querySelector('.rrb'), m = el.querySelector('.rrm'), o = el.querySelector('.rro');
+    if (b) b.onclick = function () {
+      b.disabled = true;
+      run('peerReread', token, id, el.querySelector('.rrs').value, '').then(function (x) { b.disabled = false; if (x.expired) return expired(); m.textContent = x.msg; m.className = 'msg rrm ' + (x.ok ? 'ok' : 'err'); if (x.ok) loadQueue(true); })
+        .catch(function () { b.disabled = false; m.textContent = 'Something went wrong.'; m.className = 'msg rrm err'; });
+    };
+    if (o) o.onclick = function () { var k = it.aref.indexOf(':'), t = it.aref.slice(0, k), v = it.aref.slice(k + 1); location.href = 'pacs.html#' + (t === 'XR' ? 'xr=' : 'rpt=') + encodeURIComponent(v); };
+  }
   function queueCard(it, r) {
     var el = document.createElement('details'); el.className = 'req prq';
     var urgent = it.urgency === 'Urgent' && (it.status === 'Submitted' || it.status === 'In review');
@@ -2092,11 +2114,12 @@
       (it.details ? '<div class="d">Details: ' + esc(it.details) + '</div>' : '') +
       (it.concern ? '<div class="d">Concern: ' + esc(it.concern) + '</div>' : '') +
       '<div class="sec">Criteria ticked (' + it.criteria.length + ')</div><ul class="clist">' + critHtml + '</ul>' +
+      amCard(it, r, uid) +
       '<div class="row2 vr"></div>' +
       '<div class="passign"><div class="row2"><select class="as">' + (it.assignedEmail ? '' : '<option value="">Choose a radiologist…</option>') + adminOptions(r.reviewers || r.admins, it.assignedEmail) +
         '</select><button class="btn alt ab">' + (it.assignedEmail ? 'Reassign' : 'Assign') + '</button></div>' +
       '<div class="msg am"></div></div>' +
-      '<div class="pnotmine hidden"><p class="sub" style="margin:10px 0 0">Only the assigned reviewer can assess this case, write the addendum and release the result.</p></div>' +
+      '<div class="pnotmine hidden"><p class="sub" style="margin:10px 0 0">Only the assigned officer or reviewer can assess this case, write the addendum and release the result.</p></div>' +
       '<div class="pwork">' +
       '<div class="sec">Peer review assessment</div>' +
       '<label>Modality</label><select class="fm">' + mods.map(function (m) { return '<option' + (m === it.modality ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
@@ -2116,6 +2139,7 @@
       '</div>';
 
     if (it.fileId) el.querySelector('.vr').appendChild(viewBtn(it));
+    amWire(el, it, id);
     var pill = el.querySelector('summary .pill:last-child');
 
     var ab = el.querySelector('.ab'), am = el.querySelector('.am');
@@ -5620,16 +5644,18 @@
       DCRIT = d; b.textContent = '↻ Reload'; $('dCritCsv').classList.toggle('hidden', !d.items.length);
       $('dCrit').innerHTML = !d.items.length ? '<p class="sub">No critical findings in this period.</p>' : '<div class="dscroll"><table class="dtab dfail"><tr><th>Finalized</th><th>Modality</th><th>Patient</th><th>Exam</th><th>Location</th><th>Radiologist</th><th>Communicated to</th><th>How</th><th>Told at</th><th>Alerted in portal</th><th>Acknowledged</th></tr>' +
         d.items.map(function (x) {
-          return '<tr><td>' + esc(dashWhen(x.at)) + '</td><td>' + esc(x.mod) + '</td><td>' + esc(x.patient || '—') + '</td><td>' + esc(x.exam || '—') + '</td><td>' + esc(x.location || '—') + '</td><td>' + esc(x.rad) + '</td><td>' + esc(x.to) + '</td><td>' + esc(x.how) + '</td><td>' + esc(dashWhen(x.toldAt)) +
+          return '<tr><td>' + esc(dashWhen(x.at)) + '</td><td>' + esc(x.mod) + '</td><td>' + esc(x.patient || '—') + '</td><td>' + esc(x.exam || '—') + '</td><td>' + esc(x.location || '—') + '</td><td>' + esc(x.rad) + '</td><td>' + (x.open ? '<b class="dpct r">Nobody reached yet</b>' : esc(x.to) + (x.pos ? '<div class="ds">' + esc(x.pos) + '</div>' : '') + (x.read ? '<div class="ds">read back ✓</div>' : '')) + dcCalls(x) + '</td><td>' + esc(x.how) + '</td><td>' + (x.toldAt ? esc(dashWhen(x.toldAt)) : '—') +
             '</td><td>' + (x.recipients.length ? esc(x.recipients.join(', ')) : '<span class="ds">nobody (no CRITICAL_ALERT_TO, no portal match)</span>') + '</td><td>' + (x.ackAt ? esc(dashWhen(x.ackAt)) + '<div class="ds">' + esc(x.ackBy) + '</div>' : (x.recipients.length ? '<b class="dpct r">not yet</b>' : '—')) + '</td></tr>';
         }).join('') + '</table></div>';
     }).catch(function (e) { b.disabled = false; b.textContent = '⚠ Show critical findings'; $('dCrit').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
+  /** the calls nobody answered */
+  function dcCalls(x) { return (x.calls || []).filter(function (c) { return !c.ok; }).map(function (c) { return '<div class="ds">' + esc(dashWhen(c.at)) + ' ' + esc(c.to) + ': no answer</div>'; }).join(''); }
   function dashCritCsv() {
     if (!DCRIT) return;
     var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var hd = ['Finalized', 'Modality', 'Ref', 'Patient', 'Exam', 'Location', 'Radiologist', 'Communicated to', 'How', 'Told at', 'Requesting physician', 'Alerted in portal', 'Acknowledged at', 'Acknowledged by'];
-    var rows = DCRIT.items.map(function (x) { return [dashWhen(x.at), x.mod, x.ref || x.reportName, x.patient, x.exam, x.location, x.rad, x.to, x.how, dashWhen(x.toldAt), x.physician, x.recipients.join(' '), x.ackAt ? dashWhen(x.ackAt) : '', x.ackBy]; });
+    var hd = ['Finalized', 'Modality', 'Ref', 'Patient', 'Exam', 'Location', 'Radiologist', 'Communicated to', 'How', 'Told at', 'Requesting physician', 'Alerted in portal', 'Acknowledged at', 'Acknowledged by', 'Position', 'Read back', 'Calls not answered'];
+    var rows = DCRIT.items.map(function (x) { return [dashWhen(x.at), x.mod, x.ref || x.reportName, x.patient, x.exam, x.location, x.rad, x.to, x.how, dashWhen(x.toldAt), x.physician, x.recipients.join(' '), x.ackAt ? dashWhen(x.ackAt) : '', x.ackBy, x.pos, x.read ? 'Yes' : '', (x.calls || []).filter(function (c) { return !c.ok; }).map(function (c) { return dashWhen(c.at) + ' ' + c.to; }).join('; ')]; });
     var csv = [hd].concat(rows).map(function (row) { return row.map(q).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'Critical_findings.csv';
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -6908,6 +6934,7 @@
     n += (r.ctQueue ? b.ctr || 0 : 0) + (b.peer || 0) + (b.rp || 0) + (b.ex || 0) + (b.admin || 0) + (b.docs || 0) + (r.dt ? b.dt || 0 : 0);
     if (r.jo) n += (r.jo.toClear || 0) + (r.jo.engOpen || 0);
     if (r.sr) n += r.sr.n || 0;   // 🗓 v114
+    if (r.late) n += r.late.n || 0;   // ⏱ v122
     if (r.rec) n += r.rec.n || 0;   // 📒 v117
     if (r.team) n += (r.team.n || 0) + (r.team.accept || 0);   // 🎯 v113
     if (r.duty) (r.duty.items || []).forEach(function (x) { n += x.n || 0; });   // 🗓 v108
@@ -6927,7 +6954,7 @@
   var TASK_CATS = [
     ['tm', '🎯 From the Head of Radiology', ['teamMine']],
     ['ac', '✅ To accept', ['teamAccept']],
-    ['rq', '📋 Requests & queues', ['ctr', 'peer', 'rp', 'ex', 'admin', 'docs']],
+    ['rq', '📋 Requests & queues', ['ctr', 'peer', 'late', 'rp', 'ex', 'admin', 'docs']],
     ['eq', '🛠 Equipment', ['dt', 'joClear', 'joEng']],
     ['lg', '📒 Logbooks & records', ['rec']],
     ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'qms', 'fb']],

@@ -322,6 +322,7 @@
   .chipsib { display:inline-block; padding:1px 7px; border-radius:999px; background:color-mix(in srgb,#7c3aed 12%,transparent); color:#6d28d9; font-size:12px; font-weight:600; }
   .xrsibs { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; padding:6px 8px; border-radius:8px; background:color-mix(in srgb,#7c3aed 8%,transparent); font-size:13px; }
   .xrsibs button { width:auto; margin:0; }
+  .crobox { border:2px solid #dc2626; border-radius:10px; padding:10px 12px; margin:0 0 10px; background:color-mix(in srgb,#dc2626 7%,transparent); } .crorow { border-top:1px solid color-mix(in srgb,#dc2626 30%,transparent); margin-top:8px; padding-top:8px; }
   .pill.xrTo { } .pill.xrToread { background:#dc2626; color:#fff; } .pill.xrReading, .pill.xrAmending { background:color-mix(in srgb,#2563eb 18%,transparent); color:#2563eb; }
   .pill.xrFinal { background:color-mix(in srgb,#16a34a 18%,transparent); color:#16a34a; }
   /* 📝 report editors (v58) */
@@ -978,6 +979,7 @@
           <div class="row2"><button class="btn" id="xrSigSave" type="button" onclick="xrSigSave()">Save signature</button></div>
           <div id="xrSigMsg" class="msg"></div>
         </div>
+        <div id="croBox" class="crobox hidden" role="alert"></div>
         <div id="xrWork"></div>
       </div>
       <div id="vEd" class="hidden pcard">
@@ -1491,7 +1493,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 121;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 122;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2419,9 +2421,12 @@
   /** ⚠ Critical finding (P&P 4, policy 2.3): tick, then who was told, how and when – required before finalizing. p = 'xr' | 'rpt'. */
   function critHtml(p, ed) {
     return '<label class="crit critlab"><input type="checkbox" id="' + p + 'Crit" ' + (ed ? '' : 'disabled') + ' onchange="critToggle(\'' + p + '\')"><span>⚠ Critical finding – communicate to the requesting doctor (P&P 4, policy 2.3)</span></label>' +
-      '<div class="critbox hidden" id="' + p + 'CritBox"><div class="inirow"><input type="text" id="' + p + 'CritTo" maxlength="100" placeholder="Communicated to – e.g. Dr. Reyes, ER physician" aria-label="Communicated to"' + (ed ? '' : ' disabled') + '>' +
+      '<div class="critbox hidden" id="' + p + 'CritBox"><div class="inirow"><input type="text" id="' + p + 'CritTo" maxlength="100" placeholder="Who you called – e.g. Dr. Reyes" aria-label="Who you called"' + (ed ? '' : ' disabled') + '>' +
+      '<input type="text" id="' + p + 'CritPos" maxlength="80" placeholder="Position – e.g. ER physician" aria-label="Position"' + (ed ? '' : ' disabled') + '>' +
       '<select id="' + p + 'CritHow" aria-label="How"' + (ed ? '' : ' disabled') + '>' + ['Phone call', 'In person', 'Portal / chat message', 'Radio / intercom'].map(function (h) { return '<option>' + h + '</option>'; }).join('') + '</select>' +
       '<input type="time" id="' + p + 'CritTime" aria-label="Time communicated"' + (ed ? '' : ' disabled') + '></div>' +
+      '<label class="crit"><input type="checkbox" id="' + p + 'CritRead"' + (ed ? '' : ' disabled') + '><span>They repeated the finding back</span></label>' +
+      '<label class="crit"><input type="checkbox" id="' + p + 'CritNone" onchange="critNone(\'' + p + '\')"' + (ed ? '' : ' disabled') + '><span>No answer – I will call the next person</span></label>' +
       '<div class="sub" style="margin:4px 0 0">Required to finalize. An alert goes to the doctors on the critical list and to the requesting doctor in the portal.</div></div>';
   }
   /* ↗ v98: referral form (OPD cases) – f = refForm from the server ({to, urgency}), cur = the active referral (or null) */
@@ -2464,13 +2469,71 @@
     if (on && !$(p + 'CritTime').value) { var d = new Date(); $(p + 'CritTime').value = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
     if (on && !$(p + 'CritTo').value) $(p + 'CritTo').focus();
   }
-  function critVal(p) { return { to: $(p + 'CritTo').value.trim(), how: $(p + 'CritHow').value, time: $(p + 'CritTime').value }; }
+  /** v122: nobody answered – position and read-back are not needed; the finding stays open at the top of the worklist until someone is reached */
+  function critNone(p) { var n = $(p + 'CritNone').checked; $(p + 'CritPos').classList.toggle('hidden', n); $(p + 'CritRead').closest('label').classList.toggle('hidden', n); }
+  function critVal(p) { return { to: $(p + 'CritTo').value.trim(), pos: $(p + 'CritPos').value.trim(), how: $(p + 'CritHow').value, time: $(p + 'CritTime').value, read: $(p + 'CritRead').checked, none: $(p + 'CritNone').checked }; }
   function critErr(p) {
     if (!$(p + 'Crit') || !$(p + 'Crit').checked) return '';
     var v = critVal(p);
-    if (v.to.length < 2) { $(p + 'CritTo').focus(); return 'Critical finding: say who you told (name and position).'; }
-    if (!/^\d{2}:\d{2}$/.test(v.time)) return 'Critical finding: enter the time it was communicated.';
+    if (v.to.length < 2) { $(p + 'CritTo').focus(); return 'Critical finding: enter who you called.'; }
+    if (!v.none && v.pos.length < 2) { $(p + 'CritPos').focus(); return 'Critical finding: enter their position.'; }
+    if (!/^\d{2}:\d{2}$/.test(v.time)) return 'Critical finding: enter the time of the call.';
+    if (!v.none && !v.read) return 'Critical finding: ask them to repeat the finding back, then tick it. If nobody answered, tick “No answer”.';
     return '';
+  }
+  /* ⚠ v122: critical results nobody has answered yet – shown above the worklist. Loaded only when there are some; times are worked out when it is drawn (no timer). */
+  var CRO = null;
+  function croLoad() {
+    var b = $('croBox'); if (!b) return;
+    run('critOpenList', token).then(function (r) { if (r.expired) return expired(); if (!r.ok) return; CRO = r; croDraw(); }).catch(function () {});
+  }
+  function croNext(x) { var l = CRO.ladder, c = x.calls || [], z = c[c.length - 1], n = z ? Math.min(z.step + 1, l.length - 1) : 0; return { who: l[n], at: z ? z.at + CRO.step * 60000 : x.at }; }
+  function croDraw() {
+    var b = $('croBox'); if (!CRO || !CRO.items.length) { b.innerHTML = ''; b.classList.add('hidden'); return; }
+    b.classList.remove('hidden');
+    b.innerHTML = '<b>⚠ Critical result' + (CRO.items.length > 1 ? 's' : '') + ' not yet communicated (' + CRO.items.length + ')</b>' + CRO.items.map(function (x, k) {
+      var n = croNext(x), now = Date.now() >= n.at;
+      return '<div class="crorow"><div><b>' + esc(x.patient || x.ref || '—') + '</b> · ' + esc([x.mod, x.exam, x.location].filter(Boolean).join(' · ')) + (x.physician ? '<div class="sub" style="margin:2px 0 0">Requesting physician: ' + esc(x.physician) + '</div>' : '') +
+        (x.calls || []).map(function (c) { return '<div class="sub" style="margin:2px 0 0">' + esc(xrTime(c.at)) + ' · ' + esc(c.to) + ' (' + esc(c.how.toLowerCase()) + '): no answer</div>'; }).join('') +
+        '<div style="margin:4px 0"><b class="' + (now ? 'err' : '') + '">' + (now ? 'Call now: ' + esc(n.who) : 'Next: ' + esc(n.who) + ' at ' + esc(xrTime(n.at))) + '</b></div>' +
+        '<div id="croF' + k + '"></div><button class="btn alt" type="button" style="width:auto" id="croB' + k + '" onclick="croForm(' + k + ')">📞 Record a call</button></div></div>';
+    }).join('');
+  }
+  function croForm(k) {
+    $('croB' + k).classList.add('hidden');
+    $('croF' + k).innerHTML = critHtml('cro' + k, true).replace(/^<label[\s\S]*?<\/label>/, '<input type="checkbox" class="hidden" id="cro' + k + 'Crit" checked>').replace(/Required to finalize\. [^<]*/, '') + '<div class="row2"><button class="btn" type="button" id="croS' + k + '" onclick="croSave(' + k + ')">Save the call</button><button class="btn alt" type="button" onclick="croDraw()">Cancel</button></div><div class="msg" id="croM' + k + '"></div>';
+    critToggle('cro' + k);
+  }
+  function croSave(k) {
+    var p = 'cro' + k, e = critErr(p), b = $('croS' + k); if (e) return setMsg('croM' + k, e.replace(/^Critical finding: (.)/, function (m, c) { return c.toUpperCase(); }));
+    b.disabled = true;
+    run('critCall', token, CRO.items[k].id, critVal(p)).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return setMsg('croM' + k, r.msg); } xrToast(r.msg); croLoad(); })
+      .catch(function (er) { b.disabled = false; setMsg('croM' + k, 'Not saved – ' + ((er && er.message) || er)); });
+  }
+  /* ✏️ v122: after 12 hours a final report can be changed only through a peer review. g = the server's answer (am) */
+  function amLateHtml(kind, g) {
+    if (!g || !g.late) return '';
+    if (g.review) return '<div class="ctwarn">' + (g.review.mine ? '🔍 Peer review ' + esc(g.review.id) + ': you were asked to re-read this case.' + (g.review.why ? '<br>Reason: ' + esc(g.review.why) : '') + '<br>Amend the report, or say that nothing needs to change.' +
+      '<div class="inirow" style="margin-top:6px"><input type="text" id="amSameT" maxlength="600" placeholder="What you found on the re-read"><button class="btn alt" type="button" style="width:auto" id="amSameB" onclick="amSame(\'' + esc(g.review.id) + '\')">No change needed</button></div><div class="msg" id="amMsg"></div>' :
+      '🔍 Peer review ' + esc(g.review.id) + ' is open: ' + (g.review.reader ? 'with ' + esc(g.review.reader) + ' for a re-read.' : 'waiting for ' + (g.review.officer ? 'the officer, ' + esc(g.review.officer) : 'the Head of Radiology to assign an officer') + '.')) + '</div>';
+    if (!g.ask) return '';
+    return '<div class="critbox"><b>🔍 Request a peer review</b><div class="sub" style="margin:2px 0 6px">This report was finalized more than ' + g.hours + ' hours ago, so it can no longer be amended directly. The request is logged as a nonconforming output.</div>' +
+      '<input type="text" id="amWhy" maxlength="600" placeholder="What is wrong in the report" aria-label="What is wrong in the report"><label class="crit"><input type="checkbox" id="amUrg"><span>Urgent – it could change the patient’s treatment now</span></label>' +
+      '<button class="btn alt" type="button" id="amB" onclick="amAsk(\'' + kind + '\')">Request peer review</button><div class="msg" id="amMsg"></div></div>';
+  }
+  function amRef(kind) { return kind === 'XR' ? XS.acc : RPT.cur.id; }
+  function amAgain(kind) { return kind === 'XR' ? xrOpenStudy(XS.acc) : rptOpenDoc(RPT.cur.id); }
+  function amAsk(kind) {
+    var w = $('amWhy').value.trim(), b = $('amB'); if (w.length < 5) { $('amWhy').focus(); return setMsg('amMsg', 'Say what is wrong in the report.'); }
+    b.disabled = true;
+    run('amRequest', token, kind, amRef(kind), { reason: w, urgent: $('amUrg').checked }).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return setMsg('amMsg', r.msg); } xrToast(r.msg); amAgain(kind); })
+      .catch(function (e) { b.disabled = false; setMsg('amMsg', 'Not sent – ' + ((e && e.message) || e)); });
+  }
+  function amSame(id) {
+    var w = $('amSameT').value.trim(), b = $('amSameB'), kind = !$('rptv').classList.contains('hidden') ? 'RPT' : 'XR'; if (w.length < 3) { $('amSameT').focus(); return setMsg('amMsg', 'Say what you found on the re-read.'); }
+    b.disabled = true;
+    run('amNoChange', token, id, w).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return setMsg('amMsg', r.msg); } xrToast(r.msg); amAgain(kind); })
+      .catch(function (e) { b.disabled = false; setMsg('amMsg', 'Not saved – ' + ((e && e.message) || e)); });
   }
   function iniForm(kind, start, how, can) {
     var due = start ? start + (iniT().fastH || 4) * 3600000 : 0, late = due && Date.now() > due;
@@ -2970,10 +3033,10 @@
     else if (ed) h += '<div class="xract"><button type="button" class="btn alt phdone" onmousedown="event.preventDefault()" onclick="phDone()" title="Hide the keyboard">⌄ Done</button><div class="xrbtns"><button class="btn alt" onclick="xrDraft(false)">Save draft</button><button class="btn alt" onclick="xrPreview()">👁 Preview</button>' + (o.canRepeat && XR_META.repeat ? '<button class="btn alt" onclick="xrRepeatAsk()" title="The study can’t answer the clinical question – ask the technologist to repeat it (ALARA checklist)">🔁 Request repeat</button>' : '') + (o.canIncomplete ? '<button class="btn alt" onclick="xrIncAsk()" title="Images missing – not uploaded, or ordered views not done. Sends it back to the technologist; the TAT restarts when the images arrive">📭 Incomplete</button>' : '') + (o.canClarify ? '<button class="btn alt" onclick="xrInfoAsk()" title="Incomplete history or no clinical question – send it back to the technologist once (the TAT clock stops ≤ 1 h ER / 12 h ward)">❓ Return for history</button>' : '') + '</div>' +
       '<button class="btn" id="xrFin" onclick="xrFinal()">Finalize &amp; sign report</button><div class="sub" id="xrSaved" style="margin:4px 0 0"></div><div class="msg" id="xrMsg2"></div></div>';
     else if (o.canTakeOver) h += '<button class="btn alt" onclick="xrOpenStudy(\'' + esc(o.acc) + '\', true)">Take over this study</button>';
-    else if (o.canAmend) h += '<div class="sub" style="margin-top:8px">Finalized by ' + esc(o.finalName) + ' · ' + esc(when(o.finalAt)) + (o.reportName ? ' · ' + esc(o.reportName) : '') + '</div>' +
-      '<label>Reason for amendment</label><input type="text" id="xrAmR" maxlength="300"><button class="btn alt" id="xrAmB" onclick="xrAmend()">Amend report</button>';
+    else if (o.canAmend || (o.am && o.status === 'Final')) h += '<div class="sub" style="margin-top:8px">Finalized by ' + esc(o.finalName) + ' · ' + esc(when(o.finalAt)) + (o.reportName ? ' · ' + esc(o.reportName) : '') + '</div>' + amLateHtml('XR', o.am) + (!o.canAmend ? '' :
+      '<label>Reason for amendment</label><input type="text" id="xrAmR" maxlength="300"><button class="btn alt" id="xrAmB" onclick="xrAmend()">Amend report</button>');
     if (o.reportName && (o.status === 'Final' || o.status === 'Amending')) h += '<div class="xrbtns"><button class="btn alt" onclick="openFile({ id: XS.acc, name: XS.reportName }, { fn: \'xrReportFile\' })">📄 Open report</button>' +
-      '<button class="btn alt" onclick="xrEditDoc()">✏️ Edit in Google Docs</button>' + (o.referral && o.status === 'Final' ? '<button class="btn alt" onclick="refOpen(\'' + esc(o.referral.id) + '\')">↗ Print referral</button>' : '') + '</div>';
+      (o.am && o.am.late && !o.canAmend ? '' : '<button class="btn alt" onclick="xrEditDoc()">✏️ Edit in Google Docs</button>') + (o.referral && o.status === 'Final' ? '<button class="btn alt" onclick="refOpen(\'' + esc(o.referral.id) + '\')">↗ Print referral</button>' : '') + '</div>';
     if (!ed) h += '<div class="msg" id="xrMsg2"></div>';
     h += '</div>';
     $('xrSide').innerHTML = h;
@@ -3247,6 +3310,7 @@
         if (r.expired) { finFail(j, 'Your login ended before it was finalized. Log in again, then finalize it.', true); return done(); }
         if (!r.ok) { finFail(j, r.msg || 'The server refused it.'); return done(); }
         try { j.ok(r); } catch (e) {}
+        if (j.payload && j.payload.crit && j.payload.crit.none) croLoad();   // ⚠ v122: nobody answered
         done('✓ Finalized: ' + j.name);
       }).catch(function (e) {
         if (++tries < 3) return setTimeout(go, tries * 2500);
@@ -5001,7 +5065,7 @@
       (r.final ? '<span class="pill ' + (r.amending ? 'xrAmending' : 'xrFinal') + '">' + (r.amending ? 'Amending' : 'Finalized') + ' · ' + esc(r.modality) + '</span>' : em ? '<span class="pill ' + (r.modality === 'CT' ? 'rptCT' : 'rptUS') + '">' + esc(r.modality) + '</span>' : '<select id="rptDest" title="Finalized folder"><option value="Ultrasound">Ultrasound</option><option value="CT">CT scan</option></select>') +
       (r.uploadId ? '<button class="xrskip" onclick="dlStudy(\'ct\', RPT.cur.uploadId)" title="Download the CT images (DICOM) as one .zip">⬇ Download CT</button>' : '') +
       (r.imagesUrl ? '<a class="xrskip" target="_blank" rel="noopener" href="' + esc(r.imagesUrl) + '">📂 CT images</a>' : '') +
-      (em ? '' : '<button class="xrskip" onclick="rptEditDoc()">✏️ Open in Google Docs</button>') + tfBtn(r.modality === 'CT' ? 'CT' : 'US', r.id, r) + popBtn() + hkBtn();
+      (em || (r.am && r.am.late && !r.am.ok) ? '' : '<button class="xrskip" onclick="rptEditDoc()">✏️ Open in Google Docs</button>') + tfBtn(r.modality === 'CT' ? 'CT' : 'US', r.id, r) + popBtn() + hkBtn();
     if ($('rptDest')) $('rptDest').value = r.modality;
     var h = '<div class="rptmeta" id="rptMeta">' + (r.details ? ctDetailsHtml(r.details) : rptSumHtml(r)) + tnHtml(r.techNotes);
     if (!r.details && r.header && r.header.length) h += '<table class="rpthdr">' + r.header.map(function (row) { return '<tr>' + row.map(function (c, i) { return '<td' + (/:\s*$|^(id no|name|age|sex|address|exam|requesting|indication|date|patient location|civil)/i.test(c) ? ' class="k"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
@@ -5013,6 +5077,7 @@
     if (!em && r.ctInfo) h += clHtml(r.ctInfo.clarify, r.ctInfo.waiting, r.ctInfo.canWithdraw, 'ctInfoWithdraw');
     if (!em && r.usInc) h += usIncHtml(r.usInc);
     if (!em) h += rptInitHtml(r);
+    if (!em && r.final && !r.amending) h += amLateHtml('RPT', r.am);
     h += '</div><div class="rptrep">';
     if (ed && em) h += '<div class="edhint">✏️ You are editing this report. Only you can type in it until you send it for finalization.</div>';
     if (!r.parsed) {
@@ -5247,6 +5312,7 @@
       if (x.expired) return expired();
       b.disabled = false; b.textContent = '✏️ Save amendment';
       if (!x.ok) return setMsg('rptMsg', x.msg);
+      if (am.crit && am.crit.none) croLoad();
       r.dirty = false; xrToast(x.msg); rptOpenDoc(r.id);
     }).catch(function (er) { b.disabled = false; b.textContent = '✏️ Save amendment'; setMsg('rptMsg', 'Not saved – ' + ((er && er.message) || er)); });
   }
@@ -6304,10 +6370,12 @@
       $('tabUp').classList.toggle('hidden', !m.role.tech); $('tabRead').classList.toggle('hidden', !(m.role.rad || m.role.admin));
       $('tabEd').classList.toggle('hidden', !(m.role.ed && m.role.ed.length));
       $('tabTf').classList.toggle('hidden', !tfCanSee());
+      if (m.critOpen) croLoad();   // ⚠ v122: only when something is open
       if (m.role.ed && m.role.ed.length) edLoad(true);   // the badge
       var want = ''; try { want = sessionStorage.getItem('pacs_tab') || ''; } catch (e) {}
-      var hx = /^#xr=([A-Z0-9-]+)$/i.exec(location.hash || ''), ht = /^#tf=(TF[A-Z0-9-]+)$/i.exec(location.hash || '');
+      var hr = /^#rpt=([\w-]{10,})$/.exec(location.hash || ''), hx = /^#xr=([A-Z0-9-]+)$/i.exec(location.hash || ''), ht = /^#tf=(TF[A-Z0-9-]+)$/i.exec(location.hash || '');
       if (ht && tfCanSee()) { schedView('tf'); tfShow(ht[1].toUpperCase()); }
+      else if (hr && m.role.rad) { schedView('xrread'); rptOpenDoc(hr[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
       else if (hx && (m.role.rad || m.role.admin)) { schedView('xrread'); xrOpenStudy(decodeURIComponent(hx[1])); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
       else schedView(m.site ? 'xrup' : want || (m.role.rad ? 'xrread' : m.role.tech ? 'xrup' : 'ed'));
       if (m.site) upMode('xr');
