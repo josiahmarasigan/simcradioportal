@@ -698,7 +698,6 @@
           <button class="chip hidden" id="stPrQueue" onclick="schedView('prqueue')"><span class="cl">Peer review queue</span><span id="prBadge" class="badge hidden"></span></button>
           <button class="chip hidden" id="stRpQueue" onclick="schedView('rpqueue')"><span class="cl">Reprint queue</span><span id="rpBadge" class="badge hidden"></span></button>
           <button class="chip hidden" id="stCapa" onclick="schedView('capa')"><span class="cl">CAPA register</span><span id="capaBadge" class="badge hidden"></span></button>
-          <button class="chip hidden" id="stDocs" onclick="schedView('docs')"><span class="cl">Document control</span><span id="docBadge" class="badge hidden"></span></button>
         </div></div>
       </div>
 
@@ -958,29 +957,6 @@
       </div>
 
       <!-- DOCUMENT CONTROL (admin) -->
-      <div id="vDocs" class="hidden">
-        <div class="meta">
-          <select id="dFilter" onchange="renderDocs()" style="width:auto">
-            <option value="Active">Active</option><option value="Attention">Needs attention</option><option value="Obsolete">Obsolete</option><option value="All">All</option>
-          </select>
-          <span id="dCount"></span>
-          <button class="link" onclick="loadDocs()">↻ Refresh</button>
-        </div>
-        <div class="row2"><button class="btn" id="dScan" onclick="docScanClick()">Scan folder now</button><button class="btn alt" onclick="docUpToggle()">⬆ Upload document</button></div>
-        <div id="dScanMsg" class="msg"></div>
-        <div id="dUpBox" class="ctbox hidden">
-          <b>Upload a new controlled document</b>
-          <p class="sub" style="margin:4px 0 0">The file is saved in the documents folder, numbered, and issued as Rev 00 straight away. For a new version of an existing document, open that document below and use “Upload new version”.</p>
-          <label>File * <span class="hint" style="display:inline">PDF, Word, Excel, PowerPoint or image</span></label>
-          <input type="file" id="dUpFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.png,.jpg,.jpeg" onchange="docUpPicked()">
-          <div class="grid2"><div><label>Title *</label><input type="text" id="dUpTitle" maxlength="200"></div>
-          <div><label>Document type</label><select id="dUpType"></select></div></div>
-          <div class="row2"><button class="btn" id="dUpBtn" onclick="docUpNew()">Upload and register</button></div>
-          <div id="dUpMsg" class="msg"></div>
-        </div>
-        <div id="dList"></div>
-      </div>
-
       <!-- EXPEDITE: request -->
       <div id="vExNew" class="hidden" style="margin-top:6px">
         <p class="sub" id="exInfo" style="margin:10px 0 0"></p>
@@ -1238,6 +1214,28 @@
     <div id="qmsCard" class="card panel pnl toff" data-panel="qms" data-tabs="qms" data-title="🗂 QMS submissions">
       <div class="lvnav" id="qmsNav" role="tablist" aria-label="QMS sections"></div>
       <div id="qmsBody"><p class="sub">Loading…</p></div>
+      <div id="vDocs" class="hidden">
+        <div class="meta">
+          <select id="dFilter" onchange="renderDocs()" style="width:auto">
+            <option value="Active">Active</option><option value="Attention">Needs attention</option><option value="Obsolete">Obsolete</option><option value="All">All</option>
+          </select>
+          <span id="dCount"></span>
+          <button class="link" onclick="loadDocs()">↻ Refresh</button>
+        </div>
+        <div class="row2"><button class="btn" id="dScan" onclick="docScanClick()">Scan folder now</button><button class="btn alt" onclick="docUpToggle()">⬆ Upload document</button></div>
+        <div id="dScanMsg" class="msg"></div>
+        <div id="dUpBox" class="ctbox hidden">
+          <b>Upload a new controlled document</b>
+          <p class="sub" style="margin:4px 0 0">The file is saved in the documents folder, numbered, and issued as Rev 00 straight away. For a new version of an existing document, open that document below and use “Upload new version”.</p>
+          <label>File * <span class="hint" style="display:inline">PDF, Word, Excel, PowerPoint or image</span></label>
+          <input type="file" id="dUpFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.png,.jpg,.jpeg" onchange="docUpPicked()">
+          <div class="grid2"><div><label>Title *</label><input type="text" id="dUpTitle" maxlength="200"></div>
+          <div><label>Document type</label><select id="dUpType"></select></div></div>
+          <div class="row2"><button class="btn" id="dUpBtn" onclick="docUpNew()">Upload and register</button></div>
+          <div id="dUpMsg" class="msg"></div>
+        </div>
+        <div id="dList"></div>
+      </div>
     </div>
     <div id="grCard" class="card panel pnl toff" data-panel="grv" data-tabs="grv" data-title="📝 Grievances">
       <div class="hrsw hidden" data-hrsw></div>
@@ -1349,7 +1347,7 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 123;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 124;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
@@ -1623,7 +1621,7 @@
   }
 
   var PRM = null, PR_SEL = null, PR_SRC = 'listed', UID = 0, QSEQ = 0, ASEQ = 0;
-  var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Forms', 'Docs', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ', 'Jo', 'Mxr'];
+  var VIEWS = ['New', 'Mine', 'Admin', 'PrNew', 'PrMine', 'PrQueue', 'RpNew', 'RpMine', 'RpQueue', 'IncNew', 'IncMine', 'Capa', 'Guide', 'Forms', 'Duty', 'ExNew', 'ExMine', 'ExQ', 'Down', 'CtNew', 'CtPed', 'CtMine', 'CtQ', 'Jo', 'Mxr'];
 
   var START_NOW = null;
   function schedInit() {
@@ -1645,7 +1643,7 @@
     $('rpBadge').classList.add('hidden'); $('rpMineBadge').classList.add('hidden');
     $('stIncNew').classList.toggle('hidden', !cOn); $('stIncMine').classList.toggle('hidden', !cOn);
     $('stCapa').classList.toggle('hidden', !(cOn && IS_ADMIN)); $('capaBadge').classList.add('hidden'); CAPAM = null; CAPA_TEAM = IS_ADMIN; STATS = null; ST = { v: 'ov', ov: null, tb: null, flt: [], saved: null }; RRS = { data: null, at: 0 };
-    $('stGuide').classList.toggle('hidden', !dOn); $('stDocs').classList.toggle('hidden', !(dOn && IS_ADMIN)); $('docBadge').classList.add('hidden');
+    $('stGuide').classList.toggle('hidden', !dOn); DOCN = 0; DOC_WANT = ''; qmsDocs(false);
     $('stDuty').classList.add('hidden'); $('odCard').classList.add('hidden'); DME = null; DY_EMAIL = '';
     $('stExNew').classList.toggle('hidden', !xOn); $('stExMine').classList.toggle('hidden', !xOn); $('stExQ').classList.toggle('hidden', !(xOn && IS_ADMIN)); $('exBadge').classList.add('hidden');
     $('stDown').classList.toggle('hidden', !(tOn && IS_ADMIN)); $('dtBadge').classList.add('hidden'); DTMETA = null;
@@ -1687,7 +1685,7 @@
       if (rOn) setRpMineBadge(bd.rpMine || 0);
       if (IS_ADMIN && rOn) setRpBadge({ open: bd.rp || 0 });
       if (cOn && r.capa) { $('stCapa').classList.toggle('hidden', !(r.capa.team || r.capa.mine)); CAPA_TEAM = !!r.capa.team; setCapaBadge({ fresh: bd.capa || 0, overdue: 0 }); }
-      if (IS_ADMIN && dOn) setDocBadge(bd.docs || 0);
+      if (dOn) setDocBadge(bd.docs || 0);
       if (yOn) $('stDuty').classList.toggle('hidden', !r.dutyTab);
       if (xOn && IS_ADMIN) setExBadge({ fresh: bd.ex || 0 });
       if (tOn && r.dt) { $('stDown').classList.remove('hidden'); setDtBadge(bd.dt || 0); }
@@ -1757,7 +1755,6 @@
     if (v === 'capa') loadCapa();
     if (v === 'guide') loadGuide();
     if (v === 'forms') renderForms();
-    if (v === 'docs') loadDocs();
     if (v === 'duty') { if (DME) dyLoadMonth(); else dyLoadMe(); }
     if (v === 'prnew') loadPrMeta();
     if (v === 'exmine') loadExMine();
@@ -2920,7 +2917,9 @@
   }
 
   // ---------- admin: document control ----------
-  function setDocBadge(n) { var b = $('docBadge'); b.textContent = n || ''; b.classList.toggle('hidden', !n); }
+  /* v124: lives in Staff Hub → 🗂 QMS, beside F03 (admins, the Head, the QMS focal person) */
+  var DOCN = 0, DOC_WANT = '';   // DOC_WANT: open this document once the list is loaded (✏️ Edit in F03)
+  function setDocBadge(n) { DOCN = n || 0; var b = $('docBadge'); if (!b) return; b.textContent = n || ''; b.classList.toggle('hidden', !n); }
 
   function loadDocs(quiet) {
     if (quiet !== true) { $('dList').innerHTML = '<p class="sub" style="margin-top:12px">Loading…</p>'; }
@@ -2929,7 +2928,7 @@
       if (!r.ok) { if (quiet !== true) $('dList').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
       DOCS = r.items; DOCMETA = { types: r.types, prefix: r.prefix, formPrefix: r.formPrefix || '' };
       setDocBadge(r.attention);
-      if (quiet !== true) renderDocs();
+      if (quiet !== true) { if (DOC_WANT) { var w = r.items.filter(function (d) { return d.code === DOC_WANT; })[0]; $('dFilter').value = w && w.status !== 'Active' ? 'All' : 'Active'; } renderDocs(); docGoTo(); }
     }).catch(function (e) { if (quiet !== true) $('dList').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
 
@@ -2947,8 +2946,14 @@
     m.forEach(function (d) { list.appendChild(docCard(d)); });
   }
 
+  function docGoTo() {
+    var c = DOC_WANT; DOC_WANT = ''; if (!c) return;
+    var el = [].filter.call($('dList').children, function (x) { return x.getAttribute('data-code') === c; })[0]; if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); }
+  }
+  function docEdit(code) { DOC_WANT = code; qmsShow('docs'); }
+
   function docCard(d) {
-    var el = document.createElement('details'); el.className = 'req prq';
+    var el = document.createElement('details'); el.className = 'req prq'; el.setAttribute('data-code', d.code);
     el.innerHTML = '<summary><span><b>' + esc(d.code) + ' · ' + esc(d.title) + '</b><div class="d">' + esc(d.type) + ' · Rev ' + esc(d.rev) +
         (d.effective ? ' · Effective ' + esc(d.effective) : '') + (d.review ? ' · Review ' + esc(d.review) : '') + '</div></span>' +
       '<span class="pills">' + (d.flag ? d.flag.split(/\s*;\s*/).map(function (x) { return '<span class="pill Overdue">' + esc(x) + '</span>'; }).join('') : '') +
@@ -2979,7 +2984,7 @@
       '<div><label>Process owner</label>' + inp('owner', d.owner) + '</div>' +
       '<div><label>Custodian</label>' + inp('custodian', d.custodian) + '</div></div>' +
       '<div class="sec">Records Inventory</div>' +
-      '<div class="grid2"><div><label>Access</label>' + sel('access', ['All staff', 'Restricted'], d.access) + '<span class="hint">Restricted = admins only</span></div>' +
+      '<div class="grid2"><div><label>Access</label>' + sel('access', ['All staff', 'Restricted'], d.access) + '<span class="hint">Restricted = only admins, the Head and the QMS focal person</span></div>' +
       '<div><label>Records medium</label><input type="text" value="' + esc(d.medium) + '" disabled></div></div>' +
       '<label>Storage location</label><input type="text" value="' + esc(d.location) + '" disabled>' +
       '<label>Retention period</label>' + inp('retention', d.retention) +
@@ -4033,26 +4038,33 @@
       if (!r.role.outside) { nav.push(['f06', '🗓 F06 meetings']); nav.push(['f02', '🔁 F02 changes']); nav.push(['f21', '⚠ F21 nonconforming']); }
       if (r.role.view) nav.push(['f18', '🛠 F18 NCAR']);
       if (r.role.view) nav.push(['f03', '📚 F03 master list']);
+      var dl = CONF.labels && CONF.labels.tabs ? CONF.labels.tabs.stDocs : 'Document control';
+      if (r.role.docs && dl !== null) nav.push(['docs', '📁 ' + esc(dl || 'Document control') + ' <span id="docBadge" class="badge hidden" style="position:static"></span>']);
       if (r.role.view) { nav.push(['f04', '📥 F04 external docs']); nav.push(['f05', '🗄 F05 retention']); }
       if (r.role.view) nav.push(['qo', '🎯 Objectives']);
       if (r.role.view) nav.push(['acts', '✅ Meeting actions']);
       if (FBB) nav.push(['fb', '💬 Client feedback']);
       $('qmsNav').innerHTML = nav.map(function (x) { return '<button type="button" data-v="' + x[0] + '" onclick="qmsShow(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
+      setDocBadge(DOCN);
       if (!nav.length) { $('qmsBody').innerHTML = '<p class="sub">Your QMS tasks are in 📌 My tasks.</p>'; return; }
       qmsShow(nav.some(function (x) { return x[0] === QMV; }) ? QMV : nav[0][0]);
     }
   }
   /** refresh the people / task lists in the background, without redrawing the screen */
   function qmsMetaBg() { run('qmsMeta', token).then(function (r) { if (r && r.ok) QMM = r; }).catch(function () {}); }
+  function qmsDocs(on) { $('vDocs').classList.toggle('hidden', !on); $('qmsBody').classList.toggle('hidden', on); }
   function qmsShow(v) {
+    if (v === 'docs' && QMM && !QMM.role.docs) v = '';
     QMV = v;
     if (!QMM) return qmsOpen(true);
+    qmsDocs(v === 'docs');
     Array.prototype.forEach.call(document.querySelectorAll('#qmsNav button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
     if (v === 'f01') return qmF01(QMF && QMF.sub ? QMF.sub.month : (QMM.lastMonth < QMM.start ? QMM.start : QMM.lastMonth));
     if (v === 'f06') return qmF06List();
     if (v === 'qo') return qmQo();
     if (v === 'f02') return qmF02List();
     if (v === 'f03') return qmF03();
+    if (v === 'docs') return loadDocs();
     if (v === 'f04') return qmF04();
     if (v === 'f05') return qmF05();
     if (v === 'f21') return qmF21List(QMN ? QMN.month : '');
@@ -4729,11 +4741,11 @@
     run('qmsF03', token).then(function (r) {
       if (r.expired) return expired();
       if (!r.ok) { $('qmsBody').innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
-      var h = '<p class="sub" style="margin:0 0 8px">SQMO-F03, built from the Document control register (Staff Hub → Queues → Document control). To change a line, edit the document there – holders and “under revision” included.</p>' +
+      var h = '<p class="sub" style="margin:0 0 8px">SQMO-F03, built from the Document control register (📁 Document control, the next button).' + (r.canEdit ? ' Tap ✏️ to change a line – holders and “under revision” included.' : '') + '</p>' +
         '<div class="qmsbar"><button type="button" class="btn alt" onclick="qmF03Print()">🖨 Print F03</button>' + (r.canSend ? '<button type="button" class="btn" onclick="qmF03Send(this)">📤 Send to Document Control</button>' : '') + '</div>' +
         '<p class="sub">' + (r.lastSent ? 'Last sent ' + esc(new Date(r.lastSent).toLocaleString()) + (r.changed ? ' · <b>changed since then</b>' : ' · no change since then') : 'Not sent yet.') + ' Sent automatically on the 1st of the month when it changed.' + (r.docSet ? '' : ' <b class="err">Set the Document Control email (POST_DOCCTRL).</b>') + '</p>' +
-        '<div class="dscroll"><table class="fbtab"><tr><th>No.</th><th>Code</th><th>Title</th><th>Type</th><th>Owner</th><th>Rev.</th><th>Effective</th><th>Holders</th><th>Location</th><th>Status</th></tr>' +
-        (r.rows.length ? r.rows.map(function (x) { return '<tr><td>' + x.no + '</td><td>' + esc(x.code) + '</td><td>' + esc(x.title) + '</td><td>' + esc(x.type) + '</td><td>' + esc(x.owner) + '</td><td>' + esc(x.rev) + '</td><td>' + esc(x.effective) + '</td><td>' + esc(x.holders) + '</td><td>' + esc(x.location) + '</td><td>' + esc(x.status) + '</td></tr>'; }).join('') : '<tr><td colspan="10">No documents registered yet.</td></tr>') +
+        '<div class="dscroll"><table class="fbtab"><tr><th>No.</th><th>Code</th><th>Title</th><th>Type</th><th>Owner</th><th>Rev.</th><th>Effective</th><th>Holders</th><th>Location</th><th>Status</th>' + (r.canEdit ? '<th></th>' : '') + '</tr>' +
+        (r.rows.length ? r.rows.map(function (x) { return '<tr><td>' + x.no + '</td><td>' + esc(x.code) + '</td><td>' + esc(x.title) + '</td><td>' + esc(x.type) + '</td><td>' + esc(x.owner) + '</td><td>' + esc(x.rev) + '</td><td>' + esc(x.effective) + '</td><td>' + esc(x.holders) + '</td><td>' + esc(x.location) + '</td><td>' + esc(x.status) + '</td>' + (r.canEdit ? '<td><button type="button" class="link" data-dc="' + esc(x.code) + '" onclick="docEdit(this.getAttribute(\'data-dc\'))">✏️ Edit</button></td>' : '') + '</tr>'; }).join('') : '<tr><td colspan="11">No documents registered yet.</td></tr>') +
         '</table></div><div class="msg" id="qmMsg"></div>';
       QM3 = r; $('qmsBody').innerHTML = h;
     });
@@ -6954,10 +6966,10 @@
   var TASK_CATS = [
     ['tm', '🎯 From the Head of Radiology', ['teamMine']],
     ['ac', '✅ To accept', ['teamAccept']],
-    ['rq', '📋 Requests & queues', ['ctr', 'peer', 'late', 'rp', 'ex', 'admin', 'docs']],
+    ['rq', '📋 Requests & queues', ['ctr', 'peer', 'late', 'rp', 'ex', 'admin']],
     ['eq', '🛠 Equipment', ['dt', 'joClear', 'joEng']],
     ['lg', '📒 Logbooks & records', ['rec']],
-    ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'qms', 'fb']],
+    ['ql', '🛡 Quality – CAPA & QMS', ['capaNew', 'capaOver', 'capaMine', 'docs', 'qms', 'fb']],
     ['hr', '🧑‍💼 HR & scheduling', ['lv', 'grv', 'srMine', 'srAnswer', 'srDecide', 'srDue', 'dutyGap', 'dutyNext', 'dutyLeave']]
   ];
   function taskCat(key) { key = key.replace(/^(srMine|rec)\d+$/, '$1'); for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
@@ -6999,6 +7011,7 @@
   /* a QMS button inside My tasks opens the QMS tab first (except ✓ I attended / ✓ Done, which work in place) */
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#taskQms button'); if (!b || b.hasAttribute('data-stay')) return;
+    if (QMV === 'docs') QMV = '';   // the button opens its own form there
     tabGo('qms');
   }, true);
   function taskGo(k) { var x = TASKS && TASKS.items[k]; if (x) hubGo(x.open || {}); }
