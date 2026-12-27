@@ -1349,13 +1349,13 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 122;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 123;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
      that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
   var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, srLive: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
-  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Ap|Late|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Ap|Late|Com|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
@@ -5882,10 +5882,10 @@
   var CFGE = { items: null };
   var CFG_GROUPS = [['App & login', /^(APP_|SUBTITLE|RESULTS_|SEARCH_|LOGO|ACCENT|DOCTOR_|SUPPORT|REGISTRATION|AUTO_APPROVE|MAINTENANCE|MIN_PASSWORD|SESSION_|BLOCK_IN_APP|EMAIL_|RESET_)/],
     ['Results folders & display', /^(FOLDER_|CACHE_|MAX_|FAST_DRIVE|RAD_FOLDERS)/], ['X-ray PACS & OPD limit', /^(PACS_|XR_|OPD_)/], ['TAT targets', /^TAT_/],
-    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Roles & access', /^ACCESS_/], ['Reporting rules', /^(REPORT_FINDINGS|CLARIFY_)/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
+    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Communications', /^COMM_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Roles & access', /^ACCESS_/], ['Reporting rules', /^(REPORT_FINDINGS|CLARIFY_)/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
   /* v93: every Drive folder in one group, by category */
   var CFG_FOLDERS = [['Results that doctors search', /^(FOLDER_\d+_(ID|NAME)|XR_REPORT_FOLDER_ID|EXTERNAL_SITES)$/], ['Imaging (PACS)', /^(XR_IMAGE_FOLDER_ID|CT_DICOM_FOLDER_ID|US_MEDIA_FOLDER_ID)$/],
-    ['Radiologists\' report folders', /^RAD_(GEN|US|CT)_PARENT_ID$/], ['Documents & QMS', /^(DOC_FOLDER_ID|QMS_FOLDER_ID)$/], ['Referral forms', /^REFERRAL_FOLDER_ID$/], ['Staff Hub', /^(AR_FOLDER_ID|LEAVE_FOLDER_ID|GRV_FOLDER_ID)$/]];
+    ['Radiologists\' report folders', /^RAD_(GEN|US|CT)_PARENT_ID$/], ['Documents & QMS', /^(DOC_FOLDER_ID|QMS_FOLDER_ID)$/], ['Referral forms', /^REFERRAL_FOLDER_ID$/], ['Staff Hub', /^(AR_FOLDER_ID|LEAVE_FOLDER_ID|GRV_FOLDER_ID|COMM_FOLDER_ID)$/]];
   function cfgFolderCat(k) { for (var i = 0; i < CFG_FOLDERS.length; i++) if (CFG_FOLDERS[i][1].test(k)) return i; return -1; }
   function cfgGroup(k) { if (cfgFolderCat(k) !== -1) return '📁 Drive folders'; for (var i = 0; i < CFG_GROUPS.length; i++) if (CFG_GROUPS[i][1].test(k)) return CFG_GROUPS[i][0]; return 'Other'; }
   function cfgFolderSort(k) { var m = /^FOLDER_(\d+)_(NAME|ID)$/.exec(k); return m ? 'A' + ('00' + m[1]).slice(-3) + (m[2] === 'NAME' ? '1' : '2') : 'B' + k; }   // FOLDER_2 before FOLDER_10, name before ID

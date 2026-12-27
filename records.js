@@ -4,7 +4,7 @@
   var OLD = false;   // something was saved: ask for fresh counts, but keep the old M until they arrive (v119)
   var APX = null, APID = '';
   var M = null, V = '', DAY = '', KIND = 'XR', MONTH = '', LOGR = null, LIM = null, COV = null, CLN = null, FDA = null, DOS = null, PPE = null, EQ = null, YR = null;
-  var SECS = [['log', '📒 Exam logbooks'], ['late', '⏱ Late reports'], ['lim', '🔢 Daily limits'], ['pol', '🔀 Policy 1.10'], ['cover', '👥 Coverage'], ['train', '🎓 Training & certificates'], ['annexp', '✍ Annex P'], ['fda', '🏛 FDA licenses'], ['clean', '🧽 Ultrasound cleaning'], ['dosi', '☢ Dosimetry'], ['ppe', '🦺 Protective equipment'], ['equip', '🔧 Return to service'], ['year', '🗓 Yearly review']];
+  var SECS = [['log', '📒 Exam logbooks'], ['com', '✉ Communications'], ['late', '⏱ Late reports'], ['lim', '🔢 Daily limits'], ['pol', '🔀 Policy 1.10'], ['cover', '👥 Coverage'], ['train', '🎓 Training & certificates'], ['annexp', '✍ Annex P'], ['fda', '🏛 FDA licenses'], ['clean', '🧽 Ultrasound cleaning'], ['dosi', '☢ Dosimetry'], ['ppe', '🦺 Protective equipment'], ['equip', '🔧 Return to service'], ['year', '🗓 Yearly review']];
   var KINDS = { XR: 'X-ray', CT: 'CT', US: 'Ultrasound', AH: 'After-hours CT' };
   function B() { return $('rcBody'); }
   function say(t, ok) { setMsg('rcMsg', t, ok); if (t) $('rcMsg').scrollIntoView({ block: 'nearest' }); }
@@ -39,11 +39,12 @@
   }
   function drawNav() {
     var n = {}; M.due.forEach(function (x) { n[x.v] = (n[x.v] || 0) + 1; });
-    $('rcNav').innerHTML = SECS.map(function (s) { return '<button type="button" class="' + (s[0] === V ? 'on' : '') + '" onclick="REC.go(\'' + s[0] + '\')">' + s[1] + (n[s[0]] ? ' <span class="badge" style="position:static">' + n[s[0]] + '</span>' : '') + '</button>'; }).join('');
+    $('rcNav').innerHTML = secs().map(function (s) { return '<button type="button" class="' + (s[0] === V ? 'on' : '') + '" onclick="REC.go(\'' + s[0] + '\')">' + s[1] + (n[s[0]] ? ' <span class="badge" style="position:static">' + n[s[0]] + '</span>' : '') + '</button>'; }).join('');
   }
-  function nav() { if (!SECS.some(function (s) { return s[0] === V; })) V = 'log'; drawNav(); show(); }
+  function secs() { return SECS.filter(function (s) { return s[0] !== 'com' || M.role.com; }); }   // letters: clerical staff, the Head and admins
+  function nav() { if (!secs().some(function (s) { return s[0] === V; })) V = 'log'; drawNav(); show(); }
   function go(s) { say(''); V = s; if (!M) return open(true); nav(); }
-  function show() { OUT = null; ({ log: logShow, late: ltShow, lim: limShow, pol: polShow, cover: covShow, train: covShow, annexp: apShow, fda: fdaShow, clean: clnShow, dosi: dosShow, ppe: ppeShow, equip: eqShow, year: yrShow })[V](); }
+  function show() { OUT = null; ({ log: logShow, late: ltShow, com: cmShow, lim: limShow, pol: polShow, cover: covShow, train: covShow, annexp: apShow, fda: fdaShow, clean: clnShow, dosi: dosShow, ppe: ppeShow, equip: eqShow, year: yrShow })[V](); }
   /** after a save: fresh counts on the section buttons, and this section again */
   function again() { run('recMeta', token).then(function (r) { if (r && r.ok && M) { M = r; OLD = false; drawNav(); } }).catch(function () {}); show(); try { run('startupInfo', token).then(function (r) { if (r && r.ok) { RECB = r.rec || null; TASKX = taskCount(r); hubBadge(); } }).catch(function () {}); } catch (e) {} }
   function dueBox(key) { var l = M.due.filter(function (x) { return x.v === key; }); return l.length ? '<div class="req fbover"><div class="rh"><b>Needs attention</b>' + pill(l.length, 'Declined') + '</div>' + l.slice(0, 12).map(function (x) { return '<div class="d">• ' + esc(x.title) + (x.due ? ' – ' + (x.due < M.today ? 'was due ' : 'due ') + esc(d1(x.due)) : '') + '</div>'; }).join('') + '</div>' : ''; }
@@ -111,6 +112,63 @@
     F.innerHTML = '<div class="grid2"><div><label for="ltT">Time you contacted them *</label><input type="time" id="ltT" value="' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '"></div><div><label for="ltR">Radiologist\'s reply *</label><select id="ltR">' + opt(LT.replies, '', 'Choose…') + '</select></div></div><label for="ltN">Note</label><input type="text" id="ltN" maxlength="300" placeholder="No patient names"><label class="crit"><input type="checkbox" id="ltH"><span>I told the shift lead or the Head of Radiology</span></label><button type="button" class="btn" style="width:auto" onclick="REC.ltSave(this,' + k + ')">Save</button><div class="msg" id="ltMsg"></div>';
   }
   function ltSave(b, k) { save(b, 'ltMsg', null, function () { return run('recLateSave', token, { k: LT.open[k].k, time: v('ltT'), reply: v('ltR'), note: v('ltN'), head: $('ltH').checked }); }, again); }
+
+  /* ---- ✉ communications (v123) ---- */
+  var CM = null, CMQ = '', CMK = '';
+  function cmShow() { load('recCom', [MONTH, CMQ], cmDraw); }
+  function cmFiles(o) { return o.files.map(function (f) { return '<div class="d">📎 ' + (f.draft ? 'Unsigned: ' : '') + '<button type="button" class="link" onclick="REC.file(\'com\',\'' + esc(o.id) + '\',\'' + esc(f.id) + '\')">' + esc(f.name) + '</button></div>'; }).join(''); }
+  function cmDraw(r) {
+    CM = r; MONTH = r.month; var L = r.items, way = function (o) { return o.dir === 'in' ? 'From ' : 'To '; }, st = { Done: 'Approved', 'To sign': 'Pending', Void: 'Cancelled' };
+    var word = function (o) { return o.status === 'Void' ? 'Crossed out' : o.status === 'To sign' ? 'Waiting for signature' : o.dir === 'in' ? 'Received' : 'Signed'; };
+    OUT = { title: 'Communication log', sub: r.q ? 'Search: ' + r.q : lvMonthName(r.month), head: ['Number', 'Date of letter', 'Sent / received', 'Department', 'Subject', 'Signed / received by', 'On', 'Status', 'Logged by', 'Remarks'], strike: L.map(function (o) { return o.status === 'Void'; }),
+      rows: L.map(function (o) { return [o.no, d1(o.date), o.dir === 'in' ? 'Received' : 'Sent', o.party, o.subject, o.by1, d1(o.got), word(o), o.by, [o.note, o.voidNote && 'CROSSED OUT: ' + o.voidNote].filter(Boolean).join('; ')]; }) };
+    OUT.csv = { name: 'Communication_log_' + (r.q ? 'search' : r.month) + '.csv', head: OUT.head, rows: OUT.rows };
+    B().innerHTML = '<p class="sub" style="margin:0 0 8px">Letters sent to the MCC and other departments, and letters received. Only clerical staff, the Head and admins see this.</p>' +
+      '<div class="dctl"><button type="button" class="btn alt" style="width:auto;margin:0" onclick="REC.cmForm(\'sign\')">＋ Letter to be signed</button><button type="button" class="btn alt" style="width:auto;margin:0" onclick="REC.cmForm(\'done\')">＋ Already signed</button><button type="button" class="btn alt" style="width:auto;margin:0" onclick="REC.cmForm(\'in\')">＋ Received letter</button></div><div id="rcForm"></div>' +
+      (r.open.length ? '<h3 class="qmgt">Waiting for signature (' + r.open.length + ')</h3>' + r.open.map(function (o, i) {
+        var late = o.need && o.need < r.today;
+        return '<div class="req fbover"><div class="rh"><b>' + esc(o.no) + '</b>' + pill(late ? 'Overdue' : 'To sign', late ? 'Declined' : 'Pending') + '</div><div class="d"><b>' + esc(o.subject) + '</b></div><div class="d">' + way(o) + esc(o.party) + ' · ' + esc(d1(o.date)) + (o.need ? ' · needed by ' + esc(d1(o.need)) : '') + '</div>' + (o.note ? '<div class="d">' + esc(o.note) + '</div>' : '') + cmFiles(o) + '<div class="d">Uploaded by ' + esc(o.by) + ', ' + esc(dt(o.created)) + '</div>' +
+          '<button type="button" class="btn" style="width:auto" data-cms="' + i + '" onclick="REC.cmSignForm(' + i + ')">✓ Upload the signed copy</button> ' + voidBtn('com', o.id) + '<div data-cmf="' + i + '"></div></div>'; }).join('') : '') +
+      '<h3 class="qmgt">Log</h3><div class="dctl"><input type="search" id="cmQ" aria-label="Search letters" placeholder="Search number, subject, person…" style="margin:0;flex:1;min-width:160px" value="' + esc(CMQ) + '" onkeydown="if(event.key===\'Enter\')REC.cmFind()"><button type="button" class="link" onclick="REC.cmFind()">Search</button>' + (r.q ? '<button type="button" class="link" onclick="REC.cmFind(1)">Clear</button>' : monthNav(r.month, 'REC.mon')) + (L.length ? tools(true) : '') + '</div>' + (r.more ? '<p class="sub">Showing the first 200. Search for something narrower.</p>' : '') +
+      (L.map(function (o) { return '<div class="req' + (o.status === 'Void' ? ' mxvoid' : '') + '"><div class="rh"><b>' + esc(o.no) + '</b>' + pill(word(o), st[o.status]) + '</div><div class="d"><b>' + esc(o.subject) + '</b></div><div class="d">' + way(o) + esc(o.party) + ' · ' + esc(d1(o.date)) + '</div>' + (o.by1 ? '<div class="d">' + (o.dir === 'in' ? 'Received by ' : 'Signed / received by ') + esc(o.by1) + (o.got ? ', ' + esc(d1(o.got)) : '') + '</div>' : '') + (o.note ? '<div class="d">' + esc(o.note) + '</div>' : '') + cmFiles(o) + '<div class="d">Logged by ' + esc(o.by) + '</div>' + (o.voidNote ? '<div class="d">✕ ' + esc(o.voidNote) + '</div>' : '') + (o.status === 'Done' ? voidBtn('com', o.id) : '') + '</div>'; }).join('') || '<p class="sub">' + (r.q ? 'Nothing found.' : 'No letters this month.') + '</p>');
+  }
+  function cmFind(clear) { CMQ = clear ? '' : v('cmQ'); cmShow(); }
+  function cmPick(id, label) { return '<label for="' + id + '">' + label + '</label><input type="file" id="' + id + '" multiple accept="' + TM_ACCEPT + ',image/*"><div class="sub" style="margin:2px 0 0">PDF, Word or photos. Several pages: choose them together, in order.</div>'; }
+  function cmForm(k) {
+    CMK = k; var inn = k === 'in', t = { sign: '✉ Letter to be signed', done: '✉ Letter already signed', in: '✉ Received letter' }[k];
+    $('rcForm').innerHTML = '<div class="req tmform"><div class="rh"><b>' + t + '</b><button type="button" class="link" onclick="$(\'rcForm\').innerHTML=\'\'">Close</button></div>' + (k === 'sign' ? '<div class="sub">Every aide sees it as a task: print, have it signed, upload the signed copy.</div>' : '') +
+      '<div class="grid2"><div><label for="cmP">' + (inn ? 'From' : 'To') + ' *</label><input type="text" id="cmP" list="cmPL" maxlength="80" placeholder="MCC or department"><datalist id="cmPL">' + CM.parties.map(function (p) { return '<option value="' + esc(p) + '">'; }).join('') + '</datalist></div><div><label for="cmD">Date of the letter *</label><input type="date" id="cmD" value="' + esc(CM.today) + '"></div></div>' +
+      '<label for="cmS">Subject *</label><input type="text" id="cmS" maxlength="160">' +
+      (k === 'sign' ? '<label for="cmN">Needed by (optional)</label><input type="date" id="cmN">' : '<div class="grid2"><div><label for="cmB">' + (inn ? 'Received by' : 'Signed / received by') + ' *</label><input type="text" id="cmB" maxlength="100"' + (inn ? ' value="' + esc(M.me) + '"' : '') + '></div><div><label for="cmG">Date received *</label><input type="date" id="cmG" max="' + esc(CM.today) + '" value="' + esc(CM.today) + '"></div></div>') +
+      cmPick('cmF', k === 'sign' ? 'Unsigned letter *' : inn ? 'The letter *' : 'Signed copy *') + '<label for="cmR">Remarks</label><input type="text" id="cmR" maxlength="300"><div class="sub" style="margin:6px 0">Saved as ' + esc(CM.pre[inn ? 'in' : 'out'] + CM.today.slice(0, 4)) + '-… - department - subject</div><button type="button" class="btn" style="width:auto" onclick="REC.cmSave(this)">Save</button><div class="msg" id="cmMsg"></div></div>';
+    $('rcForm').scrollIntoView({ block: 'nearest' });
+  }
+  /** Phone photos are made smaller first (longest side 2000 px), so they upload quickly and stay readable. */
+  function cmShrink(f) {
+    if (!/^image\//.test(f.type) || (f.size < 1200000 && /\.(jpe?g|png)$/i.test(f.name))) return tmRead(f);
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () { var k = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res({ name: f.name.replace(/\.[^.]*$/, '') + '.jpg', b64: c.toDataURL('image/jpeg', 0.85).split(',')[1] }); };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error(f.name + ' cannot be opened as a photo. Use JPG, PNG or PDF.')); }; im.src = u;
+    });
+  }
+  function cmSend(b, msg, inp, call) {
+    var l = [].slice.call($(inp).files); if (!l.length) return setMsg(msg, 'Attach the letter.'); if (l.length > 10) return setMsg(msg, 'Up to 10 files at a time.');
+    b.disabled = true; setMsg(msg, 'Preparing ' + (l.length > 1 ? l.length + ' files' : l[0].name) + '…', true);
+    l.reduce(function (p, f) { return p.then(function (a) { return cmShrink(f).then(function (x) { a.push(x); return a; }); }); }, Promise.resolve([])).then(function (fs) {
+      if (fs.reduce(function (n, x) { return n + x.b64.length; }, 0) > 28e6) throw new Error('The files are too large together (about 20 MB at most).'); b.disabled = false; save(b, msg, null, function () { return call(fs); }, again);
+    }).catch(function (e) { b.disabled = false; setMsg(msg, (e && e.message) || String(e)); });
+  }
+  function cmSave(b) {
+    var o = { kind: CMK, party: v('cmP'), subject: v('cmS'), date: v('cmD'), need: v('cmN'), by1: v('cmB'), got: v('cmG'), note: v('cmR') };
+    if (o.party.length < 2) return setMsg('cmMsg', CMK === 'in' ? 'Say who the letter is from.' : 'Say who the letter is for.'); if (o.subject.length < 3) return setMsg('cmMsg', 'Write the subject.'); if (CMK !== 'sign' && o.by1.length < 2) return setMsg('cmMsg', 'Enter who received it.');
+    cmSend(b, 'cmMsg', 'cmF', function (fs) { o.files = fs; return run('recComSave', token, o); });
+  }
+  function cmSignForm(i) {
+    [].forEach.call(B().querySelectorAll('[data-cmf]'), function (e) { e.innerHTML = ''; }); [].forEach.call(B().querySelectorAll('[data-cms]'), function (e) { e.classList.remove('hidden'); }); B().querySelector('[data-cms="' + i + '"]').classList.add('hidden');
+    B().querySelector('[data-cmf="' + i + '"]').innerHTML = '<div class="grid2"><div><label for="csB">Signed / received by *</label><input type="text" id="csB" maxlength="100"></div><div><label for="csG">Date signed *</label><input type="date" id="csG" max="' + esc(CM.today) + '" value="' + esc(CM.today) + '"></div></div>' + cmPick('csF', 'Signed copy *') + '<label for="csR">Remarks</label><input type="text" id="csR" maxlength="300"><button type="button" class="btn" style="width:auto" onclick="REC.cmSign(this,' + i + ')">Save</button><div class="msg" id="csMsg"></div>';
+  }
+  function cmSign(b, i) { if (v('csB').length < 2) return setMsg('csMsg', 'Enter who signed or received it.'); cmSend(b, 'csMsg', 'csF', function (fs) { return run('recComSign', token, CM.open[i].id, { by1: v('csB'), got: v('csG'), note: v('csR'), files: fs }); }); }
 
   /* ---- 🔢 daily limits ---- */
   function limShow() { load('recLimits', [MONTH], limDraw); }
@@ -342,7 +400,7 @@
   function csv() { if (OUT && OUT.csv) stCsvSave(OUT.csv.name, [OUT.csv.head].concat(OUT.csv.rows)); }
   function voidIt(t, id) { var n = prompt('Why is this entry wrong? It stays in the log, crossed out.'); if (n === null) return; run('recVoid', token, t, id, n).then(function (r) { if (r.expired) return expired(); say(r.msg, r.ok); if (r.ok) again(); }).catch(function (e) { say('Could not save: ' + ((e && e.message) || e)); }); }
   function file(t, id, f) { tmFileOpen(id, f, function () { return run('recFile', token, t, id, f); }); }
-  window.REC = { open: open, go: go, file: file, print: function () { print(); }, csv: csv, void: voidIt, reset: function () { M = APX = COV = CLN = FDA = DOS = PPE = EQ = YR = LOGR = LIM = OUT = null; V = ''; DAY = ''; KIND = 'XR'; APID = ''; OLD = false; },
+  window.REC = { open: open, go: go, file: file, print: function () { print(); }, csv: csv, void: voidIt, reset: function () { M = CM = APX = COV = CLN = FDA = DOS = PPE = EQ = YR = LOGR = LIM = OUT = null; CMQ = ''; V = ''; DAY = ''; KIND = 'XR'; APID = ''; OLD = false; },
     kind: function (k) { KIND = k; logShow(); }, day: function (n) { var y = tmAdd(DAY, n); if (y <= M.today) { DAY = y; logShow(); } }, dayTo: function (y) { if (y && y <= M.today) { DAY = y; logShow(); } }, whole: function () { logLoad(DAY.slice(0, 7) + '-01', monthEnd(DAY.slice(0, 7))); }, mon: function (n) { var m = lvAddM(MONTH, n); if (m > M.today.slice(0, 7)) return; MONTH = m; show(); },
-    apNew: apNew, apOpen: apOpen, apGo: apGo, apSave: apSave, apAdd: apAdd, apDel: apDel, apSign: apSign, apVoid: apVoid, apCt: apCt, apCtSave: apCtSave, ltForm: ltForm, ltSave: ltSave, handForm: handForm, handSave: handSave, note: note, polForm: polForm, polSave: polSave, covForm: covForm, covSave: covSave, trForm: trForm, trSave: trSave, certPrint: certPrint, fdaForm: fdaForm, fdaSave: fdaSave, clnForm: clnForm, clnSave: clnSave, trOk: trOk, doForm: doForm, doSave: doSave, doRev: doRev, doRevSave: doRevSave, ppeForm: ppeForm, ppeSave: ppeSave, ppeChk: ppeChk, ppeChkSave: ppeChkSave, rnForm: rnForm, rnAdd: rnAdd, rnSave: rnSave, rnPrint: rnPrint, year: function (y) { yrShow(y); }, yrAdd: yrAdd, yrSave: yrSave };
+    apNew: apNew, apOpen: apOpen, apGo: apGo, apSave: apSave, apAdd: apAdd, apDel: apDel, apSign: apSign, apVoid: apVoid, apCt: apCt, apCtSave: apCtSave, cmForm: cmForm, cmSave: cmSave, cmFind: cmFind, cmSignForm: cmSignForm, cmSign: cmSign, ltForm: ltForm, ltSave: ltSave, handForm: handForm, handSave: handSave, note: note, polForm: polForm, polSave: polSave, covForm: covForm, covSave: covSave, trForm: trForm, trSave: trSave, certPrint: certPrint, fdaForm: fdaForm, fdaSave: fdaSave, clnForm: clnForm, clnSave: clnSave, trOk: trOk, doForm: doForm, doSave: doSave, doRev: doRev, doRevSave: doRevSave, ppeForm: ppeForm, ppeSave: ppeSave, ppeChk: ppeChk, ppeChkSave: ppeChkSave, rnForm: rnForm, rnAdd: rnAdd, rnSave: rnSave, rnPrint: rnPrint, year: function (y) { yrShow(y); }, yrAdd: yrAdd, yrSave: yrSave };
 })();
