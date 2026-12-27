@@ -1491,7 +1491,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 120;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 121;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -2028,7 +2028,7 @@
   function clAsk(mod, title, send, done) {
     $('rrCard').innerHTML = '<div class="rrhead"><b>❓ Return for history</b><button class="link" type="button" onclick="rrClose()">✕ Close</button></div>' +
       '<div class="sub" style="margin:2px 0 8px">' + esc(title) + '</div>' +
-      '<div class="policy">Use this <b>once</b> per study, only when the clinical history is incomplete or the clinical question is not stated. The study goes back to the technologist and the TAT clock stops until the answer comes – at most <b>1 hour for ER / STAT</b> and <b>12 hours for ward and OPD</b>. After that it comes back to you anyway. Do not use it to ask for old films (POL-002 2.1).</div>' +
+      '<div class="policy">Use this <b>once</b> per study, only when the clinical history is incomplete or the clinical question is not stated. The study goes back to the technologist and the TAT clock stops until the answer comes – at most <b>1 hour for ER / STAT</b> and <b>12 hours for ward and OPD</b>. After that it comes back to you anyway. Do not use it to ask for old films (P&P 4, policy 2.1).</div>' +
       '<label>What is missing?</label><div class="clkinds">' +
       '<label><input type="radio" name="clk" value="history"> Incomplete clinical history</label>' +
       '<label><input type="radio" name="clk" value="question"> The clinical question is not stated</label>' +
@@ -2078,7 +2078,7 @@
   function xrInfoWithdraw() { if (!XS) return; run('xrInfoWithdraw', token, XS.acc).then(function (r) { if (r.expired) return expired(); xrToast(r.msg); if (r.ok) xrOpenStudy(XS.acc); }); }
   function ctInfoAsk() { var r = RPT.cur; if (!r || !r.ctInfo || !r.ctInfo.canRequest) return; var go = function () { clAsk('CT', r.name, function (d) { return run(r.ctInfo.mod === 'US' ? 'usInfoRequest' : 'ctInfoRequest', token, r.ctInfo.uploadId, d); }, function () { rptOpenDoc(r.id); }); }; if (r.dirty) rptSaveDraft(true).then(go, go); else go(); }
   function ctInfoWithdraw() { var r = RPT.cur; if (!r || !r.ctInfo) return; run(r.ctInfo.mod === 'US' ? 'usInfoClose' : 'ctInfoClose', token, r.ctInfo.uploadId, 'withdraw', '').then(function (x) { if (x.expired) return expired(); xrToast(x.msg); if (x.ok) rptOpenDoc(r.id); }); }
-  /** Moving a study away from a radiologist: admins and the Head of Radiology only, with a reason (POL-002 2.1). */
+  /** Moving a study away from a radiologist: admins and the Head of Radiology only, with a reason (P&P 4, policy 2.1). */
   function moveReason() { var w = window.prompt('Reason for moving this study to another radiologist (required):', ''); return w && w.trim().length >= 3 ? w.trim() : null; }
 
   /* ================= 📭 Incomplete study (v70): images missing – no justification, no limit; TAT restarts when they arrive ================= */
@@ -2217,7 +2217,7 @@
     $('rrCard').innerHTML = '<div class="rrhead"><b>🔁 Request a repeat</b><button class="link" type="button" onclick="rrClose()">✕ Close</button></div>' +
       '<div class="sub" style="margin:2px 0 8px">' + esc(title) + '</div>' +
       (us ? '<div class="policy">Ask for a repeat scan only when the images can’t answer the clinical question. Ultrasound uses no radiation, so there is no ALARA check. Every request is logged for the repeat analysis.</div>' : '') +
-      '<div class="policy' + (us ? ' hidden' : '') + '">ALARA: ask for a repeat only when the images can’t answer the clinical question. ' + (ct ? 'A CT rescan doubles the dose – consider reconstructions from the scanner data first.' : 'A better photo or a missing view needs no new exposure.') + ' Every request is logged for the repeat analysis (POL-003 §3.1).</div>' +
+      '<div class="policy' + (us ? ' hidden' : '') + '">ALARA: ask for a repeat only when the images can’t answer the clinical question. ' + (ct ? 'A CT rescan doubles the dose – consider reconstructions from the scanner data first.' : 'A better photo or a missing view needs no new exposure.') + ' Every request is logged for the repeat analysis (P&P 5, policy 3.1).</div>' +
       '<label>Why? <span class="hint" style="display:inline">tick everything that applies</span></label><div id="rrList">' + rrCkList(mod, 'rrc') + '</div>' +
       '<input type="text" id="rrOther" class="hidden" maxlength="250" placeholder="Other reason">' +
       '<div id="rrType" class="rrtype"></div>' +
@@ -2416,9 +2416,9 @@
     return '<div class="inibox ok" id="iniBox">📞 <b>Initial reading communicated</b> to ' + esc(i.to || '') + ' (' + esc(i.how || '') + ')' + (i.byName ? ' by ' + esc(i.byName) : '') + ' · ' + esc(xrTime(at)) +
       '<div class="sub" style="margin:2px 0 0">Staff see it as PRELIMINARY. The final report is due within ' + (iniT().finalH || 12) + ' h of the images.</div></div>';
   }
-  /** ⚠ Critical finding (POL-002 §2.3): tick, then who was told, how and when – required before finalizing. p = 'xr' | 'rpt'. */
+  /** ⚠ Critical finding (P&P 4, policy 2.3): tick, then who was told, how and when – required before finalizing. p = 'xr' | 'rpt'. */
   function critHtml(p, ed) {
-    return '<label class="crit critlab"><input type="checkbox" id="' + p + 'Crit" ' + (ed ? '' : 'disabled') + ' onchange="critToggle(\'' + p + '\')"><span>⚠ Critical finding – communicate to the requesting doctor (POL-002 §2.3)</span></label>' +
+    return '<label class="crit critlab"><input type="checkbox" id="' + p + 'Crit" ' + (ed ? '' : 'disabled') + ' onchange="critToggle(\'' + p + '\')"><span>⚠ Critical finding – communicate to the requesting doctor (P&P 4, policy 2.3)</span></label>' +
       '<div class="critbox hidden" id="' + p + 'CritBox"><div class="inirow"><input type="text" id="' + p + 'CritTo" maxlength="100" placeholder="Communicated to – e.g. Dr. Reyes, ER physician" aria-label="Communicated to"' + (ed ? '' : ' disabled') + '>' +
       '<select id="' + p + 'CritHow" aria-label="How"' + (ed ? '' : ' disabled') + '>' + ['Phone call', 'In person', 'Portal / chat message', 'Radio / intercom'].map(function (h) { return '<option>' + h + '</option>'; }).join('') + '</select>' +
       '<input type="time" id="' + p + 'CritTime" aria-label="Time communicated"' + (ed ? '' : ' disabled') + '></div>' +
@@ -2981,7 +2981,7 @@
       xrFillAssign($('xrReasg'), o.assignedTo || '');
       $('xrReasg').onchange = function () {
         var v = this.value, acc = o.acc, why = '';
-        if (o.assignedTo && v !== o.assignedTo) { if (!o.canMove) { xrToast('Only the Head of Radiology or an admin can move a study (POL-002 2.1).'); this.value = o.assignedTo; return; } why = moveReason(); if (!why) { this.value = o.assignedTo; return; } }
+        if (o.assignedTo && v !== o.assignedTo) { if (!o.canMove) { xrToast('Only the Head of Radiology or an admin can move a study (P&P 4, policy 2.1).'); this.value = o.assignedTo; return; } why = moveReason(); if (!why) { this.value = o.assignedTo; return; } }
         this.disabled = true;
         var go = function () { run('xrAssign', token, acc, v, why).then(function (x) {
           xrToast(x.msg); if (!x.ok) { $('xrReasg').disabled = false; return; }
@@ -5481,7 +5481,7 @@
     if (low(t.fastPri).indexOf(String(o.priority || '').toLowerCase()) !== -1 || low(t.fastLoc).indexOf(String(o.location || '').toLowerCase()) !== -1) {   // ER / STAT: initial reading first, then the final report
       if (!o.finalAt && !o.initialAt) { target = t.fastH * 60; lab = ' · initial'; } else { target = (t.finalH || 12) * 60; lab = o.finalAt ? '' : ' · final'; }
     }
-    else if (mod === 'US') { var e = new Date(start); e.setHours(23, 59, 0, 0); target = Math.max(1, (e - start) / 60000); }
+    else if (o.location && !opdIs(o.location)) target = (t.inpH || 24) * 60;   // v121: inpatient routine
     else target = t.routineH * 60;
     var cls = min >= target ? 'r' : min >= target * 0.5 ? 'a' : 'g';
     var txt = min < 60 ? Math.round(min) + 'm' : min < 2880 ? Math.floor(min / 60) + 'h ' + pad2(Math.round(min % 60)) + 'm' : Math.round(min / 1440) + 'd';

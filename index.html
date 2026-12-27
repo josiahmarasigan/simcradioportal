@@ -1349,7 +1349,7 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 120;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 121;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
@@ -5558,7 +5558,7 @@
       return '<div class="dtile"><div class="dt">' + M[m] + '</div><div class="dv">' + dashDur(x.med) + '</div><div class="ds">median TAT · ' + x.n + ' case' + (x.n === 1 ? '' : 's') + '</div>' +
         '<div class="ds">90% within ' + dashDur(x.p90) + ' · on target ' + dashPct(x.pct) + '</div>' + (x.init ? '<div class="ds">ER / STAT initial reading within ' + (t.fastH || 4) + ' h: ' + dashPct(x.init.pct) + ' (' + x.init.met + '/' + x.init.n + ')</div>' : '') + (x.queued ? '<div class="ds">' + x.queued + ' OPD queued · median wait ' + dashDur(x.wait) + ' (not counted in TAT)</div>' : '') + '</div>';
     }).join('') + '</div>';
-    h += '<p class="hint">Targets (POL-002 §2.2): ER / STAT – initial reading ' + (t.fastH || 4) + ' h, final report ' + (t.finalH || 12) + ' h · ultrasound same day · routine X-ray and CT ' + (t.routineH || 48) + ' h · goal ' + (t.goal || 85) + '% on target. TAT runs from images available to report finalized; the initial reading is when the radiologist recorded it as communicated (or the final report, if that came first).</p>';
+    h += '<p class="hint">Targets (P&P 4, policy 2.2): ER / STAT – initial reading ' + (t.fastH || 4) + ' h, final report ' + (t.finalH || 12) + ' h · inpatient routine ' + (t.inpH || 24) + ' h · other routine X-ray, CT and ultrasound ' + (t.routineH || 48) + ' h · goal ' + (t.goal || 85) + '% on target. TAT runs from images available to report finalized; the initial reading is when the radiologist recorded it as communicated (or the final report, if that came first).</p>';
     var ini = ['XR', 'CT', 'US'].filter(function (m) { return d.byCat[m] && d.byCat[m]['ER / STAT'] && d.byCat[m]['ER / STAT'].init; });
     if (ini.length) {
       h += '<h3 class="dh">ER / STAT: initial reading and final report</h3><table class="dtab"><tr><th>Modality</th><th>Cases</th><th>Initial – median</th><th>Initial within ' + (t.fastH || 4) + ' h</th><th>Final – median</th><th>Final within ' + (t.finalH || 12) + ' h</th></tr>';
@@ -5585,7 +5585,7 @@
       '<p class="hint" style="margin:0 0 6px">For audit: each case with its patient, radiologist, TAT and how far over the target it went (most overdue first).</p><div class="dctl"><button class="btn alt" type="button" id="dFailBtn" onclick="dashFails()" style="width:auto;margin:0">📋 Show the ' + nf + ' case' + (nf === 1 ? '' : 's') + '</button><button class="link hidden" id="dFailCsv" type="button" onclick="dashFailCsv()">⬇ Download this list (CSV)</button></div><div id="dFails"></div>' :
       '<p class="sub">None – every case in this period was on target. 🎉</p>');
     if (!d.total.n) h = '<p class="sub">No finalized cases in this period yet. Cases are logged from now on as reports are finalized.</p>';
-    h += '<h3 class="dh">⚠ Critical findings</h3><p class="hint" style="margin:0 0 6px">Who was told, how and when, and who acknowledged the portal alert (POL-002 §2.3).</p><div class="dctl"><button class="btn alt" type="button" id="dCritBtn" onclick="dashCrit()" style="width:auto;margin:0">⚠ Show critical findings</button><button class="link hidden" id="dCritCsv" type="button" onclick="dashCritCsv()">⬇ CSV</button></div><div id="dCrit"></div>';
+    h += '<h3 class="dh">⚠ Critical findings</h3><p class="hint" style="margin:0 0 6px">Who was told, how and when, and who acknowledged the portal alert (P&P 4, policy 2.3).</p><div class="dctl"><button class="btn alt" type="button" id="dCritBtn" onclick="dashCrit()" style="width:auto;margin:0">⚠ Show critical findings</button><button class="link hidden" id="dCritCsv" type="button" onclick="dashCritCsv()">⬇ CSV</button></div><div id="dCrit"></div>';
     $('dBody').innerHTML = h;
   }
   /** 📋 the cases that missed their TAT target – loaded only when asked (patient names are looked up on the server, not cached) */
@@ -5609,7 +5609,7 @@
         '<p class="hint">Started = images available (OPD: 8 AM on its reading day). TAT does not include days an OPD case waited in the queue.</p>';
     }).catch(function (e) { b.disabled = false; b.textContent = '📋 Show the cases'; $('dFails').innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
   }
-  /** ⚠ critical findings in the period (POL-002 §2.3) – loaded only when asked (patient names) */
+  /** ⚠ critical findings in the period (P&P 4, policy 2.3) – loaded only when asked (patient names) */
   var DCRIT = null;
   function dashCrit() {
     var r = dashRange(), b = $('dCritBtn'); b.disabled = true; b.textContent = 'Loading…';
@@ -6001,7 +6001,7 @@
             '<input type="text" id="ct_otherText" class="hidden" maxlength="200" placeholder="Other urgent indication"></div>' +
         '</div>' +
       '</div>' +
-      '<div class="ctsec">IV. Proposed CT study and contrast safety <span class="hint" style="display:inline">· written consent is required for every CT (POL-001 §1.3)</span></div>' +
+      '<div class="ctsec">IV. Proposed CT study and contrast safety <span class="hint" style="display:inline">· written consent is required for every CT (P&P 1, policy 1.3)</span></div>' +
       '<div class="grid2"><div><label>Study *</label>' + c.studies.map(function (s) { return ctCb('study', [s, s]); }).join('') +
         '<input type="text" id="ct_studyOther" class="hidden" maxlength="120" placeholder="Other CT study"></div>' +
         '<div><label>Contrast *</label>' + ctRadio('ct_contrast', ['Plain', 'With contrast']) + '</div></div>' +
@@ -6012,7 +6012,7 @@
         '<div id="ct_scWarn" class="ctwarn hidden">Any “Yes” above → discuss with the duty radiologist before contrast.</div></div>' +
       '<label class="crit"><input type="checkbox" id="ct_consent"><span><b>Written consent signed and attached *</b></span></label>' +
       '<div id="ct_p5" class="hidden">' +
-        '<div class="ctsec">V. Pediatric head trauma – PECARN screening <span class="hint" style="display:inline">· every patient under 18 with head trauma (POL-001 §1.9)</span></div>' +
+        '<div class="ctsec">V. Pediatric head trauma – PECARN screening <span class="hint" style="display:inline">· every patient under 18 with head trauma (P&P 2, policy 1.9)</span></div>' +
         '<p class="sub" style="margin:6px 0 0">Go through the steps in order. The result box shows the decision as you tick.</p>' +
         '<div class="ctstep"><b>Step 1 – Does PECARN apply? All three must be ticked.</b>' + P.step1.map(function (x) { return ctCb('p1', x); }).join('') + '</div>' +
         '<div class="ctstep" id="ct_s2"><b>Step 2 – Exclusions. Tick any that apply.</b>' + P.excl.map(function (x) { return ctCb('px', x); }).join('') + '</div>' +
@@ -6132,7 +6132,7 @@
       if (!ped) html += sc.running
         ? '<div class="ctwarn">A CT schedule is running now (' + esc(to12(sc.start)) + '–' + esc(to12(sc.end)) + '). Use this form only when no CT schedule is running. For a child with head trauma use “Pediatric head CT (PECARN)”; otherwise use the regular scan request.</div>'
         : '<div class="ctok">No CT schedule is running now' + (sc.next ? ' · next scheduled CT day: ' + esc(niceDate(sc.next)) : '') + '. After-hours CT is for urgent ER and approved urgent inpatient cases only – no OPD requests. The scan proceeds only after the duty radiologist approves it.</div>';
-      else html += '<div class="ctok">' + (sc.running ? 'CT is running now (' + esc(to12(sc.start)) + '–' + esc(to12(sc.end)) + ').' : 'No CT schedule is running now – this request goes through the after-hours rules (POL-001 §1.6).') +
+      else html += '<div class="ctok">' + (sc.running ? 'CT is running now (' + esc(to12(sc.start)) + '–' + esc(to12(sc.end)) + ').' : 'No CT schedule is running now – this request goes through the after-hours rules (P&P 2, policy 1.6).') +
         ' The duty radiologist screens every pediatric head CT (Process 2 step 9).</div>';
       html += ctDutyHtml(m.onDuty, 'Radiologist on duty now');
       s.innerHTML = html;
@@ -6265,7 +6265,7 @@
       $('ctqStats').innerHTML = st ? '<div class="ctbox"><b>Monthly review – ' + esc(st.month) + '</b><div class="d">' +
         [st.total + ' referrals', st.afterHours + ' after-hours', st.pediatric + ' pediatric (PECARN)', st.approved + ' approved', st.notApproved + ' not approved', st.deferred + ' deferred', st.scanned + ' scanned',
          st.reviewed + ' reviewed', st.inappropriate + ' not appropriate'].join(' · ') + '</div>' +
-        '<div class="d">PECARN audit (POL-001 §1.9): <b class="' + (st.veryLowScanned ? 'err' : '') + '">' + st.veryLowScanned + ' scanned in the very-low-risk group</b> · ' +
+        '<div class="d">PECARN audit (P&P 2, policy 1.9): <b class="' + (st.veryLowScanned ? 'err' : '') + '">' + st.veryLowScanned + ' scanned in the very-low-risk group</b> · ' +
         '<b class="' + (st.missingPecarn ? 'err' : '') + '">' + st.missingPecarn + ' child head CT without a PECARN result</b></div></div>' : '';
       list.innerHTML = '';
       if (!r.items.length) { list.innerHTML = '<p class="sub" style="margin-top:12px">Nothing here.</p>'; return; }
@@ -6400,7 +6400,7 @@
       '<div>Images sent via ' + bx(s.images === 'Authorized Google Drive', 'authorized Google Drive') + ' ' + bx(s.images === 'Messenger, details redacted', 'Messenger, details redacted') + '</div>' +
       '<div>Critical result called ' + bx(s.critical === 'N/A', 'N/A') + ' ' + bx(s.critical === 'Yes', 'Yes — to: ' + (s.criticalTo || '') + ' time: ' + (s.criticalTime ? to12(s.criticalTime) : '')) + '</div><div>' + bx(s.logbook, 'Entered in CT logbook') + '</div></td></tr>' +
       '<tr><td colspan="4"><b>Monthly review (Head of Radiology):</b> ' + bx(o.review === 'Appropriate', 'Appropriate') + ' ' + bx(o.review === 'Not appropriate', 'Not appropriate — feedback given') + (o.reviewNote ? ' – ' + esc(o.reviewNote) : '') + ' &nbsp; Initials / date ' + ln(o.reviewedBy ? o.reviewedBy + ' ' + when(o.reviewedAt) : '') + '</td></tr></table>' +
-      '<p class="ctf">Incomplete forms may be deferred. Keep this original with the CT logbook for the monthly after-hours CT review (POL-001 §1.6, §1.9).</p></div>';
+      '<p class="ctf">Incomplete forms may be deferred. Keep this original with the CT logbook for the monthly after-hours CT review (P&P 2, policies 1.6 and 1.9).</p></div>';
     // each section (heading + its rows) stays on one page
     h = h.split('<tr><th colspan="4">').join('</tbody><tbody><tr><th colspan="4">').replace('<table></tbody>', '<table>').replace('</table>', '</tbody></table>');
     var area = $('printArea'); area.innerHTML = h;
