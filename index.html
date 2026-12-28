@@ -1347,13 +1347,13 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 126;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 129;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
      that was just opened needs no new request. Any request that changes something, and every ↻ button, empties it. */
   var PRE = {}, PRE_TTL = { hubTasks: 3e5, lvMeta: 3e5, lvMine: 3e5, lvQueue: 3e5, lvCalendar: 3e5, grMeta: 3e5, grList: 3e5, teamBoard: 3e5, qmsMeta: 3e5, qmsF01Get: 3e5, arList: 3e5, accList: 3e5, srLive: 3e5, perfReport: 3e5, tatStats: 9e5, edStats: 9e5, statOverview: 9e5 };
-  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Ap|Late|Com|Log|LimNow|Limits|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
+  var PRE_READ = /^(checkSession|portalBoot|getPublicConfig|getPeerMeta|startupInfo|listAll|listGuidelines|imgForResult|teamDone|rec(Meta|Ap|Late|Com|Log|LimNow|Limits|Memo(People|File|Mine|Who)|Policy|Cover|Dosi|Ppe|Equip|Year|File|Clean|Fda)|usmList|logDownload|my[A-Z]\w*|\w+(Meta|List|Queue|History|Stats|Summary|Calendar|Credits|Get|Print)|capaRegister|adminList|dutyMe|dutyOnDay|accLog|arRead|arSettings|qmsGet|fbHub|grOpen|teamFile|mxrBoard|srBoard|srItems|srTemplate|grReport|statQuery|tatFails|cfgFolderCheck)$/;
   function preClear() { PRE = {}; }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.indexOf('↻') !== -1) preClear(); }, true);
   function run(fn) {
@@ -1691,7 +1691,7 @@
       if (tOn && r.dt) { $('stDown').classList.remove('hidden'); setDtBadge(bd.dt || 0); }
       if (r.jo && r.jo.eng) { $('stJo').classList.remove('hidden'); setJoBadge(r.jo.engOpen || 0); } else $('stJo').classList.add('hidden');
       $('stMxr').classList.toggle('hidden', !r.mxr); mxrSetBadge(r.mxr ? r.mxr.out : 0);
-      RECB = r.rec || null; SRB = r.sr || null; srSetBadge(SRB ? SRB.n : 0); TMN = r.team || null; TASKX = taskCount(r); TASKS = null;
+      RECB = r.rec || null; MEMB = r.memo || null; SRB = r.sr || null; srSetBadge(SRB ? SRB.n : 0); TMN = r.team || null; TASKX = taskCount(r); TASKS = null;
       if (r.ctQueue) { $('stCtQ').classList.remove('hidden'); setCtBadge(bd.ctr || 0); }
       if (CONF.pacs && CONF.pacs.enabled && r.xr) { $('stPacs').classList.toggle('hidden', !(r.xr.tech || r.xr.rad || r.xr.ed)); if (r.xr.rad) xrSetBadge(bd.xr || 0); }
       SITE = r.site || null; document.body.classList.toggle('siteuser', !!SITE);
@@ -3930,7 +3930,7 @@
     var ab = tabBtn('admin'); if (ab) ab.innerHTML = IS_ADMIN ? '⚙ Admin' : '🩺 Radiology';
     if (HUB_RDY !== token) hubTitles().forEach(function (id) { tabVis(id, true); }); else hubTitles(true);
     var hubSubs = HUB.filter(function (h) { return h !== 'tasks' && hubOk(h); });
-    tabVis('tasks', !SITE && (hubSubs.length >= 2 || !!(TMN && TMN.n) || hubSubs.some(function (h) { return ['leave', 'grv', 'sched', 'qms', 'queues', 'admin'].indexOf(h) !== -1; }) || !!(RECB && RECB.on)));   // one place for every task – shown to anyone whose sub-tabs can give them tasks
+    tabVis('tasks', !SITE && (hubSubs.length >= 2 || !!(TMN && TMN.n) || hubSubs.some(function (h) { return ['leave', 'grv', 'sched', 'qms', 'queues', 'admin'].indexOf(h) !== -1; }) || !!(RECB && RECB.on) || !!(MEMB && MEMB.any)));   // one place for every task – shown to anyone whose sub-tabs can give them tasks
     tabVis('staff', HUB.some(hubOk)); hubBadge();
     if (TAB_WANT && hubOk(TAB_WANT)) { var w = TAB_WANT; TAB_WANT = ''; tabGo(w, true); return; }   // a tab that only appears once the startup info arrives (after a reload)
     tabVis('requests', !SITE && (tabHasChips('req') || tabHasChips('mine') || tabHasChips('res')));
@@ -3947,7 +3947,7 @@
     } catch (e) { return []; }
   }
   function hubWaitMsg(text) { var w = $('hubWait'); w.textContent = text || ''; w.classList.toggle('hidden', !text); }
-  function warmReset() { preClear(); RECB = null; if (window.REC) REC.reset(); ['rcNav', 'rcBody', 'rcMsg'].forEach(function (id) { $(id).innerHTML = ''; }); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; MXB = null; $('mxBody').innerHTML = ''; $('stMxr').classList.add('hidden'); TMB = null; TMH = null; TMN = null; SRM = null; SRB = null; SRI = {}; SRQ = null; SRV = ''; SRL = { month: '', mine: false }; $('srBody').innerHTML = ''; $('srNav').innerHTML = ''; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
+  function warmReset() { preClear(); RECB = null; MEMB = null; MEMOP = {}; if (window.REC) REC.reset(); ['rcNav', 'rcBody', 'rcMsg'].forEach(function (id) { $(id).innerHTML = ''; }); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; MXB = null; $('mxBody').innerHTML = ''; $('stMxr').classList.add('hidden'); TMB = null; TMH = null; TMN = null; SRM = null; SRB = null; SRI = {}; SRQ = null; SRV = ''; SRL = { month: '', mine: false }; $('srBody').innerHTML = ''; $('srNav').innerHTML = ''; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
   function tabsInit() {
     TAB = '';
     tabsRefresh();
@@ -5894,7 +5894,7 @@
   var CFGE = { items: null };
   var CFG_GROUPS = [['App & login', /^(APP_|SUBTITLE|RESULTS_|SEARCH_|LOGO|ACCENT|DOCTOR_|SUPPORT|REGISTRATION|AUTO_APPROVE|MAINTENANCE|MIN_PASSWORD|SESSION_|BLOCK_IN_APP|EMAIL_|RESET_)/],
     ['Results folders & display', /^(FOLDER_|CACHE_|MAX_|FAST_DRIVE|RAD_FOLDERS)/], ['X-ray PACS & OPD limit', /^(PACS_|XR_|OPD_)/], ['TAT targets', /^TAT_/],
-    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Communications', /^COMM_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Roles & access', /^ACCESS_/], ['Reporting rules', /^(REPORT_FINDINGS|CLARIFY_)/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
+    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Memos & letters', /^COMM_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Roles & access', /^ACCESS_/], ['Reporting rules', /^(REPORT_FINDINGS|CLARIFY_)/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
   /* v93: every Drive folder in one group, by category */
   var CFG_FOLDERS = [['Results that doctors search', /^(FOLDER_\d+_(ID|NAME)|XR_REPORT_FOLDER_ID|EXTERNAL_SITES)$/], ['Imaging (PACS)', /^(XR_IMAGE_FOLDER_ID|CT_DICOM_FOLDER_ID|US_MEDIA_FOLDER_ID)$/],
     ['Radiologists\' report folders', /^RAD_(GEN|US|CT)_PARENT_ID$/], ['Documents & QMS', /^(DOC_FOLDER_ID|QMS_FOLDER_ID)$/], ['Referral forms', /^REFERRAL_FOLDER_ID$/], ['Staff Hub', /^(AR_FOLDER_ID|LEAVE_FOLDER_ID|GRV_FOLDER_ID|COMM_FOLDER_ID)$/]];
@@ -6947,6 +6947,7 @@
     if (r.jo) n += (r.jo.toClear || 0) + (r.jo.engOpen || 0);
     if (r.sr) n += r.sr.n || 0;   // 🗓 v114
     if (r.late) n += r.late.n || 0;   // ⏱ v122
+    if (r.memo) n += r.memo.n || 0;   // ✉ v129
     if (r.rec) n += r.rec.n || 0;   // 📒 v117
     if (r.team) n += (r.team.n || 0) + (r.team.accept || 0);   // 🎯 v113
     if (r.duty) (r.duty.items || []).forEach(function (x) { n += x.n || 0; });   // 🗓 v108
@@ -6964,6 +6965,7 @@
   }
   /** v104 categories – which group each task goes in (by the server's key) */
   var TASK_CATS = [
+    ['mm', '✉ Memos to read', []],
     ['tm', '🎯 From the Head of Radiology', ['teamMine']],
     ['ac', '✅ To accept', ['teamAccept']],
     ['rq', '📋 Requests & queues', ['ctr', 'peer', 'late', 'rp', 'ex', 'admin']],
@@ -6975,7 +6977,7 @@
   function taskCat(key) { key = key.replace(/^(srMine|rec)\d+$/, '$1'); for (var i = 0; i < TASK_CATS.length; i++) if (TASK_CATS[i][2].indexOf(key) !== -1) return TASK_CATS[i][0]; return 'rq'; }
   function tasksDraw(r) {
     var box = $('taskBody'); r.items = r.items.filter(function (x) { return x.key !== 'xr' && x.key !== 'crit'; });   // v110: office work only – reading is on the PACS badge, critical findings in the red bar
-    TASKX = r.items.filter(function (x) { return ['xr', 'crit', 'lv', 'grv', 'qms', 'fb'].indexOf(x.key) === -1; }).reduce(function (a, x) { return a + x.n; }, 0); hubBadge();
+    TASKX = r.items.filter(function (x) { return ['xr', 'crit', 'lv', 'grv', 'qms', 'fb'].indexOf(x.key) === -1; }).reduce(function (a, x) { return a + x.n; }, 0) + (r.memos || []).length; hubBadge();
     var qmsOn = hubOk('qms') && !!QMB, line = function (x) {
       var k = r.items.indexOf(x);
       return '<div class="req"><div class="rh"><b>' + x.icon + ' ' + esc(x.title) + '</b><span class="badge" style="position:static">' + x.n + '</span></div>' +
@@ -6986,13 +6988,39 @@
       var its = r.items.filter(function (x) { return taskCat(x.key) === c[0] && !(qmsOn && x.key === 'qms') && x.key !== 'teamMine'; });   // the QMS line is replaced by the QMS tasks themselves
       var qn = c[0] === 'ql' && qmsOn ? (QMB.n || 0) : 0;
       if (c[0] === 'tm') qn = asg.filter(function (x) { return x.status !== 'Done'; }).length;   // v113: worked on right here
+      if (c[0] === 'mm') qn = (r.memos || []).length;
       var n = its.reduce(function (a, x) { return a + x.n; }, 0) + qn;
-      var extra = c[0] === 'ql' && qmsOn ? '<div id="taskQms"></div>' : c[0] === 'tm' && asg.length ? tmMineHtml(asg, r.today) : '';
+      var extra = c[0] === 'ql' && qmsOn ? '<div id="taskQms"></div>' : c[0] === 'tm' && asg.length ? tmMineHtml(asg, r.today) : c[0] === 'mm' ? (r.memos || []).map(memoHtml).join('') : '';
       if (!its.length && !extra) return '';
       return '<details class="tcat" data-cat="' + c[0] + '" open><summary><b>' + c[1] + '</b>' + (n ? ' <span class="badge" style="position:static">' + n + '</span>' : '') + '</summary>' + its.map(line).join('') + extra + '</details>';
     }).join('');
-    box.innerHTML = (r.err ? '<p class="sub err">' + esc(r.err) + '</p>' : '') + (h || '<p class="sub">Nothing waiting for you. 🎉</p>');
+    box.innerHTML = (r.err ? '<p class="sub err">' + esc(r.err) + '</p>' : '') + (h || '<p class="sub">Nothing waiting for you. 🎉</p>') + (MEMB && MEMB.any ? '<div id="memoOld"><button type="button" class="link" onclick="memoOld(this)">✉ Memos I have read</button></div>' : '');
     if ($('taskQms')) tasksQms();
+  }
+  /* ---- ✉ memos sent to this person (v129) ---- */
+  var MEMB = null, MEMOP = {};   // MEMOP: opened on this device since signing in
+  function memoFiles(o) { return (o.files || []).map(function (f) { return '<div class="d">📎 <button type="button" class="link" onclick="memoOpen(\'' + esc(o.id) + '\',\'' + esc(f.id) + '\')">' + esc(f.name) + '</button></div>'; }).join(''); }
+  function memoHead(o) { return '<div class="rh"><b style="white-space:nowrap">' + esc(o.no) + '</b></div><div class="d"><b>' + esc(o.subject) + '</b></div><div class="d">' + (o.from ? 'From ' + esc(o.from) + ' · s' : 'S') + 'ent by ' + esc(o.by) + ', ' + esc(tmWhen(o.at)) + '</div>'; }
+  function memoHtml(o) { return '<div class="req" data-memo="' + esc(o.id) + '">' + memoHead(o) + memoFiles(o) + '<button type="button" class="btn' + (MEMOP[o.id] ? '' : ' alt') + '" style="width:auto" onclick="memoRead(this,\'' + esc(o.id) + '\')">✓ I have read this</button><div class="msg" role="status"></div></div>'; }
+  function memoBox(id) { return [].filter.call(document.querySelectorAll('#taskBody [data-memo]'), function (e) { return e.getAttribute('data-memo') === id; })[0]; }
+  function memoOpen(id, fid) {
+    tmFileOpen('', '', function () { return run('recMemoFile', token, id, fid).then(function (r) { if (r && r.ok) { MEMOP[id] = 1; var x = memoBox(id); if (x) { x.querySelector('.btn').classList.remove('alt'); x.querySelector('.msg').textContent = ''; } } return r; }); });
+  }
+  function memoRead(b, id) {
+    var x = memoBox(id), m = x.querySelector('.msg'), say = function (t, ok) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); };
+    if (!MEMOP[id]) return say('Open the memo first: tap the file name above.');
+    b.disabled = true; say('Saving…', true);
+    run('recMemoRead', token, id).then(function (r) {
+      if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return say(r.msg); } say(r.msg, true);
+      if (TASKS) { TASKS.memos = (TASKS.memos || []).filter(function (o) { return o.id !== id; }); if (MEMB) MEMB.n = TASKS.memos.length; setTimeout(function () { if (TASKS) tasksDraw(TASKS); }, 900); }
+    }).catch(function (e) { b.disabled = false; say('Could not save: ' + ((e && e.message) || e)); });
+  }
+  function memoOld(b) {
+    var x = $('memoOld'); b.disabled = true; b.textContent = 'Loading…';
+    run('recMemoMine', token).then(function (r) {
+      if (r.expired) return expired(); if (!$('memoOld')) return; if (!r.ok) { b.disabled = false; b.textContent = '✉ Memos I have read'; return; }
+      x.innerHTML = '<details class="tcat" open><summary><b>✉ Memos I have read</b></summary>' + (r.items.map(function (o) { return '<div class="req">' + memoHead(o) + memoFiles(o) + '<div class="d">✓ You read it ' + esc(tmWhen(o.read)) + '</div></div>'; }).join('') || '<p class="sub">None yet.</p>') + '</details>';
+    }).catch(function () { b.disabled = false; b.textContent = 'Could not load. Tap to try again.'; });
   }
   /** the QMS tasks, in full, inside My tasks (loads the QMS data once) */
   function tasksQms() {
