@@ -408,6 +408,9 @@
   .wkauto { font-size:14px; } .wkref { font-size:18px; padding:4px 6px; margin:0; }
   .wkcount:empty, .wkcount > .sub:empty { display:none; } .wkcount { margin:0 0 6px; font-size:13px; }
   @media (max-width:820px) { .wkbar { gap:6px; } #wkMod button { padding:6px 9px; font-size:13px; } .wkmh { padding:6px 9px; font-size:13px; } .wkauto { font-size:13px; flex-basis:100%; order:9; } .wkpanel, .wkright > .wkpanel { position:fixed; left:12px; right:12px; top:auto; max-width:none; } .pbt { display:none; } }
+  .sdbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}.sdbar .btn{width:auto;margin:0}.sdbar .hint{margin:0}
+  .sdrow{border-top:1px solid var(--line);padding:8px 0}.sdrow .d{font-size:.86em;opacity:.85}
+  .sdwhy{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.sdwhy button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:20px;background:transparent;color:inherit;font:inherit;cursor:pointer}.sdwhy button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
   .rrov { position:fixed; inset:0; z-index:9500; background:rgba(0,0,0,.5); display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:16px; }
   .rrov.hidden { display:none; }
   .tfbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .tfbar input[type=search] { flex:1 1 220px; margin:0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:15px; background:var(--card); color:var(--ink); box-sizing:border-box; } .tfbar select { width:auto; margin:0; } .tfmine { display:flex; gap:6px; align-items:center; font-size:14px; } .tfmine input { width:auto; margin:0; }
@@ -806,6 +809,7 @@
         <div class="seg upseg hidden" id="upMode"><button type="button" data-v="xr" class="on" onclick="upMode('xr')">🩻 X-ray photos</button><button type="button" data-v="ct" onclick="upMode('ct')">🧠 CT DICOM</button><button type="button" data-v="us" onclick="upMode('us')">🔊 US report</button></div>
         <div id="upXr">
         <div class="xrform">
+          <div class="sdbar"><button type="button" class="btn alt" onclick="sdOpen('XR')">🔎 Check recent exams</button><span class="hint">Before the exam: was it already done?</span></div><div id="sd_XR" class="ctbox hidden"></div>
           <div class="xrg3">
             <div><label>Last name *</label><input type="text" id="xrLast" maxlength="60" autocomplete="off" autocapitalize="characters"></div>
             <div><label>First name *</label><input type="text" id="xrFirst" maxlength="60" autocomplete="off" autocapitalize="characters"></div>
@@ -853,6 +857,7 @@
         </div>
         <div id="upCt" class="hidden">
           <div class="xrform">
+            <div class="sdbar"><button type="button" class="btn alt" onclick="sdOpen('CT')">🔎 Check recent exams</button><span class="hint">Before the exam: was it already done?</span></div><div id="sd_CT" class="ctbox hidden"></div>
             <div class="xrcam">
               <label class="btn xrcambtn">📁 Choose CT folder<input type="file" id="ctDir" webkitdirectory directory multiple class="hidden" onchange="ctdPick(this.files); this.value=''"></label>
               <label class="btn alt xrcambtn">📄 Choose files / .zip<input type="file" id="ctFiles" multiple class="hidden" onchange="ctdPick(this.files); this.value=''"></label>
@@ -905,6 +910,7 @@
         </div>
         <div id="upUsHome"><div id="upUs" class="hidden">
           <div class="xrform">
+            <div class="sdbar"><button type="button" class="btn alt" onclick="sdOpen('US')">🔎 Check recent exams</button><span class="hint">Before the exam: was it already done?</span></div><div id="sd_US" class="ctbox hidden"></div>
             <p class="sub" style="margin:0 0 6px">Fill this in after the scan: a report draft with the patient details goes straight to the radiologist’s 🗂 Worklist. Type your findings below and they go into the report; leave them empty and the normal template for the exam is used.</p>
             <div class="xrg3">
               <div><label>Last name *</label><input type="text" id="usLast" maxlength="60" autocomplete="off" autocapitalize="characters"></div>
@@ -1056,6 +1062,7 @@
   </div>
 </div>
 <div id="popv" class="hidden"><div class="poptop" id="popHead"></div><div class="popbody" id="popBody"></div></div>
+<div id="sdOv" class="rrov hidden" role="dialog" aria-modal="true" aria-label="Same exam already done"><div class="rrcard" id="sdCard"></div></div>
 <div id="hkOv" class="rrov hidden" role="dialog" aria-modal="true" aria-label="Hotkeys" onclick="if (event.target === this) hkClose()"><div class="rrcard" id="hkCard"></div></div>
 <div id="xrToast" class="xrtoast"></div>
 <!-- photo crop / rotate (tech) -->
@@ -1493,7 +1500,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 125;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 126;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -1824,7 +1831,64 @@
   function xrSex(v) { Array.prototype.forEach.call(document.querySelectorAll('#xrSexBar button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); $('xrSexBar').setAttribute('data-v', v); xrFormSave(); }
 
   var XR_PENDING = null;   // a study created but whose images did not all upload
-  function xrSend() {
+  /* ---- 🔎 same exam already done? (v126). Runs only on a tap: the button, or Upload ---- */
+  var SD = {}, SDM = { XR: 'X-ray', CT: 'CT', US: 'Ultrasound' }, SDF = { XR: 'xr', CT: 'ct', US: 'us' };
+  var SDS = { unfinished: ['Upload not finished', 'xrUploading'], repeat: ['Repeat requested', 'xrReading'], info: ['Waiting for history', 'xrReading'], final: ['Final report', 'xrFinal'], waiting: ['Not yet final', 'xrReading'] };
+  function sdLine(x) {
+    var s = SDS[x.state] || SDS.waiting; return '<div class="sdrow"><b>' + (new RegExp('\\b' + SDM[x.mod] + '\\b', 'i').test(x.exam) ? '' : esc(SDM[x.mod]) + ': ') + esc(x.exam) + (x.side ? ' · ' + esc({ R: 'Right', L: 'Left', B: 'Both' }[x.side] || x.side) : '') + '</b> <span class="pill ' + s[1] + '">' + s[0] + '</span>' +
+      '<div class="d">' + (x.today ? 'Today, ' + esc(x.when.split(', ')[1]) : esc(x.when)) + (x.loc ? ' · ' + esc(x.loc) : '') + (x.tech ? ' · by ' + esc(x.tech) : '') + '</div><div class="d">' + esc(x.name) + (x.p.dob ? ' · born ' + esc(x.p.dob) : '') + (x.p.hospNo ? ' · no. ' + esc(x.p.hospNo) : '') + (x.match === 'maybe' ? ' · <b>possible match, check the patient</b>' : '') + '</div>';
+  }
+  function sdOpen(m) {
+    var el = $('sd_' + m), f = SDF[m]; if (!el.classList.contains('hidden')) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    el.innerHTML = '<b>🔎 Check recent exams</b><div class="hint">Hospital number, or last and first name. Shows exams already uploaded to the portal, not one still at the machine.</div><div class="xrg3"><div><label for="sdH' + m + '">Hospital no.</label><input type="text" id="sdH' + m + '" maxlength="40" autocomplete="off"></div><div><label for="sdL' + m + '">Last name</label><input type="text" id="sdL' + m + '" maxlength="60" autocomplete="off" autocapitalize="characters"></div><div><label for="sdN' + m + '">First name</label><input type="text" id="sdN' + m + '" maxlength="60" autocomplete="off" autocapitalize="characters"></div></div><div class="row2" style="margin-top:8px"><button type="button" class="btn" style="width:auto" id="sdB' + m + '" onclick="sdSearch(\'' + m + '\')">Check</button><button type="button" class="link" onclick="sdOpen(\'' + m + '\')">Close</button></div><div id="sdR' + m + '" role="status"></div>';
+    el.classList.remove('hidden'); $('sdH' + m).value = $(f + 'Hosp').value; $('sdL' + m).value = $(f + 'Last').value; $('sdN' + m).value = $(f + 'First').value;
+    ['sdH', 'sdL', 'sdN'].forEach(function (k) { $(k + m).onkeydown = function (e) { if (e.key === 'Enter') sdSearch(m); }; }); $('sdH' + m).focus();
+  }
+  function sdSearch(m) {
+    var out = $('sdR' + m), b = $('sdB' + m), q = { mod: m, hospNo: $('sdH' + m).value.trim(), last: $('sdL' + m).value.trim(), first: $('sdN' + m).value.trim() };
+    if (!q.hospNo && !(q.last && q.first)) { out.innerHTML = '<p class="sub err">Enter the hospital number, or the last and first name.</p>'; return; }
+    b.disabled = true; out.innerHTML = '<p class="sub">Checking…</p>';
+    run('sameDay', token, q).then(function (r) {
+      b.disabled = false; if (r.expired) return expired(); if (!r.ok) { out.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
+      if (r.off) { out.innerHTML = '<p class="sub">This check is switched off in Settings (SAMEDAY_CHECK).</p>'; return; } SD[m] = r.items;
+      out.innerHTML = r.items.length ? '<p class="sub" style="margin:8px 0 4px"><b>' + r.items.length + ' exam' + (r.items.length === 1 ? '' : 's') + ' in the last ' + r.hours + ' hours</b></p>' + r.items.map(function (x, i) { return sdLine(x) + '<button type="button" class="link" onclick="sdUse(\'' + m + '\',' + i + ')">＋ Use these patient details</button></div>'; }).join('') : '<p class="msg ok">No exam uploaded for this patient in the last ' + r.hours + ' hours.</p>';
+    }).catch(function (e) { b.disabled = false; out.innerHTML = '<p class="sub err">Could not check: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function sdUse(m, i) {
+    var p = SD[m][i].p, f = SDF[m], typed = $(f + 'Last').value.trim(); if (typed && typed.toUpperCase() !== p.last.toUpperCase() && !confirm('The form already has ' + typed + '. Replace the patient details with ' + p.last + ', ' + p.first + '?')) return;
+    [['Last', 'last'], ['First', 'first'], ['Mid', 'middle'], ['Dob', 'dob'], ['Hosp', 'hospNo'], ['Addr', 'address']].forEach(function (k) { $(f + k[0]).value = p[k[1]] || ''; });
+    var c = String(p.civil || '').toUpperCase().slice(0, 2), o = [].filter.call($(f + 'Civil').options, function (x) { return c && x.value && x.value.toUpperCase().slice(0, c === 'S' || c === 'M' || c === 'W' ? 1 : 2) === c; })[0]; $(f + 'Civil').value = o ? o.value : '';
+    $(f + 'Age').value = p.dob ? '' : p.age || ''; $(f + 'Age').disabled = !!p.dob; (m === 'XR' ? xrSex : m === 'CT' ? ctdSex : function (v) { usSeg('usSexBar', v); })(p.sex || '');
+    if (m === 'XR') xrFormSave(); if (m === 'CT') ctdFormSave(); sdOpen(m); $(f + 'Last').scrollIntoView({ block: 'center' }); xrToast('✓ Patient details filled in. Check them.');
+  }
+  /** Before an upload. exams: [{exam, side}]. → {go, again: [{i, reason, note, ref, exam, at}]}. A failed check never stops the upload. */
+  function sdCheck(m, f, exams) {
+    if (!(f.hospNo || '').trim() && !((f.last || '').trim() && (f.first || '').trim())) return Promise.resolve({ go: true });
+    var late = new Promise(function (res) { setTimeout(function () { res(null); }, 12000); });
+    return Promise.race([run('sameDay', token, { mod: m, last: f.last, first: f.first, dob: f.dob, hospNo: f.hospNo, exams: exams }), late]).catch(function () { return null; }).then(function (r) {
+      if (!r || !r.ok || !r.hits || !r.hits.length) return { go: true }; return sdAsk(r, exams);
+    });
+  }
+  function sdAsk(r, exams) {
+    return new Promise(function (res) {
+      var real = r.hits.filter(function (x) { return x.state !== 'unfinished'; }), rep = real.some(function (x) { return x.state === 'repeat'; }), sure = r.hits.some(function (x) { return x.match === 'sure'; }), pick = '';
+      $('sdCard').innerHTML = '<h3 style="margin:0 0 4px">⚠ ' + (!real.length ? 'An upload of this exam was started but not finished' : sure ? 'This exam was already done' : 'This exam may already be done') + '</h3><p class="sub" style="margin:0 0 6px">In the last ' + r.hours + ' hours:</p>' + r.hits.map(function (x) { return sdLine(x) + '</div>'; }).join('') +
+        (rep ? '<p class="msg err">The radiologist asked for a repeat of this study. Cancel, then add the repeat images from the list below the form, so they go to the same study.</p>' : '') +
+        (real.length ? '<p style="margin:10px 0 4px"><b>Why again?</b></p><div class="sdwhy" role="group" aria-label="Reason">' + r.reasons.map(function (x) { return '<button type="button" aria-pressed="false" data-sdr="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div><input type="text" id="sdNote" maxlength="200" aria-label="Details" placeholder="Details (optional), e.g. after chest tube">' : '') +
+        '<div class="row2" style="margin-top:10px"><button type="button" class="btn alt" id="sdNo">Cancel, do not upload</button><button type="button" class="btn" id="sdYes">Upload again</button></div><div class="msg" id="sdMsg"></div>';
+      $('sdOv').classList.remove('hidden'); $('sdNo').focus();
+      var end = function (v) { $('sdOv').classList.add('hidden'); $('sdCard').innerHTML = ''; document.removeEventListener('keydown', key, true); res(v); }, key = function (e) { if (e.key === 'Escape') { e.stopPropagation(); end({ go: false }); } };
+      document.addEventListener('keydown', key, true);
+      [].forEach.call($('sdCard').querySelectorAll('[data-sdr]'), function (b) { b.onclick = function () { pick = b.getAttribute('data-sdr'); [].forEach.call($('sdCard').querySelectorAll('[data-sdr]'), function (z) { z.classList.toggle('on', z === b); z.setAttribute('aria-pressed', z === b); }); setMsg('sdMsg', ''); }; });
+      $('sdNo').onclick = function () { end({ go: false }); };
+      $('sdYes').onclick = function () {
+        var note = $('sdNote') ? $('sdNote').value.trim() : ''; if (real.length && !pick) return setMsg('sdMsg', 'Choose a reason.'); if (pick === 'Other' && note.length < 3) { $('sdNote').focus(); return setMsg('sdMsg', 'Write the reason.'); }
+        end({ go: true, again: exams.map(function (e, i) { var h = real.filter(function (x) { return x.hit.indexOf(i) !== -1; })[0]; return h ? { i: i, reason: pick, note: note, ref: h.ref, exam: h.exam, at: h.at } : null; }).filter(Boolean) });
+      };
+    });
+  }
+
+  function xrSend(sd) {
     if (XR_BUSY) return;
     var b = $('xrBtn');
     setMsg('xrMsg', '');
@@ -1847,6 +1911,11 @@
       priority: $('xrPriBar').getAttribute('data-v') || 'Routine', physician: $('xrPhys').value, clinical: $('xrClin').value, techNote: $('xrTechNote').value, assignTo: $('xrAssign').value, side: $('xrLat').value };
     var addTo = !XR_PENDING && XR_ADDTO ? XR_ADDTO : null;
     if (!addTo && !XR_PENDING) { var rl = rrLogRead('xrRep'); if (rl.err) { $('xrRepHost').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('xrMsg', rl.err); } if (rl.list.length) d.reps = rl.list; }
+    if (!addTo && !XR_PENDING && !sd) {   // v126: the same exam already done?
+      XR_BUSY = true; b.disabled = true; b.textContent = 'Checking recent exams…';
+      return sdCheck('XR', d, groups.map(function (g) { return { exam: g.exam, side: g.side }; })).then(function (z) { XR_BUSY = false; b.disabled = false; b.textContent = 'Upload & send to radiologist'; if (z.go) xrSend(z); else setMsg('xrMsg', 'Not uploaded. The form and the photos are still here.'); });
+    }
+    if (sd && sd.again && sd.again.length) d.again = sd.again;
     if (addTo && addTo.repeat) addTo.exp = $('xrAddN') ? Number($('xrAddN').value) || 1 : 0;
     XR_BUSY = true; b.disabled = true; b.textContent = 'Saving patient…';
     d.cv = PACS_VER;
@@ -4780,7 +4849,13 @@
     if (!f.assignTo && !(XR_META.ct && XR_META.ct.onDuty)) return setMsg('ctMsg', 'Nobody is on duty for CT – choose the radiologist.');
     var rl = rrLogRead('ctRep'); if (rl.err) { $('ctRepHost').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('ctMsg', rl.err); }
     if (rl.list.length) f.reps = rl.list;
-    ctdStartUpload(f, files, CTD.job && CTD.job.uploadId, null);
+    if (CTD.job && CTD.job.uploadId) return ctdStartUpload(f, files, CTD.job.uploadId, null);   // continuing the same upload
+    ctdSdCheck(f, function () { ctdStartUpload(f, files, null, null); });
+  }
+  /** v126: the same CT already done? then() runs when there is none, or the tech gave a reason. */
+  function ctdSdCheck(f, then) {
+    CTD.busy = true; ctdButtons(); setMsg('ctMsg', 'Checking recent exams…', true);
+    sdCheck('CT', f, [{ exam: f.exam }].concat((f.extras || []).map(function (x) { return { exam: x.exam }; }))).then(function (z) { CTD.busy = false; ctdButtons(); if (!z.go) return setMsg('ctMsg', 'Not uploaded' + (CTD.studies ? ' (' + (f.last || '').toUpperCase() + '). Untick that study to send the others.' : '. The form and the files are still here.')); f.again = z.again || []; then(); });
   }
   function ctdMultiGo() {
     CTD.studies[CTD.si].form = ctdForm(); ctdMultiSave();
@@ -4793,7 +4868,8 @@
       if (miss) { ctdStudyPick(todo[k]); return setMsg('ctMsg', 'Study ' + (todo[k] + 1) + ' (' + (x.form.last || '?') + '): enter the ' + miss + '.'); }
     }
     CTD.multiLog = CTD.multiLog || [];
-    ctdMultiNext();
+    var q = todo.filter(function (n) { return !CTD.studies[n].uploadId; });   // v126: every new study is checked before the first one is sent
+    (function next() { if (!q.length) return ctdMultiNext(); var st = CTD.studies[q.shift()]; ctdSdCheck(st.form, function () { st.again = st.form.again; next(); }); })();
   }
   function ctdMultiNext() {
     var i = -1; CTD.studies.some(function (x, k) { if (x.role !== 'prior' && x.on && !x.done) { i = k; return true; } return false; });
@@ -4810,7 +4886,7 @@
     CTD.si = i; CTD.multiLoading = true; ctdFormSet(s.form); CTD.multiLoading = false; ctdMultiDraw();
     CTD.busy = true; ctdButtons(); setMsg('ctMsg', 'Preparing study ' + (i + 1) + ' of ' + CTD.studies.length + '…', true);
     var cmpTxt = ctdCmpFor(i);
-    ctdStudyFiles(s, i).then(function (files) { CTD.busy = false; ctdStartUpload(Object.assign({}, s.form, { comparison: cmpTxt }), files, s.uploadId, s); })
+    ctdStudyFiles(s, i).then(function (files) { CTD.busy = false; ctdStartUpload(Object.assign({}, s.form, { comparison: cmpTxt, again: s.again || [] }), files, s.uploadId, s); })
       .catch(function (e) { CTD.busy = false; ctdButtons(); setMsg('ctMsg', 'Study ' + (i + 1) + ': ' + ((e && e.message) || e)); });
   }
   function ctdStartUpload(f, files, uploadId, study) {
@@ -5731,7 +5807,7 @@
       hospNo: $('usHosp').value, civil: $('usCivil').value, location: $('usLoc').value, address: $('usAddr').value, exam: $('usExam').value, physician: $('usPhys').value,
       indication: $('usInd').value, priority: $('usPriBar').getAttribute('data-v') || 'Routine', assignTo: $('usAssign').value };
   }
-  function usGo() {
+  function usGo(sd) {
     var f = usForm(), b = $('usBtn'); f.techFindings = $('usmNotes').value; f.techNote = $('usTechNote') ? $('usTechNote').value : '';
     if (!f.last || !f.first) return setMsg('usMsg', 'Enter the patient’s last and first name.');
     if (!f.dob && !f.hospNo) return setMsg('usMsg', 'Two identifiers are required: enter the date of birth or the hospital number.');
@@ -5740,6 +5816,11 @@
     if (!f.indication) return setMsg('usMsg', 'Enter the indication – it goes on the report.');
     if (!f.assignTo && !(XR_META.us && XR_META.us.onDuty)) return setMsg('usMsg', 'Nobody is on duty for ultrasound – choose the radiologist.');
     { var me = usmCheck(); if (me) return setMsg('usMsg', me); }
+    if (!sd) {   // v126: the same exam already done?
+      b.disabled = true; b.textContent = 'Checking recent exams…'; setMsg('usMsg', '');
+      return sdCheck('US', f, [{ exam: f.exam }]).then(function (z) { b.disabled = false; b.textContent = 'Make the report draft'; if (z.go) usGo(z); else setMsg('usMsg', 'No draft was made. The form is still here.'); });
+    }
+    if (sd.again && sd.again.length) f.again = sd.again;
     b.disabled = true; b.textContent = 'Making the draft…'; setMsg('usMsg', '');
     run('usdCreate', token, f).then(function (r) {
       b.disabled = false; b.textContent = 'Make the report draft';
