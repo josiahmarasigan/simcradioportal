@@ -1347,7 +1347,7 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 128;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 126;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
@@ -5894,7 +5894,7 @@
   var CFGE = { items: null };
   var CFG_GROUPS = [['App & login', /^(APP_|SUBTITLE|RESULTS_|SEARCH_|LOGO|ACCENT|DOCTOR_|SUPPORT|REGISTRATION|AUTO_APPROVE|MAINTENANCE|MIN_PASSWORD|SESSION_|BLOCK_IN_APP|EMAIL_|RESET_)/],
     ['Results folders & display', /^(FOLDER_|CACHE_|MAX_|FAST_DRIVE|RAD_FOLDERS)/], ['X-ray PACS & OPD limit', /^(PACS_|XR_|OPD_)/], ['TAT targets', /^TAT_/],
-    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Memos & letters', /^COMM_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Roles & access', /^ACCESS_/], ['Reporting rules', /^(REPORT_FINDINGS|CLARIFY_)/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
+    ['Ultrasound', /^US_/], ['CT', /^CT_/], ['Peer review', /^PEER_/], ['Communications', /^COMM_/], ['Reprints', /^REPRINT_/], ['Accomplishment reports', /^AR_/], ['Critical findings', /^CRITICAL_/], ['Radiologist email summary', /^RAD_DIGEST_/], ['Grievances', /^GRV_/], ['Roles & access', /^ACCESS_/], ['Reporting rules', /^(REPORT_FINDINGS|CLARIFY_)/], ['Leaves', /^LEAVE_/], ['Scheduling', /^(SCHEDULE|SCAN_)/], ['Button labels', /^TAB_/]];
   /* v93: every Drive folder in one group, by category */
   var CFG_FOLDERS = [['Results that doctors search', /^(FOLDER_\d+_(ID|NAME)|XR_REPORT_FOLDER_ID|EXTERNAL_SITES)$/], ['Imaging (PACS)', /^(XR_IMAGE_FOLDER_ID|CT_DICOM_FOLDER_ID|US_MEDIA_FOLDER_ID)$/],
     ['Radiologists\' report folders', /^RAD_(GEN|US|CT)_PARENT_ID$/], ['Documents & QMS', /^(DOC_FOLDER_ID|QMS_FOLDER_ID)$/], ['Referral forms', /^REFERRAL_FOLDER_ID$/], ['Staff Hub', /^(AR_FOLDER_ID|LEAVE_FOLDER_ID|GRV_FOLDER_ID|COMM_FOLDER_ID)$/]];
