@@ -450,6 +450,7 @@
   .acct td.saved { outline:2px solid var(--ok); outline-offset:-2px; transition:outline-color 1s; }
   .accst { display:inline-block; padding:1px 7px; border-radius:99px; font-size:11px; font-weight:700; }
   .cmfile { margin:8px 0; } .cmfile .btn { margin:0; } .cmfile .d { overflow-wrap:anywhere; margin-top:3px; }
+  .acct td.nm .accact { font-size:12px; padding:4px 6px 4px 0; } .accact.err { color:var(--err); }
   .accst.Approved { background:rgba(21,128,61,.12); color:var(--ok); } .accst.Pending { background:rgba(245,158,11,.15); color:#b45309; } .accst.Disabled { background:rgba(185,28,28,.1); color:var(--err); }
   .acclog { margin:12px 0 0; }
   .acclog table { width:100%; border-collapse:collapse; font-size:13px; }
@@ -597,6 +598,7 @@
       <label>Full name</label><input type="text" id="rName" autocomplete="name">
       <label>Email</label><input type="email" id="rEmail" autocomplete="email">
       <label>Password (min. <span class="mp">8</span> characters)</label><input type="password" id="rPass" autocomplete="new-password">
+      <div id="rSiteW" class="hidden"><label for="rSite">Which hospital?</label><select id="rSite"></select></div>
       <button class="btn" id="rBtn" onclick="doRegister()">Request access</button>
       <div id="regStep" class="hidden">
         <label>6-digit code from your email</label><input type="text" id="rCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')doRegVerify()">
@@ -625,7 +627,7 @@
   <div id="app" class="hidden">
     <div class="top">
       <div><h1 id="resTitle">Patient Results</h1><div class="sub" id="who" style="margin:0;display:inline"></div><span class="sub pver" style="margin:0"></span></div>
-      <div><span class="fsz" role="group" aria-label="Text size"><button type="button" data-fs="s" onclick="fsSet('s')" title="Small text">A</button><button type="button" data-fs="m" onclick="fsSet('m')" title="Medium text">A</button><button type="button" data-fs="l" onclick="fsSet('l')" title="Large text">A</button></span><a class="link manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" style="text-decoration:none" title="How to use the portal – opens the user manual">📖 Manual</a><button class="link" onclick="layoutReset()" title="Put the panels back in their original order and size">↺ Reset layout</button><button class="link" onclick="togglePw()">Change password</button><button class="link" onclick="doLogout()">Log out</button></div>
+      <div><span class="fsz" role="group" aria-label="Text size"><button type="button" data-fs="s" onclick="fsSet('s')" title="Small text">A</button><button type="button" data-fs="m" onclick="fsSet('m')" title="Medium text">A</button><button type="button" data-fs="l" onclick="fsSet('l')" title="Large text">A</button></span><a class="link manLink" href="https://drive.google.com/drive/folders/196o-rri89xl9V4fGRc0fqXIdpqcoVz1R" target="_blank" rel="noopener" style="text-decoration:none" title="How to use the portal – opens the user manual">📖 Manual</a><button class="link" onclick="layoutReset()" title="Put the panels back in their original order and size">↺ Reset layout</button><button class="link" onclick="togglePw()">My account</button><button class="link" onclick="doLogout()">Log out</button></div>
     </div>
     <div id="pwPanel" class="card panel hidden">
       <b>Change password</b>
@@ -633,6 +635,7 @@
       <label>New password (min. <span class="mp">8</span> characters)</label><input type="password" id="cNew" autocomplete="new-password">
       <button class="btn" id="cBtn" onclick="doChange()">Update password</button>
       <div id="pwMsg" class="msg"></div>
+      <button type="button" class="link err" style="color:var(--err)" onclick="meDelAsk(this)">🗑 Delete my account</button><div id="meDel"></div>
     </div>
     <div id="prNotice" class="prn hidden"></div>
     <div id="critBar" class="critbar hidden" role="alert"></div>
@@ -1348,7 +1351,7 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 130;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 132;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
@@ -1464,6 +1467,7 @@
     var sp = $('support'); sp.textContent = c.support || ''; sp.classList.toggle('hidden', !c.support);
     if (c.manualUrl !== undefined) Array.prototype.forEach.call(document.querySelectorAll('.manLink'), function (a) { if (/^https:\/\//.test(c.manualUrl)) a.href = c.manualUrl; a.classList.toggle('hidden', !c.manualUrl); });
     $('tabReg').classList.toggle('hidden', !c.registrationOpen);
+    { var rs = c.regSites || [], rv = $('rSite').value; $('rSiteW').classList.toggle('hidden', !rs.length); $('rSite').innerHTML = '<option value="">Choose…</option>' + rs.map(function (x) { return '<option value="' + esc(x.code) + '">' + esc(x.name) + '</option>'; }).join(''); $('rSite').value = rv; }   // v132
     Array.prototype.forEach.call(document.querySelectorAll('.mp'), function (e) { e.textContent = c.minPw; });
     if (c.showMax) SHOW_MAX = c.showMax;
   }
@@ -1534,8 +1538,8 @@
   }
 
   function doRegister() {
-    var b = $('rBtn'); b.disabled = true; msg('');
-    run('register', $('rName').value, $('rEmail').value, $('rPass').value).then(function (r) {
+    var b = $('rBtn'); if (!$('rSiteW').classList.contains('hidden') && !$('rSite').value) return msg('Choose your hospital.'); b.disabled = true; msg('');
+    run('register', $('rName').value, $('rEmail').value, $('rPass').value, $('rSite').value).then(function (r) {
       b.disabled = false; msg(r.msg, r.ok);
       if (r.ok && r.otp) { REG_EMAIL = $('rEmail').value; $('regStep').classList.remove('hidden'); $('rCode').value = ''; $('rCode').focus(); b.textContent = 'Send a new code'; return; }
       if (r.ok) regDone();
@@ -1554,9 +1558,9 @@
     $('regStep').classList.add('hidden'); $('rBtn').textContent = 'Request access'; REG_EMAIL = '';
   }
 
-  function doLogout() {
+  function doLogout(note) {
     try { indexedDB.deleteDatabase('simc_pacs_img'); } catch (e) {}   // v95: images kept on this device by the PACS
-    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; FBB = null; FBH = null; QMB = null; QMM = null; warmReset(); showAuth(); });
+    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; FBB = null; FBH = null; QMB = null; QMM = null; warmReset(); showAuth(); if (typeof note === 'string') msg(note, true); });
   }
 
   function doRequestReset() {
@@ -1577,7 +1581,22 @@
     }).catch(function () { b.disabled = false; msg('Something went wrong. Please try again.'); });
   }
 
-  function togglePw() { $('pwPanel').classList.toggle('hidden'); $('pwMsg').textContent = ''; }
+  function togglePw() { $('pwPanel').classList.toggle('hidden'); $('pwMsg').textContent = ''; $('meDel').innerHTML = ''; }
+  /* v132: delete my own account */
+  function meDelAsk(b) {
+    var B = $('meDel'); b.disabled = true; B.innerHTML = '<p class="sub">Checking what is still open…</p>';
+    run('accDeleteMe', token).then(function (r) {
+      b.disabled = false; if (r.expired) return expired(); if (!r.ok) { B.innerHTML = '<p class="msg err">' + esc(r.msg) + '</p>'; return; }
+      B.innerHTML = '<div class="req"><b>🗑 Delete my account?</b><div class="d">' + esc(r.email) + '</div>' + (r.open.length ? '<p class="err" style="margin:8px 0"><b>⚠ Still open:</b> ' + r.open.map(esc).join('; ') + '. Tell the Head of Radiology.</p>' : '') +
+        '<p class="sub">You are logged out everywhere, and your login and roles are removed. Your reports, logs, leaves and certificates stay, because they are hospital records. This cannot be undone.</p>' +
+        '<label for="meDelPw">Your password</label><input type="password" id="meDelPw" autocomplete="current-password"><div class="dctl"><button type="button" class="btn" style="width:auto;background:var(--err);border-color:var(--err)" onclick="meDelGo(this)">🗑 Delete my account</button><button type="button" class="btn alt" style="width:auto" onclick="$(\'meDel\').innerHTML=\'\'">Cancel</button></div><div class="msg" id="meDelMsg" role="status"></div></div>';
+    }).catch(function (e) { b.disabled = false; B.innerHTML = '<p class="msg err">Could not check: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  function meDelGo(b) {
+    var p = $('meDelPw').value; if (!p) return setMsg('meDelMsg', 'Type your password.'); if (!confirm('Delete your account now? This cannot be undone.')) return;
+    b.disabled = true; setMsg('meDelMsg', 'Deleting…', true);
+    run('accDeleteMe', token, p).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return setMsg('meDelMsg', r.msg); } $('meDel').innerHTML = ''; $('pwPanel').classList.add('hidden'); doLogout(r.msg); }).catch(function (e) { b.disabled = false; setMsg('meDelMsg', 'Not confirmed: ' + ((e && e.message) || e)); });
+  }
 
   function doChange() {
     var b = $('cBtn'), m = $('pwMsg'); b.disabled = true; m.textContent = '';
@@ -3948,7 +3967,7 @@
     } catch (e) { return []; }
   }
   function hubWaitMsg(text) { var w = $('hubWait'); w.textContent = text || ''; w.classList.toggle('hidden', !text); }
-  function warmReset() { preClear(); RECB = null; MEMB = null; MEMOP = {}; if (window.REC) REC.reset(); ['rcNav', 'rcBody', 'rcMsg'].forEach(function (id) { $(id).innerHTML = ''; }); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; MXB = null; $('mxBody').innerHTML = ''; $('stMxr').classList.add('hidden'); TMB = null; TMH = null; TMN = null; SRM = null; SRB = null; SRI = {}; SRQ = null; SRV = ''; SRL = { month: '', mine: false }; $('srBody').innerHTML = ''; $('srNav').innerHTML = ''; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
+  function warmReset() { preClear(); DSKIP = []; RECB = null; MEMB = null; MEMOP = {}; if (window.REC) REC.reset(); ['rcNav', 'rcBody', 'rcMsg'].forEach(function (id) { $(id).innerHTML = ''; }); HUB_RDY = ''; hubWaitMsg(''); TASKS = null; MXB = null; $('mxBody').innerHTML = ''; $('stMxr').classList.add('hidden'); TMB = null; TMH = null; TMN = null; SRM = null; SRB = null; SRI = {}; SRQ = null; SRV = ''; SRL = { month: '', mine: false }; $('srBody').innerHTML = ''; $('srNav').innerHTML = ''; TMO = {}; TMF = { st: '', sec: '', type: '', q: '' }; ['tmTop', 'tmBody', 'tmSee', 'tmFormBox', 'tmMsg', 'taskBody'].forEach(function (id) { $(id).innerHTML = ''; }); LVM = null; LVV = ''; GRM = null; GRV = ''; AR.list = null; AR.who = ''; AR.ed = null; AR.dirty = false; $('arEd').innerHTML = ''; DASH = { data: null, at: 0, key: '' }; RRS.data = null; ST.ov = null; ST.v = 'ov'; STATS = null; SPD_AT = 0; }   // the next person on this device starts clean
   function tabsInit() {
     TAB = '';
     tabsRefresh();
@@ -4175,7 +4194,7 @@
   function qmFigLine(f) {
     var L = {}; (QMF.sources || []).forEach(function (s) { L[s[0]] = s[1]; });
     var keys = Object.keys(f || {}).filter(function (k) { return f[k] && f[k].value !== null && f[k].value !== undefined; });
-    return keys.length ? '<div class="qmfig"><b>From the portal for ' + esc(QMF.label) + ':</b> ' + keys.map(function (k) { return esc(L[k] || k) + ' = <b>' + esc(f[k].value) + (f[k].unit || '') + '</b>' + (f[k].n !== undefined ? ' (n=' + f[k].n + ')' : ''); }).join(' · ') + '</div>' : '';
+    return keys.length ? '<div class="qmfig"><b>From the portal for ' + esc(QMF.label) + ':</b> ' + keys.map(function (k) { return esc(L[k] || k) + ' = <b>' + esc(f[k].value) + (f[k].unit || '') + '</b>' + (f[k].n !== undefined ? ' (n=' + f[k].n + (f[k].unread ? ', ' + f[k].unread + ' still unread' : '') + ')' : ''); }).join(' · ') + '</div>' : '';
   }
   function qmF01Draw() {
     QMCUR = QMF.sub;
@@ -5044,7 +5063,7 @@
       '<select id="accF" onchange="ACCF.f=this.value;accRows()">' + opts + '</select>' +
       '<button type="button" class="btn alt" onclick="accHist(\'\')">🕘 Change history</button><button type="button" class="btn alt" onclick="ACC=null;accOpen(true)">↻ Refresh</button></div>';
     if (pend.length) h += '<div class="accpend"><h3>New accounts waiting for approval (' + pend.length + ')</h3>' + pend.map(function (u) {
-      return '<div class="row"><div class="who"><b>' + esc(u.name || u.email) + '</b><br><small>' + esc(u.email) + (u.registered ? ' · signed up ' + esc(u.registered) : '') + '</small></div>' +
+      return '<div class="row"><div class="who"><b>' + esc(u.name || u.email) + '</b><br><small>' + esc(u.email) + (u.registered ? ' · signed up ' + esc(u.registered) : '') + (r.sites && r.sites.length ? ' · <b>' + esc(u.site || 'SIMC') + '</b>' : '') + '</small></div>' +
         '<button type="button" class="btn" onclick="accSetVal(\'' + esc(u.email) + '\',\'status\',\'Approved\',this)">✓ Approve</button>' +
         '<button type="button" class="btn alt" onclick="if(confirm(\'Decline this account? It will be disabled.\'))accSetVal(\'' + esc(u.email) + '\',\'status\',\'Disabled\',this)">✕ Decline</button></div>';
     }).join('') + '</div>';
@@ -5069,6 +5088,7 @@
       r.sites.map(function (x) { return '<option' + (x === u.site ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></td>' : '';
     return '<tr data-em="' + e + '" class="' + (u.status === 'Approved' ? '' : 'off') + '"><td class="nm"><b>' + esc(u.name || '(no name)') + (isMe ? ' (you)' : '') + '</b><small>' + e + '</small> ' +
       '<span class="accst ' + esc(u.status) + '">' + esc(u.status) + '</span><button type="button" class="hist" title="Change history for this account" onclick="accHist(\'' + e + '\')">🕘</button>' +
+      '<br>' + (lockAdm ? '' : '<button type="button" class="link accact" onclick="accEdit(\'' + e + '\')">✏️ Edit name</button>') + (me.admin && !isMe ? ' <button type="button" class="link accact err" onclick="accDel(\'' + e + '\')">🗑 Delete</button>' : '') +
       (u.last ? '<br><small>Last login ' + esc(u.last) + '</small>' : '') + '</td><td class="st">' + st + '</td><td>' + sec + '</td>' + site +
       r.fields.map(function (f) {
         var dis = (f.adminOnly && !me.admin) || (f.k === 'admin' && isMe && u.roles.admin);
@@ -5098,6 +5118,34 @@
       if (field === 'status') { ACCLOG = null; accDraw(); return; }   // the pending list and the row style change
       var tr = el.closest('tr'); if (tr) { tr.outerHTML = accRowHtml(r.user); var nt = document.querySelector('#accRows tr[data-em="' + em.replace(/"/g, '') + '"] [data-f="' + field + '"]'); if (nt) { var c = nt.closest('td'); c.classList.add('saved'); setTimeout(function () { c.classList.remove('saved'); }, 1200); } }
     }).catch(function (e) { cell.classList.remove('saving'); el.disabled = false; alert('Not saved: ' + ((e && e.message) || e)); if (el.type === 'checkbox') el.checked = !!old; else if (el.tagName === 'SELECT') el.value = old; });
+  }
+  /* ---- v131: edit the name, delete an account ---- */
+  function accBox(h) { var b = $('accLog'); b.innerHTML = '<div class="req">' + h + '<div class="msg" id="accMsg" role="status"></div></div>'; b.scrollIntoView({ block: 'center' }); return b; }
+  function accSay(t, ok) { var m = $('accMsg'); if (m) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); } }
+  function accDone(t) { accDraw(); accBox('<b>✓ ' + esc(t) + '</b>'); }
+  var ACLOSE = '<button type="button" class="btn alt" style="width:auto" onclick="$(\'accLog\').innerHTML=\'\'">Cancel</button>';
+  function accEdit(em) {
+    var u = accUser(em); if (!u) return;
+    accBox('<b>✏️ Edit name</b><div class="d">' + esc(em) + '</div><label for="accNm">Full name</label><input type="text" id="accNm" maxlength="100"><p class="sub">Finished reports and old logs keep the name they were made with. The email cannot be changed: all of this person\'s records are filed under it.</p><div class="dctl"><button type="button" class="btn" style="width:auto" id="accGo">Save</button>' + ACLOSE + '</div>');
+    $('accNm').value = u.name || ''; $('accNm').focus();
+    $('accGo').onclick = function () {
+      var b = this, n = $('accNm').value.trim(); if (n.length < 2) return accSay('Write the full name.'); b.disabled = true; accSay('Saving…', true);
+      run('accRename', token, em, n).then(function (r) { if (r.expired) return expired(); if (!r.ok) { b.disabled = false; return accSay(r.msg); } ACC.users[ACC.users.indexOf(u)] = r.user; accDone(r.changed ? 'Name saved: ' + r.user.name : 'No change.'); }).catch(function (e) { b.disabled = false; accSay('Not saved: ' + ((e && e.message) || e)); });
+    };
+  }
+  function accDel(em) {
+    var u = accUser(em); if (!u) return; accBox('<p class="sub">Checking what is still open…</p>');
+    run('accDelete', token, em).then(function (r) {
+      if (r.expired) return expired(); if (!r.ok) return accSay(r.msg);
+      accBox('<b>🗑 Delete ' + esc(r.name || em) + '\'s account?</b><div class="d">' + esc(em) + '</div>' + (r.open.length ? '<p class="err" style="margin:8px 0"><b>⚠ Still open:</b> ' + r.open.map(esc).join('; ') + '. Give these to someone else first.</p>' : '') +
+        '<p class="sub">The login, password and roles are removed. Reports, logs, leaves and certificates stay, because they are hospital records. This cannot be undone.</p>' + (r.auto ? '<p class="err" style="margin:8px 0"><b>⚠ This email could register again and get in at once</b> (AUTO_APPROVE is on). To keep someone out, cancel and set the status to Disabled instead.</p>' : '<p class="sub">This email could register again. To keep someone out, set the status to Disabled instead.</p>') +
+        '<label for="accTy">Type the email to confirm</label><input type="text" id="accTy" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="dctl"><button type="button" class="btn" style="width:auto;background:var(--err);border-color:var(--err)" id="accGo" disabled>🗑 Delete account</button>' + ACLOSE + '</div>');
+      $('accTy').oninput = function () { $('accGo').disabled = this.value.trim().toLowerCase() !== em.toLowerCase(); };
+      $('accGo').onclick = function () {
+        var b = this; b.disabled = true; accSay('Deleting…', true);
+        run('accDelete', token, em, $('accTy').value.trim()).then(function (x) { if (x.expired) return expired(); if (!x.ok) { b.disabled = false; return accSay(x.msg); } ACC.users.splice(ACC.users.indexOf(u), 1); accDone(x.msg); }).catch(function (e) { b.disabled = false; accSay('Not confirmed: ' + ((e && e.message) || e) + '. Tap Refresh to see if it was deleted.'); });
+      };
+    }).catch(function (e) { accSay('Could not check: ' + ((e && e.message) || e)); });
   }
   function accHist(em) {
     var box = $('accLog'); box.innerHTML = '<p class="sub">Loading history…</p>'; box.scrollIntoView({ block: 'nearest' });
@@ -5566,7 +5614,15 @@
   }
 
   /* ---- 📊 TAT dashboard (radiologists & admins): one call when the tab is opened, kept 5 minutes ---- */
-  var DASH = { data: null, at: 0, key: '' };
+  var DASH = { data: null, at: 0, key: '' }, DSKIP = [], DSEQ = 0;   // DSKIP: radiologists left out of this view only (v131)
+  function dashSkip(i) { var k = DASH.data.rads[i].k, p = DSKIP.indexOf(k); if (p === -1) DSKIP.push(k); else DSKIP.splice(p, 1); dashOpen(); }
+  function dashOnly(i) { var k = i < 0 ? '' : DASH.data.byRad[i].k; DSKIP = k ? DASH.data.rads.map(function (x) { return x.k; }).filter(function (x) { return x !== k; }) : []; dashOpen(); }
+  function dashFilter(d) {
+    if (!d.rads || !d.rads.length || (d.rads.length < 2 && !DSKIP.length)) return '';
+    var out = d.rads.filter(function (x) { return DSKIP.indexOf(x.k) !== -1; });
+    return '<div id="dFilt"><div class="dctl" role="group" aria-label="Radiologists counted" style="margin:10px 0 4px"><b class="sub" style="margin:0">Counted:</b>' + d.rads.map(function (x, i) { var on = DSKIP.indexOf(x.k) === -1; return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="dashSkip(' + i + ')">' + (on ? '✓ ' : '') + esc(x.name) + ' (' + x.n + ')</button>'; }).join('') + (DSKIP.length ? '<button type="button" class="link" onclick="dashOnly(-1)">Count everyone</button>' : '') + '</div>' +
+      (out.length ? '<div style="margin:6px 0;padding:8px 12px;border:1px solid #d97706;border-radius:10px;background:color-mix(in srgb,#d97706 10%,var(--card))">⚠ Left out of this view: <b>' + out.map(function (x) { return esc(x.name) + ' (' + x.n + ' case' + (x.n === 1 ? '' : 's') + ')'; }).join(', ') + '</b>. The F01 still counts everyone.</div>' : '<p class="hint" style="margin:0 0 6px">Tap a name to leave that radiologist out of the figures. Only your view changes.</p>') + '</div>';
+  }
   function dashAlert(m) { if (typeof alertBox === 'function') alertBox(m); else if (typeof xrToast === 'function') xrToast(m); }
   function dashRange() {
     var v = $('dRange').value, to = new Date(), from = new Date();
@@ -5577,10 +5633,11 @@
   }
   function dashOpen(force) {
     $('dCustom').classList.toggle('hidden', $('dRange').value !== 'custom');
-    var r = dashRange(), key = r.from + '_' + r.to;
-    if (!force && DASH.data && DASH.key === key && Date.now() - DASH.at < 300000) return;
+    var r = dashRange(), key = r.from + '_' + r.to + '_' + DSKIP.slice().sort().join(','), seq = ++DSEQ;
+    if (!force && DASH.data && DASH.key === key && Date.now() - DASH.at < 300000) { if (!document.querySelector('#dBody .dtiles')) dashDraw(DASH.data); return; }
     $('dBody').innerHTML = '<p class="sub">Loading…</p>';
-    run('tatStats', token, r.from, r.to).then(function (d) {
+    run('tatStats', token, r.from, r.to, false, DSKIP.slice()).then(function (d) {
+      if (seq !== DSEQ) return;   // another name was tapped meanwhile
       if (d.expired) return expired();
       if (!d.ok) { $('dBody').innerHTML = '<p class="sub err">' + esc(d.msg) + '</p>'; return; }
       DASH = { data: d, at: Date.now(), key: key }; DFAIL = null; dashDraw(d); edStatsLoad(r);
@@ -5590,25 +5647,26 @@
   function dashPct(p) { return p === null || p === undefined ? '—' : '<span class="dpct ' + (p >= 85 ? 'g' : p >= 70 ? 'a' : 'r') + '">' + p + '%</span>'; }
   function dashDraw(d) {
     var M = { XR: 'X-ray', CT: 'CT', US: 'Ultrasound' }, t = d.targets || {};
-    var h = '<div class="dtiles">' + ['XR', 'CT', 'US'].map(function (m) {
+    var fl = dashFilter(d), h = fl + '<div class="dtiles">' + ['XR', 'CT', 'US'].map(function (m) {
       var x = d.byMod[m];
       return '<div class="dtile"><div class="dt">' + M[m] + '</div><div class="dv">' + dashDur(x.med) + '</div><div class="ds">median TAT · ' + x.n + ' case' + (x.n === 1 ? '' : 's') + '</div>' +
-        '<div class="ds">90% within ' + dashDur(x.p90) + ' · on target ' + dashPct(x.pct) + '</div>' + (x.init ? '<div class="ds">ER / STAT initial reading within ' + (t.fastH || 4) + ' h: ' + dashPct(x.init.pct) + ' (' + x.init.met + '/' + x.init.n + ')</div>' : '') + (x.queued ? '<div class="ds">' + x.queued + ' OPD queued · median wait ' + dashDur(x.wait) + ' (not counted in TAT)</div>' : '') + '</div>';
+        '<div class="ds">90% within ' + dashDur(x.p90) + ' · on target ' + dashPct(x.pct) + '</div>' + (x.unread ? '<div class="ds" style="color:#b91c1c"><b>' + x.unread + ' unread past target</b>, oldest ' + dashDur(x.oldest) + '</div>' : '') + (x.init ? '<div class="ds">ER / STAT initial reading within ' + (t.fastH || 4) + ' h: ' + dashPct(x.init.pct) + ' (' + x.init.met + '/' + x.init.n + ')</div>' : '') + (x.queued ? '<div class="ds">' + x.queued + ' OPD queued · median wait ' + dashDur(x.wait) + ' (not counted in TAT)</div>' : '') + '</div>';
     }).join('') + '</div>';
     h += '<p class="hint">Targets (P&P 4, policy 2.2): ER / STAT – initial reading ' + (t.fastH || 4) + ' h, final report ' + (t.finalH || 12) + ' h · inpatient routine ' + (t.inpH || 24) + ' h · other routine X-ray, CT and ultrasound ' + (t.routineH || 48) + ' h · goal ' + (t.goal || 85) + '% on target. TAT runs from images available to report finalized; the initial reading is when the radiologist recorded it as communicated (or the final report, if that came first).</p>';
+    if (d.from1) h += '<p class="hint">Cases uploaded from ' + esc(d.from1) + ' that are <b>still unread past their target count as missed</b>, on the day the target passed. ' + (d.waiting ? '<b>' + d.waiting + '</b> more ' + (d.waiting === 1 ? 'is' : 'are') + ' waiting and still in time (not counted yet). ' : '') + 'Median and 90% use finalized cases only.</p>';
     var ini = ['XR', 'CT', 'US'].filter(function (m) { return d.byCat[m] && d.byCat[m]['ER / STAT'] && d.byCat[m]['ER / STAT'].init; });
     if (ini.length) {
-      h += '<h3 class="dh">ER / STAT: initial reading and final report</h3><table class="dtab"><tr><th>Modality</th><th>Cases</th><th>Initial – median</th><th>Initial within ' + (t.fastH || 4) + ' h</th><th>Final – median</th><th>Final within ' + (t.finalH || 12) + ' h</th></tr>';
+      h += '<h3 class="dh">ER / STAT: initial reading and final report</h3><div class="dscroll"><table class="dtab"><tr><th>Modality</th><th>Cases</th><th>Initial – median</th><th>Initial within ' + (t.fastH || 4) + ' h</th><th>Final – median</th><th>Final within ' + (t.finalH || 12) + ' h</th></tr>';
       ini.forEach(function (m) { var x = d.byCat[m]['ER / STAT']; h += '<tr><td>' + M[m] + '</td><td>' + x.n + '</td><td>' + dashDur(x.init.med) + '</td><td>' + dashPct(x.init.pct) + '</td><td>' + dashDur(x.med) + '</td><td>' + dashPct(x.pct) + '</td></tr>'; });
-      h += '</table>';
+      h += '</table></div>';
     }
-    h += '<h3 class="dh">By category</h3><table class="dtab"><tr><th>Modality</th><th>Category</th><th>Cases</th><th>Median</th><th>90%</th><th>On target</th></tr>';
+    h += '<h3 class="dh">By category</h3><div class="dscroll"><table class="dtab"><tr><th>Modality</th><th>Category</th><th>Cases</th><th>Median</th><th>90%</th><th>On target</th></tr>';
     ['XR', 'CT', 'US'].forEach(function (m) { Object.keys(d.byCat[m] || {}).forEach(function (c) { var x = d.byCat[m][c]; h += '<tr><td>' + M[m] + '</td><td>' + esc(c) + '</td><td>' + x.n + '</td><td>' + dashDur(x.med) + '</td><td>' + dashDur(x.p90) + '</td><td>' + dashPct(x.pct) + '</td></tr>'; }); });
-    h += '</table>';
+    h += '</table></div>';
     if (d.byRad.length) {
-      h += '<h3 class="dh">By radiologist</h3><table class="dtab"><tr><th>Radiologist</th><th>X-ray</th><th>CT</th><th>US</th><th>Median</th><th>On target</th></tr>';
-      d.byRad.forEach(function (r) { h += '<tr><td>' + esc(r.name) + '</td><td>' + r.mods.XR + '</td><td>' + r.mods.CT + '</td><td>' + r.mods.US + '</td><td>' + dashDur(r.med) + '</td><td>' + dashPct(r.pct) + '</td></tr>'; });
-      h += '</table>';
+      h += '<h3 class="dh">By radiologist</h3><div class="dscroll"><table class="dtab"><tr><th>Radiologist</th><th>X-ray</th><th>CT</th><th>US</th><th>Unread past target</th><th>Median</th><th>On target</th><th></th></tr>';
+      d.byRad.forEach(function (r, i) { h += '<tr><td>' + esc(r.name) + '</td><td>' + r.mods.XR + '</td><td>' + r.mods.CT + '</td><td>' + r.mods.US + '</td><td>' + (r.unread ? '<b class="dpct r">' + r.unread + '</b>' : '0') + '</td><td>' + dashDur(r.med) + '</td><td>' + dashPct(r.pct) + '</td><td>' + (d.byRad.length > 1 ? '<button type="button" class="link" onclick="dashOnly(' + i + ')">Only</button>' : '') + '</td></tr>'; });
+      h += '</table></div>';
     }
     if (d.byDay.length) {
       var max = 1; d.byDay.forEach(function (x) { ['XR', 'CT', 'US'].forEach(function (m) { if (x[m] > max) max = x[m]; }); });
@@ -5618,10 +5676,10 @@
     }
     if (d.sites && d.sites.length) h += '<p class="hint">Outside facilities (read as a help – not in these TAT figures): ' + d.sites.map(function (x) { return esc(x.name) + ' – ' + x.n + ' X-ray' + (x.n === 1 ? '' : 's') + ' read'; }).join(' · ') + '.</p>';
     var nf = d.total.miss != null ? d.total.miss : d.total.n - d.total.met;
-    if (d.total.n) h += '<h3 class="dh">Cases that missed the target' + (nf ? ' <span class="dpct r">' + nf + '</span>' : '') + '</h3>' + (nf ?
+    if (d.total.n || nf) h += '<h3 class="dh">Cases that missed the target' + (nf ? ' <span class="dpct r">' + nf + '</span>' : '') + '</h3>' + (nf ?
       '<p class="hint" style="margin:0 0 6px">For audit: each case with its patient, radiologist, TAT and how far over the target it went (most overdue first).</p><div class="dctl"><button class="btn alt" type="button" id="dFailBtn" onclick="dashFails()" style="width:auto;margin:0">📋 Show the ' + nf + ' case' + (nf === 1 ? '' : 's') + '</button><button class="link hidden" id="dFailCsv" type="button" onclick="dashFailCsv()">⬇ Download this list (CSV)</button></div><div id="dFails"></div>' :
       '<p class="sub">None – every case in this period was on target. 🎉</p>');
-    if (!d.total.n) h = '<p class="sub">No finalized cases in this period yet. Cases are logged from now on as reports are finalized.</p>';
+    if (!d.total.n && !nf) h = fl + '<p class="sub">' + (DSKIP.length ? 'No cases left to count with this choice.' : 'No finalized cases in this period yet. Cases are logged from now on as reports are finalized.') + '</p>';
     h += '<h3 class="dh">⚠ Critical findings</h3><p class="hint" style="margin:0 0 6px">Who was told, how and when, and who acknowledged the portal alert (P&P 4, policy 2.3).</p><div class="dctl"><button class="btn alt" type="button" id="dCritBtn" onclick="dashCrit()" style="width:auto;margin:0">⚠ Show critical findings</button><button class="link hidden" id="dCritCsv" type="button" onclick="dashCritCsv()">⬇ CSV</button></div><div id="dCrit"></div>';
     $('dBody').innerHTML = h;
   }
@@ -5630,7 +5688,7 @@
   function dashWhen(ms) { if (!ms) return '—'; var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function dashFails() {
     var r = dashRange(), b = $('dFailBtn'); b.disabled = true; b.textContent = 'Loading…';
-    run('tatFails', token, r.from, r.to).then(function (d) {
+    run('tatFails', token, r.from, r.to, DSKIP.slice()).then(function (d) {
       b.disabled = false;
       if (d.expired) return expired();
       if (!d.ok) { b.textContent = '📋 Show the cases'; $('dFails').innerHTML = '<p class="sub err">' + esc(d.msg) + '</p>'; return; }
@@ -5638,7 +5696,7 @@
       var M = { XR: 'X-ray', CT: 'CT', US: 'Ultrasound' };
       $('dFails').innerHTML = !d.items.length ? '<p class="sub">No cases.</p>' : '<div class="dscroll"><table class="dtab dfail"><tr><th>Finalized</th><th>Modality</th><th>Patient</th><th>Exam</th><th>Category</th><th>Location</th><th>Radiologist</th><th>TAT</th><th>Target</th><th>Over by</th><th></th></tr>' +
         d.items.map(function (x, k) {
-          return '<tr><td>' + esc(dashWhen(x.final)) + '</td><td>' + esc(M[x.mod] || x.mod) + '</td><td>' + esc(x.patient || '—') + '</td><td>' + esc(x.exam) + '</td><td>' + esc(x.cat) + (x.priority && x.priority !== x.cat ? ' · ' + esc(x.priority) : '') + '</td><td>' + esc(x.location || '—') + '</td><td>' + esc(x.rad) + '</td>' +
+          return '<tr><td>' + (x.unread ? '<b class="dpct r">Not yet read</b>' : esc(dashWhen(x.final))) + '</td><td>' + esc(M[x.mod] || x.mod) + '</td><td>' + esc(x.patient || '—') + '</td><td>' + esc(x.exam) + '</td><td>' + esc(x.cat) + (x.priority && x.priority !== x.cat ? ' · ' + esc(x.priority) : '') + '</td><td>' + esc(x.location || '—') + '</td><td>' + esc(x.rad) + '</td>' +
             '<td>' + dashDur(x.tat) + (x.wait ? '<div class="ds">+ ' + dashDur(x.wait) + ' OPD queue</div>' : '') + (x.initMin != null && x.initTarget ? '<div class="ds"' + (x.initMissed ? ' style="color:#b91c1c"' : '') + '>initial ' + dashDur(x.initMin) + '</div>' : '') + '</td>' +
             '<td>' + dashDur(x.target) + (x.initTarget ? '<div class="ds">initial ' + dashDur(x.initTarget) + '</div>' : '') + '</td><td><b class="dpct r">' + dashDur(x.over) + '</b><div class="ds">' + (x.initMissed && x.finalMissed ? 'initial + final' : x.initMissed ? 'initial reading' : 'final report') + '</div></td>' +
             '<td>' + (x.open ? '<button class="link" type="button" onclick="dashOpenCase(' + k + ')">Open</button>' : '') + '</td></tr>';
@@ -5873,14 +5931,14 @@
     if (!DFAIL) return;
     var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var hd = ['Finalized', 'Modality', 'Patient', 'Exam', 'Category', 'Priority', 'Location', 'Radiologist', 'Images available', 'TAT started', 'TAT (min)', 'Target (min)', 'Initial reading (min)', 'Initial target (min)', 'Missed', 'Over by (min)', 'OPD queue wait (min)', 'Ref'];
-    var rows = DFAIL.items.map(function (x) { return [dashWhen(x.final), x.mod, x.patient, x.exam, x.cat, x.priority, x.location, x.rad, dashWhen(x.images), dashWhen(x.start), x.tat, x.target, x.initMin == null ? '' : x.initMin, x.initTarget || '', x.initMissed && x.finalMissed ? 'initial + final' : x.initMissed ? 'initial' : 'final', x.over, x.wait, x.ref]; });
+    var rows = DFAIL.items.map(function (x) { return [x.unread ? 'Not yet read' : dashWhen(x.final), x.mod, x.patient, x.exam, x.cat, x.priority, x.location, x.rad, dashWhen(x.images), dashWhen(x.start), x.tat, x.target, x.initMin == null ? '' : x.initMin, x.initTarget || '', x.initMissed && x.finalMissed ? 'initial + final' : x.initMissed ? 'initial' : 'final', x.over, x.wait, x.ref]; });
     var csv = [hd].concat(rows).map(function (row) { return row.map(q).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'TAT_missed_' + DFAIL.from + '_to_' + DFAIL.to + '.csv';
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   function dashCsv() {
     var r = dashRange(), b = $('dCsv'); b.disabled = true;
-    run('tatStats', token, r.from, r.to, true).then(function (d) {
+    run('tatStats', token, r.from, r.to, true, DSKIP.slice()).then(function (d) {
       b.disabled = false;
       if (d.expired) return expired();
       if (!d.ok) return dashAlert(d.msg);
@@ -7165,6 +7223,7 @@
     if (M && x.type === 'ar') acts += x.state === 'closed' ? bt('unreceive', 'Undo – not received') : bt('receive', '✓ Received', 'btn');
     if (M && x.state === 'open') acts += bt('remind', '🔔 Remind');
     if (M && x.type === 'act' && x.state === 'open') acts += bt(x.needFile ? 'noneed' : 'need', x.needFile ? 'Document no longer required' : '📄 Require a document', 'link');
+    if (M && !(x.type === 'task' && (x.state === 'open' || x.repeat))) acts += bt('series', '🔁 Start a series');   // v132
     if (M && x.type === 'task' && x.state !== 'closed') acts += bt('edit', '✏️ Edit') + bt('cancel', 'Cancel task', 'link err');
     var go = TM_OPEN[x.type]; if (go && x.state !== 'closed' && hubOk(go.tab)) acts += bt('open', 'Open');
     return '<div class="req tmit' + (late ? ' late' : '') + '"><div class="rh"><b>' + t[0] + ' ' + esc(x.title) + '</b><span class="pill ' + (x.state === 'closed' ? 'Approved' : x.state === 'check' ? 'Completed' : 'Pending') + '">' + esc((x.type === 'task' || x.type === 'act') && x.state === 'check' ? 'Done – to accept' : x.status) + '</span></div>' +
@@ -7185,7 +7244,7 @@
     var b = e.target.closest && e.target.closest('[data-tma]'); if (!b) return; var a = b.getAttribute('data-tma'), k = b.getAttribute('data-k');
     if (a === 'file') return tmFileOpen(b.getAttribute('data-id'), b.getAttribute('data-f'));
     if (!TMB) return;
-    var x = TMB.items.filter(function (z) { return z.key === k; })[0], send = function () { b.disabled = true; var p = run.apply(null, arguments); p.then(function (r) { b.disabled = false; tmAfter(r); }).catch(tmErr(b)); };
+    var x = TMB.items.concat((TMH && TMH.items) || []).filter(function (z) { return z.key === k; })[0], send = function () { b.disabled = true; var p = run.apply(null, arguments); p.then(function (r) { b.disabled = false; tmAfter(r); }).catch(tmErr(b)); };
     if (a === 'remind-all') { var to = b.getAttribute('data-to'), ks = tmShown().filter(function (z) { return z.to === to && z.state === 'open'; }); if (confirm('Email ' + ks[0].name + ' one reminder about ' + ks.length + ' tasks?')) send('teamRemind', token, ks.map(function (z) { return z.key; })); return; }
     if (!x) return;
     if (a === 'remind') { if (confirm('Email a reminder to ' + x.name + '?')) send('teamRemind', token, [x.key]); }
@@ -7200,16 +7259,20 @@
     else if (a === 'receive') send('teamReceive', token, x.key);
     else if (a === 'unreceive') send('teamReceive', token, x.key, true);
     else if (a === 'edit') tmForm(x);
+    else if (a === 'series') tmForm(null, x);
     else if (a === 'open') hubGo(x.type === 'rec' ? { tab: 'logs', lg: x.go } : TM_OPEN[x.type]);
   });
   /* ---- assign / edit ---- */
-  function tmForm(x) {
-    var o = x || { title: '', details: '', due: '', priority: 'Normal', repeat: '' }, sec = {}, sl = [], F = $('tmFormBox'); $('tmSee').innerHTML = '';
+  /** the first due date of a series: the same day of the month as the item it starts from, today or later */
+  function tmNextDue(due, today) { if (!due) return ''; if (due > today) return due; var y = +today.slice(0, 4), m = +today.slice(5, 7), d = +due.slice(8), mk = function () { return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + Math.min(d, new Date(Date.UTC(y, m, 0)).getUTCDate())).slice(-2); }, r = mk(); if (r <= today) { if (++m > 12) { m = 1; y++; } r = mk(); } return r; }
+  /** x = the task to edit; from = the item a new repeating task starts from (v132) */
+  function tmForm(x, from) {
+    var o = x || (from ? { title: from.title, details: from.details || '', due: tmNextDue(from.due, TMB.today), priority: from.priority || 'Normal', repeat: 'Monthly', needFile: from.needFile } : { title: '', details: '', due: '', priority: 'Normal', repeat: '' }), sec = {}, sl = [], F = $('tmFormBox'); $('tmSee').innerHTML = '';
     TMB.people.forEach(function (p) { var s = p.section || 'No section'; if (!sec[s]) { sec[s] = []; sl.push(s); } sec[s].push(p); }); sl.sort();
-    F.innerHTML = '<div class="req tmform"><div class="rh"><b>' + (x ? '✏️ Edit the task for ' + esc(x.name) : '＋ Assign a task') + '</b><button type="button" class="link" onclick="tmFormClose()">Close</button></div>' +
+    F.innerHTML = '<div class="req tmform"><div class="rh"><b>' + (x ? '✏️ Edit the task for ' + esc(x.name) : from ? '🔁 Start a series' : '＋ Assign a task') + '</b><button type="button" class="link" onclick="tmFormClose()">Close</button></div>' + (from ? '<p class="sub">Copied from ' + esc(TM_TYPES[from.type][1]) + ' of ' + esc(from.name) + '. It becomes a new assigned task; the original stays as it is.' + (o.due ? '' : ' Choose the first due date.') + '</p>' : '') +
       '<label for="tfTitle">What has to be done *</label><input type="text" id="tfTitle" maxlength="160" value="' + esc(o.title) + '" placeholder="e.g. Submit the December film inventory">' +
       '<label for="tfDet">Details</label><textarea id="tfDet" rows="3" maxlength="1500">' + esc(o.details || '') + '</textarea><p class="hint" style="margin:4px 0 0">Do not write patient names here.</p>' +
-      (x ? '' : '<label>Who *</label><div class="tmwho">' + (sl.length ? sl.map(function (s) { return '<div class="tmsec"><label class="tmc"><input type="checkbox" data-tms="' + esc(s) + '" onchange="tmSec(this)"> <b>' + esc(s) + ' (all)</b></label>' + sec[s].map(function (p) { return '<label class="tmc"><input type="checkbox" data-tmw="' + esc(p.email) + '" data-in="' + esc(s) + '"> ' + esc(p.name) + '</label>'; }).join('') + '</div>'; }).join('') : '<p class="sub">Nobody has a Section yet. Set it in ⚙ Admin → Roles &amp; access.</p>') + '</div>') +
+      (x ? '' : '<label>Who *</label><div class="tmwho">' + (sl.length ? sl.map(function (s) { return '<div class="tmsec"><label class="tmc"><input type="checkbox" data-tms="' + esc(s) + '" onchange="tmSec(this)"> <b>' + esc(s) + ' (all)</b></label>' + sec[s].map(function (p) { return '<label class="tmc"><input type="checkbox" data-tmw="' + esc(p.email) + '" data-in="' + esc(s) + '"' + (from && from.to === p.email ? ' checked' : '') + '> ' + esc(p.name) + '</label>'; }).join('') + '</div>'; }).join('') : '<p class="sub">Nobody has a Section yet. Set it in ⚙ Admin → Roles &amp; access.</p>') + '</div>') +
       '<div class="grid2"><div><label for="tfDue">Due date</label><input type="date" id="tfDue" value="' + esc(o.due || '') + '"></div><div><label for="tfPri">Priority</label><select id="tfPri">' + qmOpts(['High', 'Normal', 'Low'], o.priority || 'Normal') + '</select></div>' +
       '<div><label for="tfRep">Repeats</label><select id="tfRep">' + qmOpts([['', 'Does not repeat'], ['Weekly', 'Every week'], ['Monthly', 'Every month'], ['Quarterly', 'Every 3 months'], ['Yearly', 'Every year']], o.repeat || '') + '</select></div>' +
       '<div><label for="tfFile">Attach a file</label><input type="file" id="tfFile" accept="' + TM_ACCEPT + '"></div></div>' +
