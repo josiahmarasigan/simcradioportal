@@ -519,6 +519,7 @@
   .critrow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; border-top:1px solid color-mix(in srgb,#dc2626 25%,transparent); }
   .critrow .critt { flex:1 1 240px; } .critrow .btn { width:auto; margin:0; padding:8px 12px; }
   .refpill { background:#0f766e; color:#fff; font-weight:800; font-size:11px; border-radius:999px; padding:3px 8px; margin:0 6px; white-space:nowrap; align-self:center; }
+  .prelrow { cursor:default; border-color:#d97706; border-left-width:4px; } .prelrow:hover { border-color:#d97706; } .prelt { color:#b45309; font-size:13px; } @media (prefers-color-scheme:dark) { .prelt { color:#fbbf24; } }
   .critpill { background:#dc2626; color:#fff; font-weight:800; font-size:11px; border-radius:999px; padding:3px 8px; margin:0 6px; white-space:nowrap; align-self:center; }
   .demochip { display:inline-block; margin-top:2px; background:#7c3aed; color:#fff; font-size:11px; font-weight:800; letter-spacing:.04em; border-radius:999px; padding:2px 8px; }
   /* 💬 client feedback (v83) */
@@ -1351,7 +1352,7 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 133;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 134;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
@@ -1560,7 +1561,7 @@
 
   function doLogout(note) {
     try { indexedDB.deleteDatabase('simc_pacs_img'); } catch (e) {}   // v95: images kept on this device by the PACS
-    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; FBB = null; FBH = null; QMB = null; QMM = null; warmReset(); showAuth(); if (typeof note === 'string') msg(note, true); });
+    run('logout', token).finally(function () { clearTok(); token = null; $('list').innerHTML = ''; $('q').value = ''; ALL = []; PREL = []; IS_ADMIN = false; PR_SEL = null; ACC = null; ACC_ON = false; ACCLOG = null; CAL_URL = ''; CAL_MODE = ''; FBB = null; FBH = null; QMB = null; QMM = null; warmReset(); showAuth(); if (typeof note === 'string') msg(note, true); });
   }
 
   function doRequestReset() {
@@ -1627,7 +1628,7 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
   var IS_ADMIN = false, curView = null;
-  var ALL = [], shown = [], actIdx = -1, SHOW_MAX = 200;
+  var PREL = [], ALL = [], shown = [], actIdx = -1, SHOW_MAX = 200;
 
   /* ================= SCAN SCHEDULER ================= */
   function pad(n) { return ('0' + n).slice(-2); }
@@ -7801,7 +7802,7 @@
     run('listAll', token, !!force).then(function (r) {
       if (seq !== LOADSEQ || tok !== token) return;          // a newer load started, or the user logged out
       if (r.expired) return expired();
-      ALL = r.files || [];
+      ALL = r.files || []; PREL = r.pre || [];
       render();
       if (r.errors && r.errors.length) {
         $('list').insertAdjacentHTML('afterbegin', '<p class="sub err" style="margin-top:12px">' + esc(r.errors.join(' | ')) + '</p>');
@@ -7845,8 +7846,8 @@
     $('count').textContent = terms().length
       ? m.length + ' match' + (m.length === 1 ? '' : 'es')
       : ALL.length + ' result' + (ALL.length === 1 ? '' : 's');
-    if (!part.length) { list.innerHTML = '<p class="sub" style="margin-top:12px">No results found.</p>'; return; }
-    list.innerHTML = '';
+    var ph = prelHtml(); if (!part.length) { list.innerHTML = ph + '<p class="sub" style="margin-top:12px">' + (ph ? 'No final results found.' : 'No results found.') + '</p>'; return; }
+    list.innerHTML = ph;
     part.forEach(function (f) {
       var el = document.createElement('button');
       el.className = 'item';
@@ -7858,6 +7859,11 @@
     if (m.length > SHOW_MAX) list.insertAdjacentHTML('beforeend', '<p class="sub" style="margin-top:10px">Showing first ' + SHOW_MAX + '. Keep typing to narrow down.</p>');
   }
 
+  /** v134: CT and ultrasound with an initial reading only. A notice, not a result: nothing to open or print. */
+  function prelHtml() {
+    var t = terms(); return PREL.filter(function (x) { var n = (x.name + ' ' + x.exam + ' ' + x.mod).toLowerCase(); return t.every(function (w) { return n.indexOf(w) !== -1; }); }).map(function (x) {
+      return '<div class="item prelrow"><span><span class="n">' + hl(x.name) + '</span><br><span class="d">' + esc(x.exam) + '</span><br><b class="prelt">PRELIMINARY – initial reading given to ' + esc(x.to) + '</b><br><span class="d">' + esc([x.how, x.by && 'by ' + x.by, new Date(x.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')) + '. Final report to follow.</span></span><span class="tag">' + esc(x.mod) + '</span></div>'; }).join('');
+  }
   function onType() {
     render();
     var box = $('sug'), m = terms().length ? shown.slice(0, 8) : [];
