@@ -1353,7 +1353,7 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 135;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 137;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
@@ -4011,7 +4011,7 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('#schedCard .tgroup'), function (g) { g.classList.toggle('toff', groups.indexOf(g.getAttribute('data-g')) === -1); });
     var h = document.querySelector('#schedCard > .phd h2');
-    if (h) { if (!h.dataset.orig) h.dataset.orig = h.textContent; h.textContent = t === 'viewer' ? '🩻 X-ray images' : t === 'queues' ? '🧰 Queues' : h.dataset.orig; }
+    if (h) { if (!h.dataset.orig) h.dataset.orig = h.textContent; h.textContent = t === 'viewer' ? (SITE ? '🩻 X-ray images' : CONF.imagesTitle || 'Images and videos') : t === 'queues' ? '🧰 Queues' : h.dataset.orig; }
     if (curView && curView !== 'x') {   // a view of another tab stays open in the background: close it
       var name = VIEWS.filter(function (n) { return n.toLowerCase() === curView; })[0], chip = name && $('st' + name), g = chip && chip.closest('.tgroup');
       if (g && groups.indexOf(g.getAttribute('data-g')) === -1) schedView(curView);
