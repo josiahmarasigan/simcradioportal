@@ -670,6 +670,7 @@
         <div class="tgroup" data-g="xr"><div class="schedbar">
           <span id="stPacs" class="hidden" hidden></span><!-- v65: PACS has its own tab; this flag only tells tabsRefresh who gets it -->
           <button type="button" class="chip xrbig hidden" id="stImg" onclick="openImages()"><span class="xrico" aria-hidden="true">🩻</span><span class="xrtx"><b>View X-ray images</b><small>Click here to open the image viewer</small></span><span class="xrgo" aria-hidden="true">›</span></button>
+          <button type="button" class="chip xrbig hidden" id="stCtv" onclick="openCtv()"><span class="xrico" aria-hidden="true">🎞</span><span class="xrtx"><b>CT videos</b><small>Watch a CT before the final report. For viewing only</small></span><span class="xrgo" aria-hidden="true">›</span></button>
         </div></div>
         <div class="tgroup" data-g="req"><div class="tgt" id="tg_req">New request</div><div class="schedbar">
           <button class="chip" id="stNew" onclick="schedView('new')"><span class="cl">📅 Request a scan</span></button>
@@ -1352,7 +1353,7 @@
 
   /* Calls to the server go through a small queue: at most RUN_MAX at a time (Google turns away
      requests when a script gets too many at once), and a request Google refuses before running is retried. */
-  var PORTAL_VER = 134;   // shown beside the name and on the login page; the same number as sw.js and the PACS
+  var PORTAL_VER = 135;   // shown beside the name and on the login page; the same number as sw.js and the PACS
   Array.prototype.forEach.call(document.querySelectorAll('.pver'), function (e) { e.textContent = (e.tagName === 'SPAN' ? ' · v' : 'Version ') + PORTAL_VER; });
   var RUNQ = [], RUNNING = 0, RUN_MAX = 3;
   /* v111: answers of the Staff Hub tabs are kept in memory for a few minutes (never on the device), so going back to a tab
@@ -1651,6 +1652,7 @@
     // PACS button straight away (the login check says who gets it); its badge count comes with startupInfo
     $('stPacs').classList.toggle('hidden', !(CONF.pacs && CONF.pacs.enabled && PACS_ACC && (PACS_ACC.tech || PACS_ACC.rad || PACS_ACC.ed))); $('xrBadge').classList.add('hidden');
     $('stImg').classList.toggle('hidden', !(CONF.pacs && CONF.pacs.enabled));   // X-ray images: every staff member
+    $('stCtv').classList.toggle('hidden', !CONF.ctVideo || !!SITE);   // v135: SIMC accounts only
     $('stCtNew').classList.toggle('hidden', !ctOn); $('stCtPed').classList.toggle('hidden', !(ctOn && CONF.ctReferral.pediatric !== false));
     $('stCtMine').classList.toggle('hidden', !ctOn); $('stCtQ').classList.add('hidden'); $('ctBadge').classList.add('hidden');
     if (!$('ctqMonth').value) { var cm = new Date(); $('ctqMonth').value = cm.getFullYear() + '-' + pad(cm.getMonth() + 1); }
@@ -7922,6 +7924,9 @@
     if (!(opt && opt.fn) && /ultrasound|sonograph|\bUS\b/i.test(f.name || '') && CONF.usMedia) {   // an ultrasound result: has it images / clips? (checked in the background)
       run('usmList', token, f.id).then(function (r) { if (r && r.ok && r.items && r.items.length && $('vTitle').textContent === f.name) { CUR_USM = { id: f.id, items: r.items }; $('vUsm').textContent = '🎞 Images & clips (' + r.items.length + ')'; $('vUsm').classList.remove('hidden'); } }).catch(function () {});
     }
+    if (!(opt && opt.fn) && CONF.ctVideo && /\bCT\b/i.test(f.name || '')) {   // v135: a CT result: is there a video?
+      run('usmList', token, 'ct:' + f.id).then(function (r) { if (r && r.ok && r.items && r.items.length && $('vTitle').textContent === f.name) { CUR_USM = { id: r.key, items: r.items, ct: r }; $('vUsm').textContent = '🎞 CT video (' + r.items.length + ')'; $('vUsm').classList.remove('hidden'); } }).catch(function () {});
+    }
     if (!(opt && opt.fn) && /\bXRAY\b/i.test(f.name || '') && CONF.pacs && CONF.pacs.enabled) {   // an X-ray result: are its images in the PACS? (checked in the background)
       run('imgForResult', token, f.id).then(function (r) { if (r && r.ok && r.acc && $('vTitle').textContent === f.name) { CUR_IMG = r.acc; $('vImgs').classList.remove('hidden'); } }).catch(function () {});
     }
@@ -7997,10 +8002,14 @@
   });
   /** 🎞 ultrasound images & clips of the open result (viewer in usmedia.js, downloaded the first time) */
   var CUR_USM = null, USM_JS = null;
+  function usmJs() {
+    if (!USM_JS) USM_JS = new Promise(function (res, rej) { var s = document.createElement('script'), base = location.pathname.replace(/[^\/]*$/, ''); s.src = base + 'usmedia.js?v=' + PORTAL_VER; s.onload = function () { res(); }; s.onerror = function () { USM_JS = null; rej(); }; document.head.appendChild(s); });
+    return USM_JS;
+  }
+  function openCtv() { usmJs().then(function () { window.USM.ctBrowse(); }).catch(function () { alert('Could not load the video viewer – check the connection.'); }); }
   function usmOpenFor() {
     var c = CUR_USM; if (!c) return;
-    if (!USM_JS) USM_JS = new Promise(function (res, rej) { var s = document.createElement('script'), base = location.pathname.replace(/[^\/]*$/, ''); s.src = base + 'usmedia.js'; s.onload = function () { res(); }; s.onerror = function () { USM_JS = null; rej(); }; document.head.appendChild(s); });
-    USM_JS.then(function () { window.USM.open(c.id, c.items, 0); }).catch(function () { alert('Could not load the image viewer – check the connection.'); });
+    usmJs().then(function () { window.USM.open(c.id, c.items, 0, c.ct ? window.USM.ctNote(c.ct) : null); }).catch(function () { alert('Could not load the image viewer – check the connection.'); });
   }
   function closeViewer() {
     prelimSet(false); CUR_DL = null; CUR_FILE = null; $('vPrint').classList.add('hidden');

@@ -412,7 +412,7 @@
   .sdrow{border-top:1px solid var(--line);padding:8px 0}.sdrow .d{font-size:.86em;opacity:.85}
   .sdwhy{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.sdwhy button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:20px;background:transparent;color:inherit;font:inherit;cursor:pointer}.sdwhy button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
   .rrov { position:fixed; inset:0; z-index:9500; background:rgba(0,0,0,.5); display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:16px; }
-  .rrov.hidden { display:none; }
+  .rrov.hidden { display:none; } body.ctrepmode #ctXf, #ctXf.hidden { display:none; }
   .tfbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .tfbar input[type=search] { flex:1 1 220px; margin:0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:15px; background:var(--card); color:var(--ink); box-sizing:border-box; } .tfbar select { width:auto; margin:0; } .tfmine { display:flex; gap:6px; align-items:center; font-size:14px; } .tfmine input { width:auto; margin:0; }
   .tfgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; }
   .tfcard { text-align:left; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--card); color:var(--ink); font:inherit; cursor:pointer; width:auto; margin:0; display:flex; flex-direction:column; gap:4px; }
@@ -893,6 +893,7 @@
               <div class="xrw2"><label>Note for the radiologist</label><input type="text" id="ctNotes" maxlength="500" placeholder="e.g. with contrast, plain + post-contrast series"></div>
               <div class="xrw2"><label>Radiologist <span class="hint" style="display:inline">(gets the report draft)</span></label><select id="ctAssign"></select></div>
             </div>
+            <div id="ctXf"></div><p class="hint hidden" id="ctXfNo">🎞 Videos and 📎 documents: with several studies in one upload, add them afterwards from the CT uploads list below, so each goes to the right patient.</p>
             <div id="ctRepHost"></div>
             <div id="ctProg" class="hidden"><div class="ctbar"><i id="ctBarFill"></i></div><div class="sub" id="ctProgTxt" style="margin:6px 0 0"></div></div>
             <div class="xrbtns">
@@ -943,6 +944,7 @@
               </div>
               <div id="usmMsg" class="msg"></div>
             </div></div>
+            <div id="usXf"></div>
             <div class="xrbtns"><button class="btn" id="usBtn" onclick="usGo()">Make the report draft</button></div>
             <button class="link" type="button" style="margin-top:6px" onclick="usClear()">Clear form</button>
             <div id="usMsg" class="msg"></div>
@@ -1013,7 +1015,7 @@
 <!-- Ultrasound / CT report editor (full screen) -->
 <div id="rptv" class="hidden">
   <div class="xrtop" id="rptHead"></div>
-  <div class="rptsplit"><div class="rptmedia hidden" id="rptMediaPane" aria-label="Ultrasound images and clips"></div><div class="xrgrip" id="rptGrip" role="separator" aria-label="Drag to make the images bigger or smaller"><i></i></div><div class="rptscroll"><div class="rptbody" id="rptBody"></div></div></div>
+  <div class="rptsplit"><div class="rptmedia hidden" id="rptMediaPane" aria-label="Images and videos of this study"></div><div class="xrgrip" id="rptGrip" role="separator" aria-label="Drag to make the images bigger or smaller"><i></i></div><div class="rptscroll"><div class="rptbody" id="rptBody"></div></div></div>
 </div>
 <!-- 👁 preview of an uploaded study -->
 <div id="pv" class="hidden pv">
@@ -1500,7 +1502,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 134;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 135;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -4510,6 +4512,7 @@
   }
   function ctdStudyToggle(i, on) { CTD.studies[i].on = on; ctdMultiDraw(); ctdMultiSave(); }
   function ctdMultiDraw() {
+    $('ctXf').classList.add('hidden'); $('ctXfNo').classList.toggle('hidden', !(XR_META.docs || (XR_META.ct && XR_META.ct.video)));   // v135
     var box = $('ctSum'), S = CTD.studies, todo = S.filter(function (s) { return s.role !== 'prior' && s.on && !s.done; });
     var h = '<b>This upload has ' + S.length + ' studies.</b> <span class="sub" style="margin:0">Each one is uploaded on its own, with its own report draft. Fill in the details of each study (tap it).</span>';
     S.forEach(function (s, i) {
@@ -4536,7 +4539,7 @@
     var pc = S.filter(function (x) { return x.role === 'prior' && x.on && !x.done; }).length;
     if (!CTD.busy && pc && todo.length) $('ctBtn').textContent += ' (+ ' + pc + ' comparison' + (pc === 1 ? '' : 's') + ')';
   }
-  function ctdMultiEnd() { CTD.studies = null; CTD.si = 0; $('ctStudyHdr').classList.add('hidden'); ctdMultiForget(); }
+  function ctdMultiEnd() { $('ctXf').classList.remove('hidden'); $('ctXfNo').classList.add('hidden'); CTD.studies = null; CTD.si = 0; $('ctStudyHdr').classList.add('hidden'); ctdMultiForget(); }
   /* ================= /CT MULTI-STUDY ================= */
 
   /* ================= CT DICOM UPLOAD ================= */
@@ -4554,7 +4557,7 @@
   function ctdInit() {
     if (XR_META && XR_META.repeat) rrLogInit('ctRep', 'CT');
     if (CTD.inited) return; CTD.inited = true;
-    var c = XR_META.ct;
+    var c = XR_META.ct; xfMount('ctXf', true);
     $('ctExamSel').innerHTML = ctdExamOpts('');
     $('ctRootLink').href = c.folderUrl; $('ctDob').max = ymdLocal(new Date());
     var duty = c.onDuty;
@@ -4565,7 +4568,7 @@
     ['dragenter', 'dragover'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove('over'); }); });
     dz.addEventListener('drop', function (e) { ctdDrop(e.dataTransfer); });
-    window.addEventListener('beforeunload', function (e) { if (CTD.busy) { e.preventDefault(); e.returnValue = 'The CT upload is still running.'; return e.returnValue; } });
+    window.addEventListener('beforeunload', function (e) { if (CTD.busy || xfBusy()) { e.preventDefault(); e.returnValue = 'The CT upload is still running.'; return e.returnValue; } });
     ctdFormRestore();
   }
   /* ---- CT exam: list + Others (typed study → Technique); more exams = separate reports, same images ---- */
@@ -4664,7 +4667,7 @@
   function ctdClear() {
     if (CTD.busy) return;
     if (CTD.studies) ctdMultiEnd(); CTD.all = []; CTD.zipErr = '';
-    ctdFormSet({ assignTo: '', pickup: '' }); CTD.files = []; CTD.tags = null; CTD.skipped = 0; ctdForget(); ctdSummary();
+    ctdFormSet({ assignTo: '', pickup: '' }); CTD.files = []; CTD.tags = null; CTD.skipped = 0; ctdForget(); ctdSummary(); if (XF.ctXf) XF.ctXf.clear();
     try { localStorage.removeItem('ctd_form'); } catch (e) {} setMsg('ctMsg', '');
   }
 
@@ -4849,6 +4852,7 @@
     if (!f.assignTo && !(XR_META.ct && XR_META.ct.onDuty)) return setMsg('ctMsg', 'Nobody is on duty for CT – choose the radiologist.');
     var rl = rrLogRead('ctRep'); if (rl.err) { $('ctRepHost').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('ctMsg', rl.err); }
     if (rl.list.length) f.reps = rl.list;
+    { var xe = XF.ctXf && XF.ctXf.n() ? XF.ctXf.check() : ''; if (xe) { $('ctXf').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('ctMsg', xe); } }   // v135
     if (CTD.job && CTD.job.uploadId) return ctdStartUpload(f, files, CTD.job.uploadId, null);   // continuing the same upload
     ctdSdCheck(f, function () { ctdStartUpload(f, files, null, null); });
   }
@@ -4902,6 +4906,7 @@
       if (!r.ok) { CTD.busy = false; ctdButtons(); return setMsg('ctMsg', r.msg); }
       var job = { uploadId: r.uploadId, folderUrl: r.folderUrl, total: files.length, sent: 0, label: f.last.toUpperCase() + ', ' + f.first.toUpperCase() + ' · ' + f.exam };
       CTD.job = job;
+      if (!study && !f.repeatOf && XF.ctXf && XF.ctXf.n()) CTD.side = { id: r.uploadId, p: XF.ctXf.upload(r.uploadId) };   // v135: the video goes at the same time as the DICOM, so the clinicians need not wait for it
       if (study) { study.uploadId = r.uploadId; ctdMultiSave(); }
       else { try { localStorage.setItem('ctd_job', JSON.stringify(job)); } catch (e) {} }
       $('ctPendBox').classList.add('hidden');
@@ -4995,12 +5000,18 @@
         (r.reportId ? '<br>📝 The report draft is in ' + esc(r.assignedName) + '’s list, and they were emailed.' : r.reportErr ? '<br><span class="err">The report draft could not be made: ' + esc(r.reportErr) + '</span> – use “📝 Generate report” in the list below.' : '') +
         (r.more && r.more.length ? '<br>📝 Separate report' + (r.more.length === 1 ? '' : 's') + ' (same images): ' + r.more.map(function (m) { return esc(m.exam) + (m.err ? ' <span class="err">(' + esc(m.err) + ')</span>' : ''); }).join(', ') : '');
       $('ctMsg').className = 'msg ok';
+      if (CTD.side && CTD.side.id === j.id) ctdSideMsg(CTD.side); CTD.side = null;
       xrToast('✓ CT uploaded');
       CTD.run = null; CTD.job = null; CTD.all = []; CTD.files = []; CTD.tags = null;
       try { localStorage.removeItem('ctd_job'); localStorage.removeItem('ctd_form'); localStorage.removeItem('ctd_ck'); } catch (e) {}
       ctdFormSet({ assignTo: '' }); ctdSummary(); $('ctProg').classList.add('hidden');
       ctdLoadList();
     }).catch(function (e) { CTD.busy = false; ctdButtons(); setMsg('ctMsg', 'Uploaded, but the final check failed: ' + ((e && e.message) || e) + '. Press “Resume upload” to check again.'); CTD.run.tasks = []; CTD.paused = true; ctdButtons(); });
+  }
+  /** v135: the result of the video / documents sent with this CT */
+  function ctdSideMsg(z) {
+    var d = document.createElement('div'); d.textContent = '🎞 Sending the video and documents… keep this page open.'; $('ctMsg').appendChild(d);
+    z.p.then(function (u) { d.textContent = (u.fail ? '' : '✓ ') + u.text; d.className = u.fail ? 'err' : ''; if (u.fail || !d.isConnected) xrToast(u.text); ctdLoadList(); });
   }
   function ctdPause() { if (!CTD.run) return; CTD.paused = true; ctdButtons(); ctdProg(); setMsg('ctMsg', 'Pausing after the files in progress…', true); }
   function ctdWakeOff() { try { if (CTD.wake) CTD.wake.release(); } catch (e) {} CTD.wake = null; }
@@ -5031,6 +5042,7 @@
       '</div></div>' + st +
       (x.files ? '<button class="xrdl" onclick="dlStudy(\'ct\', \'' + esc(x.id) + '\', event)" title="Download the CT images (DICOM) as one .zip">⬇ Download</button>' : '') +
       (!x.reportFinal && !x.linkOf && ['Removed', 'Uploading', 'Cancelled'].indexOf(x.status) === -1 && (XR_ROLE.tech || XR_ROLE.admin) ? '<button type="button" class="link" style="white-space:nowrap" title="A note only the radiologist sees" onclick="tnForm(this.closest(\'.xrrow\'), \'' + esc(x.id) + '\', \'CT\')">📝 Note</button>' : '') +
+      (!x.repeatOf && xfOn(true) ? '<button type="button" class="link" style="white-space:nowrap" onclick="xfOpen(\'' + esc(x.id) + '\', this, true)">' + xfLab(true, x.xd) + '</button>' : '') +
       '<a class="link" style="white-space:nowrap" target="_blank" rel="noopener" href="' + esc(x.folderUrl) + '">📂 Drive</a>' +
       (x.reportId && typeof rptOpenDoc === 'function' && (XR_ROLE.rad || XR_ROLE.admin) && curView === 'rpt' ? '<button class="link" style="white-space:nowrap" onclick="rptOpenDoc(\'' + esc(x.reportId) + '\')">📝 Report</button>' : '') +
       ((x.status === 'Complete' || x.status === 'Incomplete') && !x.reportId && !x.repeatOf ? '<button class="btn ctgen" onclick="ctdMake(\'' + esc(x.id) + '\', this, ' + (x.hasInd ? 1 : 0) + ', \'' + esc(x.contrast || '') + '\')">📝 Generate report</button>' : '') +
@@ -5147,6 +5159,7 @@
     if (!r.details && r.header && r.header.length) h += '<table class="rpthdr">' + r.header.map(function (row) { return '<tr>' + row.map(function (c, i) { return '<td' + (/:\s*$|^(id no|name|age|sex|address|exam|requesting|indication|date|patient location|civil)/i.test(c) ? ' class="k"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     var usm = usmOn() && (r.modality === 'Ultrasound' || /ultrasound|sonograph/i.test(r.name || ''));
     if (usm) h += '<div class="usmpanel"><div class="usmh">🎞 Images &amp; clips' + (r.final || (em && !XR_ROLE.tech) ? '' : ' <button class="link" type="button" onclick="usmAddOpen(RPT.cur.id, RPT.cur.name, true)">＋ Add</button>') + '</div><div id="rptMedia"></div></div>';
+    h += xfPanel(r);
     if (r.edNote || r.note) h += '<div class="ctwarn">' + esc(r.edNote || r.note) + '</div>';
     h += edBanner(r, r.edMode ? r.modality : r.edMod);
     if (XR_META.repeat && !em) h += ctRepeatHtml(r);
@@ -5637,7 +5650,7 @@
   function usSeg(id, v) { Array.prototype.forEach.call(document.querySelectorAll('#' + id + ' button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); $(id).setAttribute('data-v', v); }
   function usInit() {
     if (!USF.inited) {
-      USF.inited = true;
+      USF.inited = true; xfMount('usXf', false);
       var u = (XR_META && XR_META.us) || {};
       $('usExams').innerHTML = (u.exams || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
       $('usLoc').innerHTML = '<option value="">—</option>' + (u.locations || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
@@ -5717,7 +5730,7 @@
   function usmClip(rid, x) {
     var PIECE = 4 * 1048576, total = x.src.size, sess = '', tries = 0, restarts = 0;
     var step = function (off) {
-      return usmB64(x.src.slice(off, Math.min(total, off + PIECE))).then(function (b) { return run('usmChunk', token, rid, x.mime, off, total, b, sess); }).then(function (r) {
+      return usmB64(x.src.slice(off, Math.min(total, off + PIECE))).then(function (b) { return x.label ? run('usmChunk', token, rid, x.mime, off, total, b, sess, x.label) : run('usmChunk', token, rid, x.mime, off, total, b, sess); }).then(function (r) {
         if (r.expired) { expired(); throw new Error('Session ended'); }
         if (!r.ok) {
           if (r.restart && restarts++ < 2) { sess = ''; return step(0); }
@@ -5727,7 +5740,7 @@
         tries = 0;
         if (r.done) { x.pct = 100; return; }
         if (r.sess) sess = r.sess;
-        x.pct = Math.round((r.next || 0) / total * 100); usmDraw();
+        x.pct = Math.round((r.next || 0) / total * 100); (x.draw || usmDraw)();
         return step(r.next || off + PIECE);
       });
     };
@@ -5774,21 +5787,50 @@
   /** radiologist's US editor: images beside the report (like the X-ray reader); the panel in the report keeps ＋ Add / the 'none' notes */
   function rptMediaLoad(r) {
     var el = $('rptMedia'), pane = $('rptMediaPane'); if (!el) return;
-    rptMediaOff();
+    rptMediaOff(); var ct = r.modality === 'CT';
+    if (POP.on && ct) return xfVideo(el, r);
     if (POP.on) { el.innerHTML = '<p class="sub" style="margin:4px 0">⧉ The images and clips are shown in the other window.</p>'; return; }
     el.innerHTML = '<p class="sub" style="margin:4px 0">Loading images…</p>';
     usmLoad().then(function (U) {
-      return U.inline(pane, r.id).then(function (x) {
+      return U.inline(pane, ct ? xfKey(r) : r.id).then(function (x) {
         if (RPT.cur !== r) { if (x && x.viewer) x.viewer.stop(); return; }
         if (!x || !x.ok) { el.innerHTML = '<p class="sub err">' + esc((x && x.msg) || 'Could not load the images.') + '</p>'; return; }
         if (x.removed) { el.innerHTML = '<p class="sub" style="margin:4px 0">' + U.removedHtml(x) + '</p>'; return; }
-        if (!x.items.length) { el.innerHTML = '<p class="sub" style="margin:4px 0">No images or clips.</p>'; return; }
+        if (!x.items.length) { el.innerHTML = '<p class="sub" style="margin:4px 0">' + (ct ? 'The video is still being uploaded.' : 'No images or clips.') + '</p>'; return; }
         RPT.usmV = x.viewer; pane.classList.remove('hidden'); $('rptv').classList.add('media');
         var nI = x.items.filter(function (i) { return !i.clip; }).length, nC = x.items.length - nI;
-        el.innerHTML = '<p class="sub" style="margin:2px 0">' + (nI ? nI + ' image' + (nI === 1 ? '' : 's') : '') + (nI && nC ? ' and ' : '') + (nC ? nC + ' clip' + (nC === 1 ? '' : 's') : '') + ' – shown beside the report.' +
+        el.innerHTML = '<p class="sub" style="margin:2px 0">' + (nI ? nI + ' image' + (nI === 1 ? '' : 's') : '') + (nI && nC ? ' and ' : '') + (nC ? nC + (ct ? ' video' : ' clip') + (nC === 1 ? '' : 's') : '') + ' – shown beside the report.' + (ct ? ' Loads when you tap ▶.' : '') +
           (x.deleteOn ? ' Kept until ' + new Date(x.deleteOn).toLocaleDateString() + '.' : '') + '</p>';
       });
     }).catch(function (e) { el.innerHTML = '<p class="sub err">' + esc(e.message) + '</p>'; });
+  }
+  /* ================= v135: 🎞 CT videos and 📎 documents (the forms and the player are in usmedia.js, loaded when needed) ================= */
+  var XF = {};
+  function xfOn(ct) { return !!(XR_META && (XR_META.docs || (ct && XR_META.ct && XR_META.ct.video))); }
+  function xfOpt(ct) { return { video: ct && XR_META.ct && XR_META.ct.video || null, docs: XR_META.docs || null }; }
+  function xfBusy() { return Object.keys(XF).some(function (k) { return XF[k].busy(); }); }
+  function xfMount(id, ct) { if (!xfOn(ct)) return; usmLoad().then(function (U) { if (!XF[id]) XF[id] = U.extras($(id), xfOpt(ct)); }).catch(function (e) { $(id).innerHTML = '<p class="hint">Videos and documents could not be loaded: add them from the list after the upload.</p>'; }); }
+  function xfLab(ct, n) { n = n || {}; var o = xfOpt(ct); return [o.video && '🎞 Video' + (n.v ? ' (' + n.v + ')' : ''), o.docs && '📎 Documents' + (n.d ? ' (' + n.d + ')' : '')].filter(Boolean).join(' · '); }
+  function xfOpen(id, b, ct) {
+    var t = b.closest('.xrrow'); t = t && t.querySelector('.xrl b') ? t.querySelector('.xrl b').textContent : '';
+    usmLoad().then(function (U) { U.study(id, t, xfOpt(ct), function (n) { b.textContent = xfLab(ct, n); }); }).catch(function (e) { xrToast(e.message); });
+  }
+  /** in the report: the CT video (shown beside it) and the documents (listed when tapped) */
+  function xfPanel(r) {
+    var ct = r.modality === 'CT', n = r.xd, add = XR_ROLE.tech || XR_ROLE.rad || XR_ROLE.admin; if (!n || !xfOn(ct) || (ct && !r.uploadId && !n.v && !n.d)) return '';
+    var o = xfOpt(ct); if (!n.v && !n.d && !add) return '';
+    return '<div class="usmpanel" id="xfPan"><div class="usmh" style="flex-wrap:wrap">' + (o.video ? '<span>🎞 CT video' + (n.v ? ' (' + n.v + ')' : ': none') + '</span>' : '') + (o.docs ? (n.d ? '<button class="link" type="button" onclick="xfDocs()">📎 Documents (' + n.d + ')</button>' : '<span>📎 Documents: none</span>') : '') +
+      (add ? '<button class="link" type="button" onclick="xfAdd()">＋ Add</button>' : '') + '</div>' + (ct && n.v ? '<div id="rptMedia"></div>' : '') + '<div id="rptDocs"></div></div>';
+  }
+  function xfKey(r) { return r.modality === 'CT' ? r.uploadId || 'ct:' + r.id : r.id; }
+  function xfDocs() { var d = $('rptDocs'), r = RPT.cur; if (!d || !r) return; if (d.innerHTML) { d.innerHTML = ''; return; } usmLoad().then(function (U) { U.docs(d, xfKey(r)); }).catch(function (e) { xrToast(e.message); }); }
+  function xfAdd() {
+    var r = RPT.cur; if (!r) return; var ct = r.modality === 'CT';
+    usmLoad().then(function (U) { U.study(xfKey(r), r.name, xfOpt(ct), function (n) { if (RPT.cur !== r) return; r.xd = n; var p = $('xfPan'); if (p) p.outerHTML = xfPanel(r); if (ct) { if ($('rptMedia')) rptMediaLoad(r); else rptMediaOff(); } }); }).catch(function (e) { xrToast(e.message); });
+  }
+  function xfVideo(el, r) {   // the images are in the other window: the video opens full screen here
+    el.innerHTML = '<button class="link" type="button">▶ Watch the video</button>';
+    el.firstChild.onclick = function () { var b = this; b.disabled = true; usmLoad().then(function (U) { return run('usmList', token, xfKey(r)).then(function (x) { b.disabled = false; if (x.ok && x.items.length) U.open(x.key, x.items, 0, { note: U.NOTE_RAD }); else xrToast(x.msg || 'No video.'); }); }).catch(function (e) { b.disabled = false; xrToast(e.message); }); };
   }
   function rptMediaOff() {
     if (RPT.usmV) { RPT.usmV.stop(); RPT.usmV = null; }
@@ -5815,7 +5857,7 @@
     if (!f.exam) return setMsg('usMsg', 'Enter the ultrasound exam.');
     if (!f.indication) return setMsg('usMsg', 'Enter the indication – it goes on the report.');
     if (!f.assignTo && !(XR_META.us && XR_META.us.onDuty)) return setMsg('usMsg', 'Nobody is on duty for ultrasound – choose the radiologist.');
-    { var me = usmCheck(); if (me) return setMsg('usMsg', me); }
+    { var me = usmCheck() || (XF.usXf && XF.usXf.n() ? XF.usXf.check() : ''); if (me) return setMsg('usMsg', me); }
     if (!sd) {   // v126: the same exam already done?
       b.disabled = true; b.textContent = 'Checking recent exams…'; setMsg('usMsg', '');
       return sdCheck('US', f, [{ exam: f.exam }]).then(function (z) { b.disabled = false; b.textContent = 'Make the report draft'; if (z.go) usGo(z); else setMsg('usMsg', 'No draft was made. The form is still here.'); });
@@ -5829,6 +5871,9 @@
       // an older Apps Script version ignores the findings: say so and keep the text (it can be added from the list once the server is updated)
       var notes = (f.techFindings || '').trim(), lost = r.ok && notes && !/findings are in the report/.test(r.msg || '');
       var warnLost = function () { if (!lost) return; $('usmNotes').value = notes; setMsg('usMsg', '⚠ The draft was made, but the server is an older version and did NOT add your findings. Keep them here and tell the admin to deploy the new Apps Script version; then add them with 📝 Findings in the list below.'); };
+      if (r.ok && r.reportId && XF.usXf && XF.usXf.n()) {   // v135: documents, sent beside the images
+        XF.usXf.upload(r.reportId).then(function (u) { if (u.fail) window.alert('Documents' + u.text.replace(/^.*?⚠/, ' –')); else xrToast('✓ ' + u.text); usLoadList(); });
+      }
       if (r.ok && US_FILES.length && r.reportId) {
         b.disabled = true; b.textContent = 'Uploading images…';
         return usmUpload(r.reportId).then(function (u) {
@@ -5842,7 +5887,7 @@
   }
   function usClear(keepMsg) {
     ['usLast', 'usFirst', 'usMid', 'usDob', 'usAge', 'usHosp', 'usCivil', 'usAddr', 'usExam', 'usPhys', 'usInd', 'usTechNote'].forEach(function (id) { $(id).value = ''; });
-    $('usAge').disabled = false; usSeg('usSexBar', ''); usSeg('usPriBar', 'Routine');
+    $('usAge').disabled = false; if (keepMsg !== true && XF.usXf) XF.usXf.clear(); usSeg('usSexBar', ''); usSeg('usPriBar', 'Routine');
     if (keepMsg !== true) setMsg('usMsg', '');
   }
   function usLoadList() {
@@ -5852,7 +5897,7 @@
       if (!r.ok) { list.innerHTML = '<p class="sub err">' + esc(r.msg) + '</p>'; return; }
       if (!r.items.length) { list.innerHTML = '<p class="sub">No ultrasound drafts made here yet.</p>'; return; }
       list.innerHTML = r.items.map(function (o) {
-        return '<div class="xrrow"><div class="xrl"><b>' + esc(o.name) + '</b>' + (usmOn() || o.status !== 'Final' ? ' <button class="link" type="button" onclick="usmAddOpen(\'' + esc(o.id) + '\', \'' + esc(o.name).replace(/'/g, '') + '\')">' + (o.status === 'Final' ? '🎞 Images' : usmOn() ? '📝 Findings · 🎞 Images' : '📝 Add findings') + '</button>' : '') + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + esc(o.location || '—') + ' · ' + esc(xrTime(o.created)) + ' · → ' + esc(o.assignedName) +
+        return '<div class="xrrow"><div class="xrl"><b>' + esc(o.name) + '</b>' + (usmOn() || o.status !== 'Final' ? ' <button class="link" type="button" onclick="usmAddOpen(\'' + esc(o.id) + '\', \'' + esc(o.name).replace(/'/g, '') + '\')">' + (o.status === 'Final' ? '🎞 Images' : usmOn() ? '📝 Findings · 🎞 Images' : '📝 Add findings') + '</button>' : '') + (xfOn(false) ? ' <button class="link" type="button" onclick="xfOpen(\'' + esc(o.id) + '\', this, false)">' + xfLab(false, o.xd) + '</button>' : '') + '<div class="d">' + xrPri(o.priority) + esc(o.exam) + ' · ' + esc(o.location || '—') + ' · ' + esc(xrTime(o.created)) + ' · → ' + esc(o.assignedName) +
           tatOf({ created: o.clockAt || o.created, finalAt: o.finalAt, priority: o.priority, location: o.location, initialAt: o.initialAt }, 'US') + '</div>' + (o.status !== 'Final' && (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar" data-us="' + esc(o.id) + '">' + (o.status !== 'Cancelled' ? pdBtnHtml('US', o.id, 'usLoadList') + '<button type="button" class="link" title="A note only the radiologist sees" onclick="tnForm(this.closest(\'.xrbar\'), \'' + esc(o.id) + '\', \'US\')">📝 Note for radiologist' + (o.techNoteCount ? ' (' + o.techNoteCount + ' sent)' : '') + '</button>' : '') + pdViewBtnHtml('US', o.id) + '<button type="button" class="btn alt" onclick="usCancelAsk(this)">Cancel study</button></div>' : (XR_ROLE.tech || XR_ROLE.admin) ? '<div class="xrbar">' + pdViewBtnHtml('US', o.id) + '</div>' : '') +
           (o.status === 'Info requested' && o.clarify && (XR_ROLE.tech || XR_ROLE.admin) ? clTechHtml(o.clarify, o.id, 'US') : '') +
           usIncTechHtml(o) +
