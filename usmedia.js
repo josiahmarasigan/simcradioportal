@@ -393,7 +393,7 @@
       if (!me.n()) return Promise.resolve({ ok: 0, fail: 0, text: '' });
       busy = true; draw(); say('');
       var nv = 0, nd = 0, errs = [], one = function (x, f) { x.state = 'up'; x.pct = 0; draw(); return f(x).then(function () { x.state = 'done'; if (x.clip) nv++; else nd++; draw(); }, function (e) { x.state = 'err'; errs.push((x.kind || x.label || x.name) + ': ' + ((e && e.message) || e)); draw(); }); };
-      var doc = function (x) { return usmB64(x.blob).then(function (b) { return run('sdocPut', token, rid, x.kind, x.mime, b); }).then(function (r) { if (r.expired) { expired(); throw new Error('Session ended'); } if (!r.ok) throw new Error(r.msg); }); };
+      var doc = function (x) { return usmB64(x.blob).then(function (b) { x.rk = x.rk || reqKey(); return runUp('sdocPut', token, rid, x.kind, x.mime, b, x.rk); }).then(function (r) { if (r.expired) { expired(); throw new Error('Session ended'); } if (!r.ok) throw new Error(r.msg); }); };
       return D.concat(V).reduce(function (p, x) { return p.then(function () { return one(x, x.clip ? function (y) { return usmClip(rid, y); } : doc); }); }, Promise.resolve()).then(function () {
         busy = false; var left = function (x) { return retry && x.state === 'err'; }; V = V.filter(left); D = D.filter(left); if (o.video && !V.length) $q('p').checked = false; draw();
         var t = [nv && nv + ' video' + (nv === 1 ? '' : 's'), nd && nd + ' document' + (nd === 1 ? '' : 's')].filter(Boolean).join(' and ');
