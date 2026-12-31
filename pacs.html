@@ -502,6 +502,8 @@
   .xrinfo { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-size:13.5px; }
   .xrinfo span { display:block; font-size:11.5px; color:var(--muted); } .xrinfo .wide { grid-column:1/-1; }
   .tnbox { border:1px solid #d97706; background:color-mix(in srgb,#d97706 10%,transparent); border-radius:10px; padding:8px 10px; margin:8px 0; font-size:13.5px; }
+  .xrlo { display:flex; align-items:center; gap:10px; margin:6px 0; font-weight:400; } .xrlo input { width:22px; height:22px; margin:0; flex:none; } .xrlo img { display:block; max-width:min(320px,58vw); max-height:300px; border-radius:8px; }
+  .xrrow > .xrlost { flex:1 1 100%; }
   .xrrow > .tnmine { flex:1 1 100%; } .tnmine { margin:6px 0 2px; font-size:13px; }
   .tnbox b { display:block; margin-bottom:4px; } .tnbox .tn { margin:4px 0 0; white-space:pre-wrap; } .tnbox .tn small { color:var(--muted); }
   .tnform { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; } .tnform textarea { flex:1 1 260px; margin:0; min-height:54px; } .tnform .btn { width:auto; margin:0; }
@@ -853,7 +855,7 @@
           <p class="hint" style="margin-top:4px">What you type and the photos stay on this phone until the upload succeeds, so a refresh or a failed upload loses nothing. Patient details are encrypted on the server; images are stored by accession number.</p>
         </div>
         <div class="meta" style="margin-top:14px"><b style="color:var(--ink)">Uploaded</b>
-          <select id="xrDays" onchange="xrLoadTech()" style="width:auto"><option value="1">Today</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option></select>
+          <select id="xrDays" onchange="xrLoadTech()" style="width:auto"><option value="1">Today</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="31">Last 31 days</option></select>
           <button class="link" onclick="xrLoadTech()">↻ Refresh</button></div>
         <div id="xrToday"></div>
         </div>
@@ -1510,7 +1512,7 @@
     if (opdOn()) opdLoad().then(function () { opdShow(); });
     if ($('xrExam').options.length) return;
     { var nf = (lsGet('xr_nf') || '').split('|'); XR_HAD = Date.now() - (+nf[1] || 0) < XR_KEEP_H * 3600e3 ? +nf[0] || 0 : 0; } XR_CAMLOST = lsGet('xr_cam') === '1'; lsSet('xr_cam', null);
-    $('xrPriv').addEventListener('change', function () { $('xrPrivRow').classList.toggle('ok', this.checked); });
+    $('xrPriv').addEventListener('change', function () { $('xrPrivRow').classList.toggle('ok', this.checked); if (this.checked) xrAhead(); });
     var c = xrConf();
     $('xrExam').innerHTML = '<option value="">Select exam…</option>' + (c.exams || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
     $('xrLoc').innerHTML = XR_META && XR_META.site ? '<option value="OPD">OPD (reads only unused slots)</option><option value="ER">ER</option>' : '<option value="">—</option>' + (c.locations || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
@@ -1545,7 +1547,7 @@
      Blur boxes are kept in the photo's own pixels (before rotation / crop), so rotating or re-cropping keeps them in place.
      Auto: an on-device text reader (Tesseract.js, downloaded the first time it is used, then cached) finds printed text –
      name, ID, dates – and blurs it. L / R and view markers stay. The tech must confirm before uploading. */
- var PACS_VER = 138;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
+ var PACS_VER = 139;   // sent with X-ray uploads; the server refuses pages older than CONFIG PACS_MIN_VERSION
   var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   var OCR = { p: null };
   var BLUR_KEEP = /^(L|R|LT|RT|LEFT|RIGHT|PA|AP|LAT|LATERAL|ERECT|SUPINE|UPRIGHT|DECUB|OBL|OBLIQUE|INSP|EXP)$/i;
@@ -1911,10 +1913,24 @@
     if (m === 'XR') xrFormSave(); if (m === 'CT') ctdFormSave(); sdOpen(m); $(f + 'Last').scrollIntoView({ block: 'center' }); xrToast('✓ Patient details filled in. Check them.');
   }
   /** Before an upload. exams: [{exam, side}]. → {go, again: [{i, reason, note, ref, exam, at}]}. A failed check never stops the upload. */
+  /** v139: the question is asked while the form is still being filled in, and its answer used when Upload is tapped (same details, at most 3 min old). */
+  var SDA = null;
+  function sdAhead(m, f, exams) {
+    var q = { mod: m, last: f.last, first: f.first, dob: f.dob, hospNo: f.hospNo, exams: exams }, k = JSON.stringify(q);
+    if (!SDA || SDA.k !== k || Date.now() - SDA.at > 180000) { var a = SDA = { k: k, at: Date.now(), p: run('sameDay', token, q) }; a.p.then(function (r) { if (!r || !r.ok) { if (SDA === a) SDA = null; } }, function () { if (SDA === a) SDA = null; }); }
+    return SDA.p;
+  }
+  function xrGroups() { return [{ g: 0, exam: $('xrExam').value === 'Other' ? ($('xrExamOther').value || 'Other') : $('xrExam').value, side: $('xrLat').value }].concat(XR_EXAMS.map(function (e) { return { g: e.k, exam: e.exam ? xrExamName(e.exam, e.other) : '', side: e.side || '' }; })); }
+  /** 🔒 ticked = the form is complete */
+  function xrAhead() {
+    if (XR_BUSY || XR_PENDING || XR_ADDTO || !XR_FILES.length) return; var g = xrGroups(), f = { last: $('xrLast').value, first: $('xrFirst').value, dob: $('xrDob').value, hospNo: $('xrHosp').value };
+    if (g.some(function (x) { return !x.exam; }) || !(f.hospNo.trim() || (f.last.trim() && f.first.trim()))) return;
+    sdAhead('XR', f, g.map(function (x) { return { exam: x.exam, side: x.side }; }));
+  }
   function sdCheck(m, f, exams) {
     if (!(f.hospNo || '').trim() && !((f.last || '').trim() && (f.first || '').trim())) return Promise.resolve({ go: true });
     var late = new Promise(function (res) { setTimeout(function () { res(null); }, 12000); });
-    return Promise.race([run('sameDay', token, { mod: m, last: f.last, first: f.first, dob: f.dob, hospNo: f.hospNo, exams: exams }), late]).catch(function () { return null; }).then(function (r) {
+    return Promise.race([sdAhead(m, f, exams), late]).catch(function () { return null; }).then(function (r) {
       if (!r || !r.ok || !r.hits || !r.hits.length) return { go: true }; return sdAsk(r, exams);
     });
   }
@@ -1952,7 +1968,7 @@
     var okd = XR_PENDING && lsGet('xr_ok') === XR_PENDING;   // checked before the first try, nothing changed since
     if ((XR_SHORT || XR_CAMLOST) && !XR_ADDTO) { $('xrShort').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('xrMsg', 'A photo may be missing. Add it again, or tap "All photos are here".'); }
     if (!okd && !$('xrPriv').checked) { $('xrPrivRow').scrollIntoView({ block: 'center', behavior: 'smooth' }); return setMsg('xrMsg', 'Check every photo first: no patient name or ID may be readable. Then tick the 🔒 box above the button.'); }
-    var groups = [{ g: 0, exam: $('xrExam').value === 'Other' ? ($('xrExamOther').value || 'Other') : $('xrExam').value, side: $('xrLat').value }].concat(XR_EXAMS.map(function (e) { return { g: e.k, exam: e.exam ? xrExamName(e.exam, e.other) : '', side: e.side || '' }; }));
+    var groups = xrGroups();
     if (!XR_PENDING && !XR_ADDTO) for (var si = 0; si < groups.length; si++) if (groups[si].exam && xrPairedOf(groups[si].exam) && !groups[si].side) {
       (si ? $('xrGs_' + groups[si].g) : $('xrSideRow')).scrollIntoView({ block: 'center', behavior: 'smooth' });
       return setMsg('xrMsg', 'Choose the side (Right, Left or Both) for ' + (groups.length > 1 ? 'exam ' + (si + 1) + ' (' + groups[si].exam + ')' : groups[si].exam) + '.');
@@ -2024,7 +2040,7 @@
       xrNoteShow(s);
       if (opdIs(d.location)) opdLoad(true).then(function () { opdShow(); });
       $('xrOpdQ').classList.add('hidden');
-      XR_PENDING = null; lsSet('xr_pending', null); lsSet('xr_ck', null); lsSet('xr_ok', null);
+      XR_PENDING = null; lsSet('xr_pending', null); lsSet('xr_ck', null); lsSet('xr_ok', null); SDA = null;
       try { localStorage.setItem('xr_loc', $('xrLoc').value); } catch (e) {}
       XR_FILES.forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); }); XR_FILES = []; xrDrawFiles(); xdbClear();
       ['xrLast', 'xrFirst', 'xrMid', 'xrDob', 'xrAge', 'xrHosp', 'xrClin', 'xrExamOther', 'xrAddr', 'xrCivil', 'xrAssign', 'xrLat'].forEach(function (id) { $(id).value = ''; }); xrSideShow();
@@ -2061,6 +2077,7 @@
           pb.onclick = function () { pvXray(o); };
           var pbar = document.createElement('div'); pbar.className = 'xrbar'; pbar.appendChild(pb); el.appendChild(pbar);
         }
+        if (['To read', 'Repeat requested', 'Info requested', 'Uploading'].indexOf(o.status) !== -1) { var lb = document.createElement('button'); lb.type = 'button'; lb.className = 'link'; lb.textContent = '🔎 Find a missing photo'; lb.title = 'Look in Drive for a photo of this study that is not in it'; lb.onclick = function () { xrLost(o, el); }; dbar.appendChild(lb); }
         if (o.status === 'Final') {
           var vb = document.createElement('button'); vb.className = 'link'; vb.textContent = '📄 View report';
           vb.onclick = function () { openFile({ id: o.acc, name: o.reportName || o.acc }, { fn: 'xrReportFile' }); };
@@ -2095,6 +2112,28 @@
         list.appendChild(el);
       });
     }).catch(function (e) { list.innerHTML = '<p class="sub err">Could not load: ' + esc((e && e.message) || e) + '</p>'; });
+  }
+  /** v139: photos of this study that are in Drive but not in the study: look, then put back */
+  function xrLost(o, el) {
+    var box = el.querySelector('.xrlost'); if (box) { box.remove(); return; }
+    box = document.createElement('div'); box.className = 'xrrm xrlost'; box.textContent = 'Looking in Drive…'; el.appendChild(box);
+    run('xrLostFind', token, o.acc).then(function (r) {
+      if (r.expired) return expired(); if (!r.ok) { box.innerHTML = '<span class="err">' + esc(r.msg) + '</span>'; return; }
+      var it = r.items.filter(function (x) { return !x.same; }), dup = r.items.length - it.length;
+      if (!it.length) { box.textContent = dup ? 'Nothing is missing. Drive only has a second copy of a photo that is already here.' : 'No other photo of this study is in Drive.'; return; }
+      box.innerHTML = '<b>' + it.length + ' photo' + (it.length === 1 ? '' : 's') + ' in Drive, not in this study</b><div class="sub" style="margin:2px 0 6px">Check that it belongs to ' + esc(o.name) + ' (' + esc(o.exam) + ') and is not a photo you already sent again.</div>' +
+        it.map(function (x, i) { return '<label class="xrlo"><input type="checkbox" data-i="' + i + '" disabled><span data-p="' + i + '">Loading photo…</span><small>' + esc(xrTime(x.at)) + '</small></label>'; }).join('') + '<div class="xrbar"><button type="button" class="btn" style="width:auto;margin:0" disabled>Put back</button></div><div class="msg"></div>';
+      var go = box.querySelector('.btn'), m = box.querySelector('.msg'), pick = function () { return [].filter.call(box.querySelectorAll('[data-i]'), function (c) { return c.checked; }).map(function (c) { return it[+c.getAttribute('data-i')].id; }); };
+      [].forEach.call(box.querySelectorAll('[data-i]'), function (c) { c.onchange = function () { go.disabled = !pick().length; }; });
+      it.reduce(function (p, x, i) { return p.then(function () { return run('xrLostFind', token, o.acc, x.id); }).then(function (v) {   // seen before it can be chosen
+        var sp = box.querySelector('[data-p="' + i + '"]'); if (!sp) return; if (!v.ok) { sp.textContent = v.msg || 'Could not load.'; return; }
+        sp.innerHTML = '<img alt="Photo ' + (i + 1) + ' from Drive" src="data:' + (v.mime === 'image/png' ? 'image/png' : 'image/jpeg') + ';base64,' + v.b64 + '">'; box.querySelector('[data-i="' + i + '"]').disabled = false;
+      }).catch(function (e) { var sp = box.querySelector('[data-p="' + i + '"]'); if (sp) sp.textContent = 'Could not load.'; }); }, Promise.resolve());
+      go.onclick = function () {
+        go.disabled = true; run('xrLostPut', token, o.acc, pick()).then(function (z) { if (z.expired) return expired(); if (!z.ok) { go.disabled = false; m.className = 'msg err'; m.textContent = z.msg; return; } xrToast('✓ ' + z.msg); xrLoadTech(); })
+          .catch(function (e) { go.disabled = false; m.className = 'msg err'; m.textContent = (e && e.message) || 'Not put back.'; });
+      };
+    }).catch(function (e) { box.innerHTML = '<span class="err">Could not look: ' + esc((e && e.message) || e) + '</span>'; });
   }
   /** "👥 also: Knee AP/LAT" – the other studies of the same patient visit */
   function xrSibChip(o) {
